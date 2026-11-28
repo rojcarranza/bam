@@ -1,7 +1,7 @@
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -X github.com/rojcarranza/bam/internal/cli.version=$(VERSION)
 
-.PHONY: build install test lint e2e record check-fixtures docs stub gate release demos demos-seed demo check-demos
+.PHONY: build install test lint e2e record check-fixtures check-size docs stub gate release demos demos-seed demo check-demos
 
 build:
 	go build -ldflags "$(LDFLAGS)" -o bin/bam ./cmd/bam
@@ -23,6 +23,9 @@ record:
 
 check-fixtures:
 	go test ./internal/provider/bamboo -run TestFixtureGuard
+
+check-size:
+	go run ./tools/checksize
 
 docs:
 	go run ./tools/gendocs

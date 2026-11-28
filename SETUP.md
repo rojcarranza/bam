@@ -222,6 +222,7 @@ Also used later:
 | `gofmt -l .` | prints every .go file that needs formatting, including the `e2e` build tag that lint skips; the no-mistakes gate fails if the list is not empty |
 | `go test -race ./...` | tests with the race detector |
 | `make check-fixtures` | fails if any test fixture names a real host |
+| `make check-size` | fails if a code file is over 1,000 lines and not on `.baseline-long-files`, or a listed file grew; a listed file may shrink |
 | `make docs` | regenerates the command reference in `docs/cli/`; the no-mistakes gate fails if it is stale |
 | `make stub` | serves a fake Bamboo from the fixtures, so bam can be driven without a server (see below) |
 | `make record ARGS='-target provision'` | records scrubbed fixtures from your own Bamboo (see below) |
@@ -234,7 +235,7 @@ Also used later:
 
 Pushes go through the [no-mistakes](https://github.com/kunchenguid/no-mistakes)
 gate, which runs review, tests, lint and the checks in `.no-mistakes.yaml`
-(race tests, lint, gofmt, fixture guard, fresh `docs/cli`, Linux vet), then pushes and
+(race tests, lint, gofmt, fixture guard, the 1,000-line code file limit, demo GIF check, fresh `docs/cli`, Linux vet), then pushes and
 opens the pull request. There is no GitHub Actions CI. Once per clone, and
 once in each worktree you push from:
 
@@ -259,7 +260,7 @@ Then push with `git push no-mistakes <branch>`, or drive it from an agent with
 ```bash
 gofmt -l .                                     # must print nothing; covers the e2e build tag
 GOFLAGS=-race make test
-make lint check-fixtures
+make lint check-fixtures check-size check-demos
 make docs && git status --porcelain docs/cli   # must print nothing
 ```
 

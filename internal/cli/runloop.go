@@ -80,6 +80,15 @@ func (f *runFlags) check(r *runtime, cmd *cobra.Command, arg string) error {
 	return nil
 }
 
+// fromNamesBuild reports whether --from is a build key or a build's page link,
+// which carry the plan, so bam run needs no name.
+func (f *runFlags) fromNamesBuild() bool {
+	if key, ok := pageKey(f.from); ok {
+		return app.IsBuildKey(key)
+	}
+	return app.IsBuildKey(f.from)
+}
+
 // resolveFrom turns --from into a build key, once: --from last must name
 // the same build for the variables and for the commit. It also sets the
 // --revision from commit on ref.
@@ -149,12 +158,14 @@ func newRunCmd(r *runtime) *cobra.Command {
 			"  bam run                  # on a terminal: pick a preset from a list\n" +
 			"  bam run --plan           # pick a plan, fill its variables in a form, print a line to share\n" +
 			"  bam run PROJ-BUILD --plan\n" +
-			"  bam run --plan --from PROJ-BUILD-41",
+			"  bam run --plan --from PROJ-BUILD-41\n" +
+			"  bam run --from PROJ-BUILD-41 --edit",
 		Long: "Trigger a plan or preset with variables.\n\n" +
 			"With no name, on a terminal, bam run opens a small picker of your presets: type to\n" +
 			"filter on a name, plan, branch or file, Enter runs the highlighted one with the flags\n" +
 			"you gave, Esc cancels. The picker does not edit variables; use --var or --edit.\n" +
-			"Without a terminal, or with --json, a name is required.\n\n" +
+			"Without a terminal, or with --json, a name is required. --from PROJ-BUILD-41, or that\n" +
+			"build's page link, names the plan too, so no picker opens and the build runs on its plan.\n\n" +
 			"With --plan, bam run opens the form of bam preset add on the plan's variables, with no\n" +
 			"name to give and nothing saved. Name the plan, or on a terminal pick it and its branch\n" +
 			"from a list; --from PROJ-BUILD-41, or that build's page link, names the plan and\n" +
@@ -184,7 +195,8 @@ func newRunCmd(r *runtime) *cobra.Command {
 			if _, err := app.RepositoryWants(rf.repositories, nil); err != nil {
 				return err
 			}
-			if len(args) == 0 && !rf.plan {
+			// A --from build key already names the plan, so there is nothing to pick.
+			if len(args) == 0 && !rf.plan && !rf.fromNamesBuild() {
 				name, err := r.pickPreset(cmd)
 				if err != nil {
 					return err

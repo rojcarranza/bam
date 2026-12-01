@@ -9,7 +9,8 @@ Trigger a plan or preset with variables.
 With no name, on a terminal, bam run opens a small picker of your presets: type to
 filter on a name, plan, branch or file, Enter runs the highlighted one with the flags
 you gave, Esc cancels. The picker does not edit variables; use --var or --edit.
-Without a terminal, or with --json, a name is required.
+Without a terminal, or with --json, a name is required. --from PROJ-BUILD-41, or that
+build's page link, names the plan too, so no picker opens and the build runs on its plan.
 
 With --plan, bam run opens the form of bam preset add on the plan's variables, with no
 name to give and nothing saved. Name the plan, or on a terminal pick it and its branch
@@ -37,6 +38,7 @@ bam build run [plan|preset] [flags]
   bam run --plan           # pick a plan, fill its variables in a form, print a line to share
   bam run PROJ-BUILD --plan
   bam run --plan --from PROJ-BUILD-41
+  bam run --from PROJ-BUILD-41 --edit
 ```
 
 ### Options

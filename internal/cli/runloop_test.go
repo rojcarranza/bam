@@ -733,3 +733,27 @@ func TestRunFlagChecksComeBeforeThePicker(t *testing.T) {
 	assert.Empty(t, *offered)
 	assert.Empty(t, h.fake.Triggered)
 }
+
+// Intent: bam run --from <build key> runs on that build's plan with its values, with no preset picker.
+func TestRunFromBuildKeyNamesThePlanAndSkipsThePicker(t *testing.T) {
+	for _, from := range []string{"PROJ-PROV12-8", workOrigin + "/browse/PROJ-PROV12-8"} {
+		h := newHarness(t)
+		h.tty = true
+		offered := pickScript(h, "provision-lab", nil)
+		h.fake.TriggerResult = queuedBuild("PROJ-PROV12-9")
+		require.Equal(t, 0, h.run("run", "--from", from), h.stderr.String())
+		assert.Empty(t, *offered, "the build names the plan, so nothing is picked")
+		require.Len(t, h.fake.Triggered, 1)
+		assert.Equal(t, "PROJ-PROV12", h.fake.Triggered[0].PlanKey)
+		assert.Contains(t, h.stderr.String(), "variables from PROJ-PROV12-8")
+	}
+}
+
+// Intent: a --from that is not a build key still opens the picker.
+func TestRunFromBuildNumberStillOpensThePicker(t *testing.T) {
+	h := newHarness(t)
+	h.tty = true
+	offered := pickScript(h, "provision-lab", nil)
+	h.run("run", "--from", "last", "--dry-run")
+	assert.NotEmpty(t, *offered)
+}

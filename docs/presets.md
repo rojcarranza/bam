@@ -263,6 +263,7 @@ Only variables that differ from the plan are sent, and secrets print as `*******
     bam run PROJ-DEPLOY --plan                    # the plan's own values
     bam run --plan                                # pick the plan, then its branch, from a list
     bam run --plan --from PROJ-DEPLOY-41          # that build's values; its plan and branch are implied
+    bam run --from PROJ-DEPLOY-41 --edit          # no plan name: run on that build's plan, edit its values in $EDITOR
 
 Arrows step through the plan's value and up to three values from the last 10 builds; `enter` types a value. A secret opens as the plan's stored value; an arrow key switches it to an environment variable. Then:
 

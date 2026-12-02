@@ -734,11 +734,17 @@ func TestRunFlagChecksComeBeforeThePicker(t *testing.T) {
 	assert.Empty(t, h.fake.Triggered)
 }
 
+// branchPlan makes the fake answer for PROJ-PROV12 as Bamboo does for a plan branch: a plan whose master is PROJ-PROV.
+func branchPlan(h *harness) {
+	h.fake.Plans["PROJ"] = append(h.fake.Plans["PROJ"], provider.Plan{Key: "PROJ-PROV12", MasterKey: "PROJ-PROV", ProjectKey: "PROJ"})
+}
+
 // Intent: bam run --from <build key> runs on that build's plan with its values, with no preset picker.
 func TestRunFromBuildKeyNamesThePlanAndSkipsThePicker(t *testing.T) {
 	for _, from := range []string{"PROJ-PROV12-8", workOrigin + "/browse/PROJ-PROV12-8"} {
 		h := newHarness(t)
 		h.tty = true
+		branchPlan(h)
 		offered := pickScript(h, "provision-lab", nil)
 		h.fake.TriggerResult = queuedBuild("PROJ-PROV12-9")
 		require.Equal(t, 0, h.run("run", "--from", from), h.stderr.String())
@@ -746,7 +752,19 @@ func TestRunFromBuildKeyNamesThePlanAndSkipsThePicker(t *testing.T) {
 		require.Len(t, h.fake.Triggered, 1)
 		assert.Equal(t, "PROJ-PROV12", h.fake.Triggered[0].PlanKey)
 		assert.Contains(t, h.stderr.String(), "variables from PROJ-PROV12-8")
+		assert.Equal(t, map[string]string{"cluster_name": "beta", "cluster_type": "dcos"}, h.fake.Triggered[0].Variables)
 	}
+}
+
+// Intent: --from a branch build with --edit opens the editor on the build's values, not an empty buffer.
+func TestRunFromBranchBuildKeyEditShowsBuildValues(t *testing.T) {
+	h := editHarness(t, keepBuffer)
+	branchPlan(h)
+	h.run("run", "--from", "PROJ-PROV12-8", "--edit", "--dry-run")
+	require.Len(t, h.editorSeen, 1)
+	assert.Contains(t, h.editorSeen[0], "bam run PROJ-PROV · branch develop")
+	assert.Contains(t, h.editorSeen[0], "cluster_name=beta\n")
+	assert.Contains(t, h.editorSeen[0], "cluster_type=dcos\n")
 }
 
 // Intent: a --from that is not a build key still opens the picker.

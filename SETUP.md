@@ -236,7 +236,7 @@ Also used later:
 ### Before you push
 
 Pushes go through the [no-mistakes](https://github.com/kunchenguid/no-mistakes)
-gate, which runs the checks in `.no-mistakes.yaml` and no AI step: `baseline tests`
+gate, which runs the checks in `.no-mistakes.yaml`: `baseline tests`
 (the race-enabled tests a change reaches), `baseline lint` (golangci-lint, gofmt, shellcheck, fixture guard, demo GIF check, the 1,000-line code file limit), fresh `docs/cli` and Linux vet, then pushes and
 opens the pull request. There is no GitHub Actions CI. Once per clone, and
 once in each worktree you push from:

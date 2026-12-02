@@ -3,7 +3,6 @@
 one-sentence
 one-sentence	.claude/skills/release/SKILL.md	7
 one-sentence	.github/copilot-instructions.md	20
-one-sentence	AGENTS.md	19
 one-sentence	README.md	37
 one-sentence	SETUP.md	25
 one-sentence	VISION.md	2
@@ -108,6 +107,11 @@ step:docs
 step:fixtures
 step:gofmt
 step:golangci-lint
+step:shellcheck
+step:shellcheck	docs/demos/home.sh	3
+step:shellcheck	docs/demos/lib.sh	1
+step:shellcheck	docs/demos/record.sh	5
+step:shellcheck	docs/demos/seed.sh	2
 test-asserts
 test-process
 test-process	internal/cli/gitbranch_test.go	2

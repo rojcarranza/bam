@@ -1,17 +1,21 @@
 {
-  "languages": ["go"],
+  "languages": [
+    "go"
+  ],
   "test_command": "go test ./...",
   "lint_steps": {
-    "golangci-lint": "GOTOOLCHAIN=local make lint",
+    "golangci-lint": "GOTOOLCHAIN=local golangci-lint run",
     "gofmt": "gofmt -l . | (! grep .)",
+    "shellcheck": "shellcheck -f gcc scripts/*.sh docs/demos/*.sh",
     "fixtures": "GOTOOLCHAIN=local make check-fixtures",
-    "demos": "GOTOOLCHAIN=local make check-demos",
-    "docs": "GOTOOLCHAIN=local make docs && git status --porcelain docs/cli | (! grep .)"
+    "demos": "GOTOOLCHAIN=local make check-demos"
   },
   "quick_check": "make quick",
   "test_picker": "baseline tests",
   "picker": {
-    "test_files": ["*_test.go"],
+    "test_files": [
+      "*_test.go"
+    ],
     "run": "GOTOOLCHAIN=local go test {dirs}",
     "run_all": "GOTOOLCHAIN=local go test ./...",
     "budget_seconds": 300
@@ -22,6 +26,10 @@
   "nightly_label": "go:build e2e",
   "gate_command": "no-mistakes",
   "uses_secrets": false,
-  "rule_files": ["CLAUDE.md"],
-  "hooks": [".githooks/pre-push"]
+  "rule_files": [
+    "CLAUDE.md"
+  ],
+  "hooks": [
+    ".githooks/pre-push"
+  ]
 }

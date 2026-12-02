@@ -17,6 +17,8 @@ Windows is not covered here.
 | goreleaser v2 | release builds (`make release`, `goreleaser build --snapshot`) | only for release work |
 | GitHub CLI (`gh`) and `gh-axi` | pull requests and issues (`gh-axi` for all GitHub work; `gh` only signs in) | optional |
 | no-mistakes | the push gate (see Before you push) | yes |
+| baseline (in `~/.baseline`, Python 3.9+) | the gate's `baseline tests` and `baseline lint`, and the pre-push hook; `baseline doctor` checks it | yes |
+| shellcheck | a `baseline lint` step for `scripts/` and `docs/demos/` | yes |
 
 The project uses no Docker, no database and no cgo.
 
@@ -241,7 +243,7 @@ once in each worktree you push from:
 
 ```bash
 make gate                               # runs no-mistakes init and adds the no-mistakes remote
-git config core.hooksPath .githooks     # pre-push refuses pushes that skip the gate
+git config core.hooksPath .githooks     # pre-push refuses pushes that skip the gate or a branch not named <type>/<topic>
 ```
 
 `make gate` is `no-mistakes init` plus one fix for worktrees of a bare clone

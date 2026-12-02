@@ -17,6 +17,8 @@ Windows is not covered here.
 | goreleaser v2 | release builds (`make release`, `goreleaser build --snapshot`) | only for release work |
 | GitHub CLI (`gh`) and `gh-axi` | pull requests and issues (`gh-axi` for all GitHub work; `gh` only signs in) | optional |
 | no-mistakes | the push gate (see Before you push) | yes |
+| baseline (in `~/.baseline`, Python 3.9+) | the gate's `baseline tests` and `baseline lint`, and the pre-push hook; `baseline doctor` checks it | yes |
+| shellcheck | a `baseline lint` step for `scripts/` and `docs/demos/` | yes |
 
 The project uses no Docker, no database and no cgo.
 
@@ -94,7 +96,7 @@ sudo apt update
 sudo apt install -y git make curl tar build-essential
 ```
 
-`build-essential` provides the C compiler that `go test -race` (part of the gate) needs; without it Go stops with `go: -race requires cgo`.
+`build-essential` provides the C compiler that `go test -race` (part of the gate's tests and the nightly suite) needs; without it Go stops with `go: -race requires cgo`.
 
 ### 2. Go from go.dev
 
@@ -234,14 +236,14 @@ Also used later:
 ### Before you push
 
 Pushes go through the [no-mistakes](https://github.com/kunchenguid/no-mistakes)
-gate, which runs review, tests, lint and the checks in `.no-mistakes.yaml`
-(race tests, lint, gofmt, fixture guard, the 1,000-line code file limit, demo GIF check, fresh `docs/cli`, Linux vet), then pushes and
+gate, which runs the checks in `.no-mistakes.yaml`: `baseline tests`
+(the race-enabled tests a change reaches), `baseline lint` (golangci-lint, gofmt, shellcheck, fixture guard, demo GIF check, the 1,000-line code file limit), fresh `docs/cli` and Linux vet, then pushes and
 opens the pull request. There is no GitHub Actions CI. Once per clone, and
 once in each worktree you push from:
 
 ```bash
 make gate                               # runs no-mistakes init and adds the no-mistakes remote
-git config core.hooksPath .githooks     # pre-push refuses pushes that skip the gate
+git config core.hooksPath .githooks     # pre-push refuses pushes that skip the gate or a branch not named <type>/<topic>
 ```
 
 `make gate` is `no-mistakes init` plus one fix for worktrees of a bare clone
@@ -255,12 +257,13 @@ are gone. That needs Git 2.46 or later. In a normal clone it only runs
 `no-mistakes init`.
 
 Then push with `git push no-mistakes <branch>`, or drive it from an agent with
-`/no-mistakes`. To run the same checks by hand:
+`/no-mistakes`. Run `make quick` before each push. To run the same checks by hand:
 
 ```bash
-gofmt -l .                                     # must print nothing; covers the e2e build tag
-GOFLAGS=-race make test
-make lint check-fixtures check-size check-demos
+make quick                                     # format, lint, build
+baseline tests                                 # only the tests the change reaches
+baseline lint .                                # every lint step and search
+make nightly                                   # the full suite with -race, as run nightly on main
 make docs && git status --porcelain docs/cli   # must print nothing
 ```
 

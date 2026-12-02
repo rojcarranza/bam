@@ -1,7 +1,7 @@
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -X github.com/rojcarranza/bam/internal/cli.version=$(VERSION)
 
-.PHONY: build install test lint e2e record check-fixtures check-size docs stub gate release demos demos-seed demo check-demos
+.PHONY: build install test lint quick unit nightly e2e record check-fixtures check-size docs stub gate release demos demos-seed demo check-demos
 
 build:
 	go build -ldflags "$(LDFLAGS)" -o bin/bam ./cmd/bam
@@ -14,6 +14,22 @@ test:
 
 lint:
 	golangci-lint run
+
+# The quick check a crewmate runs before pushing: format, lint and build.
+quick:
+	gofmt -l . | (! grep .)
+	golangci-lint run
+	go build ./...
+
+# Unit tests only: the e2e suite sits behind its build tag. -timeout bounds each package's run.
+unit:
+	go test -timeout 60s ./...
+
+# The full suite guarding main, run nightly.
+nightly:
+	go test -race ./...
+	go run ./tools/checksize
+	go run ./tools/checkdemos
 
 e2e:
 	go test -tags e2e ./e2e/... -args $(ARGS)

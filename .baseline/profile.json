@@ -16,7 +16,7 @@
     "test_files": [
       "*_test.go"
     ],
-    "run": "GOTOOLCHAIN=local go test -race {dirs}",
+    "run": "GOTOOLCHAIN=local go test -race -count=1 {dirs}",
     "run_all": "GOTOOLCHAIN=local go test -race ./...",
     "budget_seconds": 300
   },

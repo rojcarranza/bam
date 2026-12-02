@@ -216,8 +216,9 @@ func newRunCmd(r *runtime) *cobra.Command {
 				return err
 			}
 			branch := rf.branch
-			if cfg, cerr := r.config(); rf.plan && cerr == nil && app.IsPlanKey(arg) && !isPreset(cfg, arg) && branch == "" {
-				// A plan branch key, such as the plan of a --from build, opens on that branch.
+			if cfg, cerr := r.config(); cerr == nil && app.IsPlanKey(arg) && !isPreset(cfg, arg) && branch == "" {
+				// A plan branch key, such as the plan of a --from build, runs as its
+				// main plan and branch: Bamboo lists plan variables on the main plan only.
 				if plan, b := svc.MainPlan(ctx, arg); b != "" {
 					arg, branch = plan, b
 				}

@@ -16,7 +16,7 @@
     "test_files": [
       "*_test.go"
     ],
-    "run": "GOTOOLCHAIN=local go test {dirs}",
+    "run": "GOTOOLCHAIN=local go test -race {dirs}",
     "run_all": "GOTOOLCHAIN=local go test ./...",
     "budget_seconds": 300
   },
@@ -27,7 +27,7 @@
   "gate_command": "no-mistakes",
   "uses_secrets": false,
   "rule_files": [
-    "CLAUDE.md"
+    "AGENTS.md"
   ],
   "hooks": [
     ".githooks/pre-push"

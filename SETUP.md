@@ -94,7 +94,7 @@ sudo apt update
 sudo apt install -y git make curl tar build-essential
 ```
 
-`build-essential` provides the C compiler that `go test -race` (part of the gate) needs; without it Go stops with `go: -race requires cgo`.
+`build-essential` provides the C compiler that `go test -race` (part of the gate's tests and the nightly suite) needs; without it Go stops with `go: -race requires cgo`.
 
 ### 2. Go from go.dev
 
@@ -234,8 +234,8 @@ Also used later:
 ### Before you push
 
 Pushes go through the [no-mistakes](https://github.com/kunchenguid/no-mistakes)
-gate, which runs review, tests, lint and the checks in `.no-mistakes.yaml`
-(race tests, lint, gofmt, fixture guard, the 1,000-line code file limit, demo GIF check, fresh `docs/cli`, Linux vet), then pushes and
+gate, which runs the checks in `.no-mistakes.yaml` and no AI step: `baseline tests`
+(the race-enabled tests a change reaches), `baseline lint` (golangci-lint, gofmt, shellcheck, fixture guard, demo GIF check, the 1,000-line code file limit), fresh `docs/cli` and Linux vet, then pushes and
 opens the pull request. There is no GitHub Actions CI. Once per clone, and
 once in each worktree you push from:
 
@@ -255,12 +255,13 @@ are gone. That needs Git 2.46 or later. In a normal clone it only runs
 `no-mistakes init`.
 
 Then push with `git push no-mistakes <branch>`, or drive it from an agent with
-`/no-mistakes`. To run the same checks by hand:
+`/no-mistakes`. Run `make quick` before each push. To run the same checks by hand:
 
 ```bash
-gofmt -l .                                     # must print nothing; covers the e2e build tag
-GOFLAGS=-race make test
-make lint check-fixtures check-size check-demos
+make quick                                     # format, lint, build
+baseline tests                                 # only the tests the change reaches
+baseline lint .                                # every lint step and search
+make nightly                                   # the full suite with -race, as run nightly on main
 make docs && git status --porcelain docs/cli   # must print nothing
 ```
 

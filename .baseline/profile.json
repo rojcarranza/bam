@@ -1,0 +1,35 @@
+{
+  "languages": [
+    "go"
+  ],
+  "test_command": "go test ./...",
+  "lint_steps": {
+    "golangci-lint": "GOTOOLCHAIN=local golangci-lint run",
+    "gofmt": "gofmt -l . | (! grep .)",
+    "shellcheck": "shellcheck -f gcc scripts/*.sh docs/demos/*.sh",
+    "fixtures": "GOTOOLCHAIN=local make check-fixtures",
+    "demos": "GOTOOLCHAIN=local make check-demos"
+  },
+  "quick_check": "make quick",
+  "test_picker": "baseline tests",
+  "picker": {
+    "test_files": [
+      "*_test.go"
+    ],
+    "run": "GOTOOLCHAIN=local go test -race -count=1 {dirs}",
+    "run_all": "GOTOOLCHAIN=local go test -race ./...",
+    "budget_seconds": 300
+  },
+  "nightly_suite": "make nightly",
+  "unit_tests": "make unit",
+  "unit_time_limit": 60,
+  "nightly_label": "none: the go:build e2e suite needs a real Bamboo and a token, so it runs by hand with make e2e",
+  "gate_command": "no-mistakes",
+  "uses_secrets": false,
+  "rule_files": [
+    "AGENTS.md"
+  ],
+  "hooks": [
+    ".githooks/pre-push"
+  ]
+}

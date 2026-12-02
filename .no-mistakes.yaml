@@ -1,7 +1,7 @@
 no_ci: true
 allow_repo_commands: false
 commands:
-  lint: GOTOOLCHAIN=local make lint
+  lint: "baseline lint ."
 gates:
   # What .github/workflows/ci.yml ran. golangci-lint covers gofmt, goimports and vet for the
   # packages it loads; the explicit gofmt check covers every .go file, including the e2e build tag.
@@ -15,3 +15,10 @@ gates:
   - name: cross-linux
     after: test
     command: "GOTOOLCHAIN=local CGO_ENABLED=0 GOOS=linux go vet ./... && GOTOOLCHAIN=local CGO_ENABLED=0 GOOS=linux go test -run '^$' -exec true ./..."
+auto_fix:
+  rebase: 0
+  lint: 0
+  test: 0
+  document: 0
+  ci: 0
+  review: 0

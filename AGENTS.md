@@ -90,3 +90,13 @@ Cross-cutting behaviour that spans several files:
 - **Every pull request links an issue. Never open a pull request without one.** No exceptions for small, docs-only or follow-up changes. Before starting the work, find the issue it belongs to or create one (`gh-axi issue create`), written as a user story: the story ("As a bam user, I want …, so that …"), scope, and acceptance criteria. Use the label `enhancement` for features, `bug` for fixes and `documentation` for docs. The issue follows the public-repo placeholder rule. Commits that do part of the work end with `Refs #N`, and the PR body says `Closes #N` (one line per issue when a PR covers several), so GitHub links the issue in the PR's Development panel; `Refs #N` alone does not link it. When a PR delivers only part of an issue, create a sub-issue for that part and close the sub-issue instead. Before opening the PR, check that its body names the issue; if it does not, stop and add it. If a closed issue turns out unfixed, reopen it and say why instead of filing a duplicate.
 - **Always address every PR comment**, as soon as it arrives and again before merging. That includes review comments, inline threads, conversation comments, and comments from bot reviewers such as Copilot, and also comments on PR bodies and titles. Read them all (`gh-axi pr view <n> --comments`, `gh-axi api repos/rojcarranza/bam/pulls/<n>/comments`). Check each one against the code. Fix the ones that are right, on the PR branch, with tests where they apply, and reply in the thread with what changed. When a comment is wrong or out of scope, reply with the reason instead of changing code. Resolve each thread once it is answered. Never ignore a comment because it is minor or from a bot. Merge only when no comment is left unanswered and no thread is left unresolved, and report to the owner which comments were fixed and which were declined.
 - A new dependency needs a stated reason in the commit message; `go.mod` lists the ones already accepted.
+<!-- baseline:start v2 - kept current by baseline -->
+## Working rules
+- Find or create the issue first. Name the branch `<type>/<short-topic>`.
+- Run the quick check, then push once through the gate: no-mistakes.
+- Secrets live in Infisical. Never commit one or put one on a command line.
+- No code file over 1,000 lines.
+- Keep the README and documents current in the same pull request.
+- Read VISION.md before judging what is worth building, once it exists.
+- Write and fix tests by the test rules in `~/.baseline/rules/test-rules.md`.
+<!-- baseline:end -->

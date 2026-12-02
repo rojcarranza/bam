@@ -1,5 +1,5 @@
-# Code files over the size limit when this list was written: path, tab, lines.
-# A listed file may shrink but not grow. Remove a line when its file is under the limit.
+# Code files over the size warning line when this list was written: path, tab, lines.
+# A listed file may shrink but not grow. Remove a line when its file is under the warning line.
 internal/cli/presets.go	1095
 internal/view/tui/board.go	1311
 internal/view/tui/form_test.go	1621

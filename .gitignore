@@ -2,3 +2,4 @@
 /dist/
 /bam
 coverage.out
+.env

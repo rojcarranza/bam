@@ -1,0 +1,119 @@
+# Lint findings when each check was first listed: check, tab, path, tab, findings.
+# A count may shrink but not grow. A check named alone had no findings then.
+one-sentence
+one-sentence	.claude/skills/release/SKILL.md	7
+one-sentence	.github/copilot-instructions.md	20
+one-sentence	AGENTS.md	19
+one-sentence	README.md	37
+one-sentence	SETUP.md	25
+one-sentence	VISION.md	2
+one-sentence	docs/agents.md	3
+one-sentence	docs/authentication.md	2
+one-sentence	docs/ci.md	1
+one-sentence	docs/cli/bam_agent_disable.md	3
+one-sentence	docs/cli/bam_agent_mine.md	2
+one-sentence	docs/cli/bam_agent_mine_forget.md	1
+one-sentence	docs/cli/bam_agent_show.md	2
+one-sentence	docs/cli/bam_build_cancel.md	1
+one-sentence	docs/cli/bam_build_list.md	1
+one-sentence	docs/cli/bam_build_rerun.md	1
+one-sentence	docs/cli/bam_build_run.md	5
+one-sentence	docs/cli/bam_build_watch.md	1
+one-sentence	docs/cli/bam_cancel.md	1
+one-sentence	docs/cli/bam_completion_zsh.md	1
+one-sentence	docs/cli/bam_login.md	1
+one-sentence	docs/cli/bam_logout.md	1
+one-sentence	docs/cli/bam_pin_add.md	3
+one-sentence	docs/cli/bam_pin_rm.md	1
+one-sentence	docs/cli/bam_plan_branches.md	1
+one-sentence	docs/cli/bam_plan_list.md	2
+one-sentence	docs/cli/bam_plan_vars.md	1
+one-sentence	docs/cli/bam_preset_add.md	7
+one-sentence	docs/cli/bam_preset_edit.md	3
+one-sentence	docs/cli/bam_preset_migrate.md	1
+one-sentence	docs/cli/bam_preset_rm.md	1
+one-sentence	docs/cli/bam_preset_sync.md	3
+one-sentence	docs/cli/bam_project_list.md	1
+one-sentence	docs/cli/bam_queue.md	4
+one-sentence	docs/cli/bam_run.md	5
+one-sentence	docs/cli/bam_set_history.md	1
+one-sentence	docs/cli/bam_set_rerun.md	3
+one-sentence	docs/cli/bam_set_run.md	2
+one-sentence	docs/cli/bam_status.md	2
+one-sentence	docs/cli/bam_top.md	4
+one-sentence	docs/cli/bam_usage.md	1
+one-sentence	docs/cli/bam_watch.md	1
+one-sentence	docs/configuration.md	29
+one-sentence	docs/demos/README.md	4
+one-sentence	docs/json.md	24
+one-sentence	docs/prd.md	29
+one-sentence	docs/presets.md	52
+one-sentence	docs/superpowers/acceptance/2026-09-12-v0.1.md	11
+one-sentence	docs/superpowers/plans/2026-09-12-bam-v0.1-part1-foundation.md	13
+one-sentence	docs/superpowers/plans/2026-09-12-bam-v0.1-part2-bamboo.md	17
+one-sentence	docs/superpowers/plans/2026-09-12-bam-v0.1-part3-core-views.md	10
+one-sentence	docs/superpowers/plans/2026-09-12-bam-v0.1-part4-commands.md	17
+one-sentence	docs/superpowers/plans/2026-09-18-bam-v0.2-tui-part-b-actions.md	16
+one-sentence	docs/superpowers/plans/2026-09-18-bam-v0.2-tui-part1-shell.md	24
+one-sentence	docs/superpowers/plans/2026-09-18-bam-v0.2-tui-part2-detail-watch.md	12
+one-sentence	docs/superpowers/plans/2026-09-18-bam-v0.2-tui-part3-logs.md	13
+one-sentence	docs/superpowers/plans/2026-09-23-bam-v0.3-run-edit.md	7
+one-sentence	docs/superpowers/plans/2026-09-23-bam-v0.3-tui-home.md	19
+one-sentence	docs/superpowers/plans/2026-09-24-bam-v0.3-run-revision.md	16
+one-sentence	docs/superpowers/plans/2026-09-29-bam-run-sets-core.md	28
+one-sentence	docs/superpowers/plans/2026-10-05-bam-run-revision-from.md	7
+one-sentence	docs/superpowers/plans/2026-10-05-bam-set-matrix.md	9
+one-sentence	docs/superpowers/plans/2026-10-05-bam-set-rerun-failed.md	10
+one-sentence	docs/superpowers/plans/2026-10-06-bam-plan-stats.md	4
+one-sentence	docs/superpowers/plans/2026-10-06-bam-set-files.md	8
+one-sentence	docs/superpowers/plans/2026-10-06-bam-tui-sets.md	5
+one-sentence	docs/superpowers/plans/2026-10-07-bam-local-estimate.md	5
+one-sentence	docs/superpowers/plans/2026-10-08-bam-build-tree.md	9
+one-sentence	docs/superpowers/plans/2026-10-08-bam-tui-k9s-look.md	16
+one-sentence	docs/superpowers/plans/2026-10-09-bam-build-tree-rerun.md	8
+one-sentence	docs/superpowers/plans/2026-10-10-bam-tui-live-stage-logs.md	12
+one-sentence	docs/superpowers/plans/2026-10-10-bam-tui-plan-screen.md	25
+one-sentence	docs/superpowers/plans/2026-10-12-bam-tree-load-progress.md	13
+one-sentence	docs/superpowers/specs/2026-09-12-bam-cli-mvp-design.md	69
+one-sentence	docs/superpowers/specs/2026-09-18-bam-v0.2-tui-actions-design.md	24
+one-sentence	docs/superpowers/specs/2026-09-18-bam-v0.2-tui-navigate-design.md	35
+one-sentence	docs/superpowers/specs/2026-09-20-bam-v0.3-estimator-design.md	21
+one-sentence	docs/superpowers/specs/2026-09-22-bam-v0.3-run-edit-design.md	43
+one-sentence	docs/superpowers/specs/2026-09-22-bam-v0.3-target-sync-design.md	13
+one-sentence	docs/superpowers/specs/2026-09-23-bam-v0.3-tui-home-design.md	24
+one-sentence	docs/superpowers/specs/2026-09-24-bam-v0.3-run-revision-design.md	23
+one-sentence	docs/superpowers/specs/2026-09-29-bam-run-sets-core-design.md	32
+one-sentence	docs/superpowers/specs/2026-10-05-bam-run-revision-from-design.md	15
+one-sentence	docs/superpowers/specs/2026-10-05-bam-set-matrix-design.md	11
+one-sentence	docs/superpowers/specs/2026-10-05-bam-set-rerun-failed-design.md	22
+one-sentence	docs/superpowers/specs/2026-10-06-bam-plan-stats-design.md	7
+one-sentence	docs/superpowers/specs/2026-10-06-bam-set-files-design.md	9
+one-sentence	docs/superpowers/specs/2026-10-06-bam-tui-sets-design.md	17
+one-sentence	docs/superpowers/specs/2026-10-07-bam-local-estimate-design.md	10
+one-sentence	docs/superpowers/specs/2026-10-07-bam-rollout-status-design.md	18
+one-sentence	docs/superpowers/specs/2026-10-08-bam-build-tree-design.md	25
+one-sentence	docs/superpowers/specs/2026-10-08-bam-tui-k9s-look-design.md	18
+one-sentence	docs/superpowers/specs/2026-10-09-bam-build-tree-rerun-design.md	10
+one-sentence	docs/superpowers/specs/2026-10-10-bam-tui-live-stage-logs-design.md	19
+one-sentence	docs/superpowers/specs/2026-10-10-bam-tui-plan-screen-design.md	22
+one-sentence	docs/superpowers/specs/2026-10-12-bam-tree-load-progress-design.md	9
+one-sentence	docs/superpowers/specs/2026-10-28-bam-set-history-design.md	2
+one-sentence	docs/superpowers/specs/2026-11-02-bam-run-repo-branch-design.md	22
+one-sentence	docs/troubleshooting.md	2
+one-sentence	docs/try-locally.md	15
+one-sentence	docs/tui.md	17
+one-sentence	skills/bam/SKILL.md	14
+step:demos
+step:docs
+step:fixtures
+step:gofmt
+step:golangci-lint
+test-asserts
+test-process
+test-process	internal/cli/gitbranch_test.go	2
+test-process	internal/view/tui/presetdetail_test.go	2
+test-process	tools/checksize/main_test.go	1
+test-process	tools/gate/main_test.go	5
+test-retry
+test-sleep
+ui-structure

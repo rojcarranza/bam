@@ -253,7 +253,9 @@ config all of them share, so a plain `no-mistakes init` in one worktree sends
 the others' pushes to its gate. `make gate` pins the remote to this worktree's
 own gate, puts the shared value back (or removes it again if there was
 none), and removes the pins of worktrees that
-are gone. That needs Git 2.46 or later. In a normal clone it only runs
+are gone. That needs Git 2.46 or later. Running it again is safe: it
+replaces the worktree's pin, including one a worktree folder kept when
+`git worktree move` handed it to new work. In a normal clone it only runs
 `no-mistakes init`.
 
 Then push with `git push no-mistakes <branch>`, or drive it from an agent with

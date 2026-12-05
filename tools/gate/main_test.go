@@ -15,13 +15,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// standIn does to Git what no-mistakes 1.99 does for the two commands make
+// standIn does to Git what no-mistakes 1.111 does for the two commands make
 // gate runs (internal/gate/gate.go and internal/cli/status.go): a worktree whose
 // common git folder is a main checkout's .git shares that checkout's gate;
 // any other worktree, such as one of a bare clone, gets a gate of its own. Init
 // writes the "no-mistakes" remote with git remote add or set-url, which lands
-// in the config every worktree shares. Status prints the gate line as
-// no-mistakes does; with STATUS_NO_GATE set it prints no gate line, as a
+// in the config every worktree shares, and refuses a remote that lists more
+// than one URL, as a worktree with a pin lists it. Status prints the gate line
+// as no-mistakes does; with STATUS_NO_GATE set it prints no gate line, as a
 // no-mistakes whose status output changed would.
 const standIn = `#!/bin/sh
 set -eu
@@ -34,10 +35,13 @@ gate="$GATES/$(basename "$top").git"
 case "$1" in
 init)
 	[ -d "$gate" ] || git init -q --bare "$gate"
-	if git remote get-url no-mistakes >/dev/null 2>&1; then
-		git remote set-url no-mistakes "$gate"
-	else
+	if ! urls=$(git config --get-all remote.no-mistakes.url); then
 		git remote add no-mistakes "$gate"
+	elif [ "$(printf '%s\n' "$urls" | wc -l)" -ne 1 ]; then
+		echo "init: add remote: remote \"no-mistakes\" has several urls configured; init does not rewrite it" >&2
+		exit 1
+	else
+		git remote set-url no-mistakes "$gate"
 	fi
 	;;
 status)
@@ -106,14 +110,14 @@ func remoteOf(t *testing.T, dir string) (fetch, push string) {
 }
 
 func TestMakeGateKeepsEachWorktreeOnItsOwnGate(t *testing.T) {
-	l := newLab(t, "wa", "wb")
+	l := newLab(t, "wa", "wb", "wc")
 	l.makeGate(t, "wa")
 	l.makeGate(t, "wb")
-	// A task that later runs plain no-mistakes init in wb re-points the
-	// shared remote; wa must not follow it.
-	l.plainInit(t, "wb")
+	// A task that later runs plain no-mistakes init in wc re-points the
+	// shared remote; wa and wb must not follow it.
+	l.plainInit(t, "wc")
 
-	for _, w := range []string{"wa", "wb"} {
+	for _, w := range []string{"wa", "wb", "wc"} {
 		fetch, push := remoteOf(t, l.dir(w))
 		assert.Equal(t, l.gate(w), fetch, "%s fetches from", w)
 		assert.Equal(t, l.gate(w), push, "%s pushes to", w)
@@ -123,6 +127,63 @@ func TestMakeGateKeepsEachWorktreeOnItsOwnGate(t *testing.T) {
 	gitIn(t, l.dir("wb"), "push", "-q", "no-mistakes", "HEAD:refs/heads/wb-branch")
 	assert.Equal(t, "wa-branch", branches(t, l.gate("wa")))
 	assert.Equal(t, "wb-branch", branches(t, l.gate("wb")))
+}
+
+// A worktree's git folder can already hold a pin (#299): its own, when make
+// gate runs again, or the one a worktree folder kept when it was moved on to
+// new work with git worktree move. no-mistakes init refuses the extra URLs the
+// pin lists, and a moved worktree's pin names the gate of the work it held
+// before.
+func TestMakeGateReplacesAnEarlierPin(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		moved bool
+	}{
+		{name: "run again in the same worktree"},
+		{name: "worktree moved on to new work", moved: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			l := newLab(t, "wa", "wb")
+			l.makeGate(t, "wa")
+			l.plainInit(t, "wb") // the shared remote names a gate, as it does once any task ran plain init
+			w := "wa"
+			if tc.moved {
+				gitIn(t, l.common, "worktree", "move", l.dir("wa"), l.dir("wn"))
+				w = "wn"
+			}
+
+			l.makeGate(t, w)
+
+			for _, x := range []string{w, "wb"} {
+				fetch, push := remoteOf(t, l.dir(x))
+				assert.Equal(t, l.gate(x), fetch, "%s fetches from", x)
+				assert.Equal(t, l.gate(x), push, "%s pushes to", x)
+			}
+			gitIn(t, l.dir(w), "push", "-q", "no-mistakes", "HEAD:refs/heads/new-work")
+			assert.Equal(t, "new-work", branches(t, l.gate(w)))
+			if tc.moved {
+				assert.Empty(t, branches(t, l.gate("wa")), "the gate of the work wa held got the push")
+			}
+		})
+	}
+}
+
+// A failed make gate says the remote was "put back as it was": that includes
+// the worktree's earlier pin, which make gate sets aside while init runs.
+func TestMakeGateFailingPutsTheEarlierPinBack(t *testing.T) {
+	l := newLab(t, "wa", "wb")
+	l.makeGate(t, "wa")
+	l.plainInit(t, "wb")
+	t.Setenv("STATUS_NO_GATE", "1")
+
+	var out bytes.Buffer
+	err := setup{dir: l.dir("wa"), noMistakes: l.tool, out: &out, errOut: &out}.run()
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "put back as it was")
+	fetch, push := remoteOf(t, l.dir("wa"))
+	assert.Equal(t, l.gate("wa"), fetch, "wa fetches from")
+	assert.Equal(t, l.gate("wa"), push, "wa pushes to")
 }
 
 func TestMakeGateLeavesTheSharedRemoteAsItWas(t *testing.T) {

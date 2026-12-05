@@ -11,7 +11,10 @@
 // init, gate pins the remote to this worktree's own gate, in a file inside the
 // worktree's own git folder that the shared config includes only for this
 // worktree, and puts the shared value back to what it was (removing it again
-// if there was none). The pin goes away with the worktree.
+// if there was none). The pin goes away with the worktree. A worktree moved
+// with git worktree move, as a tool that reuses worktree folders for new work
+// does, keeps its git folder and so its pin; make gate replaces that pin, as
+// it replaces its own when run again.
 //
 // Git's per-worktree config (extensions.worktreeConfig) is not used: turning it
 // on in a bare clone breaks every linked worktree until core.bare is moved.
@@ -75,31 +78,102 @@ func (s setup) run() error {
 	if err := s.canResetURLs(); err != nil {
 		return err
 	}
-	before, err := s.configAll(shared, urlKey)
+	earlier, err := s.setPinAside(gitDir, shared)
 	if err != nil {
 		return err
 	}
-	if err := s.init(); err != nil {
-		return err
-	}
-	gate, err := s.pinOwnGate(gitDir, shared)
-	if rerr := s.restoreShared(shared, before, gate); rerr != nil {
-		return errors.Join(err, fmt.Errorf("putting back the shared no-mistakes remote: %w", rerr))
-	}
-	if err == nil {
-		err = s.checkPin(gate)
-		if err != nil {
-			s.unpin(gitDir, shared)
+	gate, err := s.initAndPin(gitDir, shared)
+	if err != nil {
+		if rerr := s.putPinBack(gitDir, shared, earlier); rerr != nil {
+			return errors.Join(err, fmt.Errorf("putting back this worktree's earlier pin: %w", rerr))
 		}
+		return err
 	}
-	if err != nil {
-		return fmt.Errorf("%w; the no-mistakes remote was put back as it was, run make gate again before pushing", err)
+	if earlier.aside != "" {
+		if err := os.Remove(earlier.aside); err != nil {
+			return err
+		}
 	}
 	if err := s.pruneStale(shared); err != nil {
 		return err
 	}
 	fmt.Fprintf(s.out, "gate: this worktree pushes to %s\n", gate)
 	fmt.Fprintln(s.out, "gate: other worktrees of this clone keep their own no-mistakes remote")
+	return nil
+}
+
+// initAndPin runs no-mistakes init, pins this worktree to the gate it names
+// and puts the shared remote back as it was.
+func (s setup) initAndPin(gitDir, shared string) (string, error) {
+	before, err := s.configAll(shared, urlKey)
+	if err != nil {
+		return "", err
+	}
+	if err := s.init(); err != nil {
+		return "", err
+	}
+	gate, err := s.pinOwnGate(gitDir, shared)
+	if rerr := s.restoreShared(shared, before, gate); rerr != nil {
+		return "", errors.Join(err, fmt.Errorf("putting back the shared no-mistakes remote: %w", rerr))
+	}
+	if err == nil {
+		err = s.checkPin(gate)
+	}
+	if err != nil {
+		return "", fmt.Errorf("%w; the no-mistakes remote was put back as it was, run make gate again before pushing", err)
+	}
+	return gate, nil
+}
+
+// earlierPin is the pin this worktree had before make gate ran.
+type earlierPin struct {
+	includes []string // the shared config's include entries for this worktree
+	aside    string   // where the pin file waits while init runs; "" if there was none
+}
+
+// setPinAside moves this worktree's pin file out of the way of no-mistakes
+// init. While it is in place, Git lists the shared URL, the pin's empty one
+// and its gate, and init refuses a remote with more than one URL. The include
+// entry stays: Git skips an include whose file is missing.
+func (s setup) setPinAside(gitDir, shared string) (earlierPin, error) {
+	includes, err := s.configAll(shared, includeKey(gitDir))
+	if err != nil {
+		return earlierPin{}, err
+	}
+	pin := filepath.Join(gitDir, pinFile)
+	aside := pin + ".earlier"
+	if err := os.Rename(pin, aside); errors.Is(err, os.ErrNotExist) {
+		return earlierPin{includes: includes}, nil
+	} else if err != nil {
+		return earlierPin{}, err
+	}
+	return earlierPin{includes: includes, aside: aside}, nil
+}
+
+// putPinBack replaces whatever pin this run left with the earlier one.
+func (s setup) putPinBack(gitDir, shared string, earlier earlierPin) error {
+	pin := filepath.Join(gitDir, pinFile)
+	if earlier.aside != "" {
+		if err := os.Rename(earlier.aside, pin); err != nil {
+			return err
+		}
+	} else if err := os.Remove(pin); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	now, err := s.configAll(shared, includeKey(gitDir))
+	if err != nil || slices.Equal(now, earlier.includes) {
+		return err
+	}
+	if len(now) > 0 {
+		if _, err := s.git("config", "--file", shared, "--unset-all", includeKey(gitDir)); err != nil {
+			return err
+		}
+	}
+	for _, include := range earlier.includes {
+		if _, err := s.git("config", "--file", shared, "--add", includeKey(gitDir), include); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -119,12 +193,6 @@ func (s setup) pinOwnGate(gitDir, shared string) (string, error) {
 		return gate, err
 	}
 	return gate, nil
-}
-
-// unpin removes this worktree's include and pin.
-func (s setup) unpin(gitDir, shared string) {
-	_, _ = s.git("config", "--file", shared, "--unset", includeKey(gitDir))
-	_ = os.Remove(filepath.Join(gitDir, pinFile))
 }
 
 func includeKey(gitDir string) string {

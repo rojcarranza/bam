@@ -12,7 +12,7 @@ import (
 // A deployment line far wider than the 80-column terminal, as a real build
 // log has: a long command line with its tail at the end.
 const longLine = "12:08:02  [INFO] mvn -B -ntp verify -Dmaven.repo.local=/var/cache/bamboo/m2 " +
-	"-Dsurefire.rerunFailingTestsCount=2 -pl services/billing,services/ledger TAIL-MARKER"
+	"-Dsurefire.rerunFailingTestsCount=2 -pl services/billing,services/ledger TAIL-MARKER" // baseline:allow-test-retry: build log text the test wraps, not a retry setting
 
 // wrapLines is the log with the long line second, so wrapping shifts the rows
 // of every line after it.

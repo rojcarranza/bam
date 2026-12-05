@@ -255,6 +255,8 @@ own gate, puts the shared value back (or removes it again if there was
 none), and removes the pins of worktrees that
 are gone. That needs Git 2.46 or later. In a normal clone it only runs
 `no-mistakes init`.
+Running `make gate` again is safe: it replaces the worktree's pin, including
+one a worktree folder kept when `git worktree move` handed it to new work.
 
 Then push with `git push no-mistakes <branch>`, or drive it from an agent with
 `/no-mistakes`. Run `make quick` before each push. To run the same checks by hand:

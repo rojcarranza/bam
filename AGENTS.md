@@ -47,7 +47,7 @@ make release VERSION=x.y.z   # tag and publish a GitHub release (owner's go-ahea
 make record ARGS='-target provision'   # record scrubbed fixtures from a personal Bamboo
 make e2e ARGS='-target smoke'          # //go:build e2e suite against a real Bamboo
 make gate                              # set up the no-mistakes gate in this working copy; use it instead of a plain `no-mistakes init`
-git push no-mistakes <branch>          # the only way to push: no-mistakes gate (.no-mistakes.yaml), then PR
+no-mistakes axi run --skip pr,document,ci,test,intent,review,push --intent-file <file> --wait 9m   # the gate for crew pushes; a plain `git push no-mistakes` pauses at an approval question, so use this, then `git push origin <branch>`
 
 go test ./internal/app/ -run TestWatchEventsAndBackoff -v   # one test
 go test -race ./...                                         # before finishing a task

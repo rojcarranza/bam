@@ -22,7 +22,8 @@ func TestCheckDemos(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("README.md", "![a](docs/demos/gifs/run-watch.gif)\n![b](docs/demos/gifs/logs.gif)\n![c](docs/demos/gifs/lost.gif)\n")
+	write("README.md", "![a](docs/demos/gifs/run-watch.gif)\n![c](docs/demos/gifs/lost.gif)\n")
+	write("docs/tour.md", "![b](demos/gifs/logs.gif)\n")
 	write("docs/demos/gifs/run-watch.gif", "GIF89a")
 	write("docs/demos/tapes/run-watch.tape", "Output gifs/run-watch.gif")
 	write("docs/demos/text/run-watch.txt", "$ bam run ci\nSETLIST-CI-5 success https://bamboo.example.com/browse/SETLIST-CI-5\n")
@@ -34,7 +35,7 @@ func TestCheckDemos(t *testing.T) {
 
 	got := strings.Join(check(root), "\n")
 	for _, want := range []string{
-		`README shows docs/demos/gifs/lost.gif, which does not exist`,
+		`README or tour shows docs/demos/gifs/lost.gif, which does not exist`,
 		`docs/demos/tapes/orphan.tape has no GIF`,
 		`docs/demos/text/logs.txt shows "localhost"`,
 		`docs/demos/text/logs.txt shows ":8085"`,

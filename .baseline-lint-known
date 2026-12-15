@@ -3,7 +3,7 @@
 one-sentence
 one-sentence	.claude/skills/release/SKILL.md	7
 one-sentence	.github/copilot-instructions.md	20
-one-sentence	README.md	37
+one-sentence	README.md	3
 one-sentence	SETUP.md	25
 one-sentence	VISION.md	2
 one-sentence	docs/agents.md	3
@@ -51,7 +51,7 @@ one-sentence	docs/superpowers/acceptance/2026-09-12-v0.1.md	11
 one-sentence	docs/superpowers/plans/2026-09-12-bam-v0.1-part1-foundation.md	13
 one-sentence	docs/superpowers/plans/2026-09-12-bam-v0.1-part2-bamboo.md	17
 one-sentence	docs/superpowers/plans/2026-09-12-bam-v0.1-part3-core-views.md	10
-one-sentence	docs/superpowers/plans/2026-09-12-bam-v0.1-part4-commands.md	17
+one-sentence	docs/superpowers/plans/2026-09-12-bam-v0.1-part4-commands.md	15
 one-sentence	docs/superpowers/plans/2026-09-18-bam-v0.2-tui-part-b-actions.md	16
 one-sentence	docs/superpowers/plans/2026-09-18-bam-v0.2-tui-part1-shell.md	24
 one-sentence	docs/superpowers/plans/2026-09-18-bam-v0.2-tui-part2-detail-watch.md	12

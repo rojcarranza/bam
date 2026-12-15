@@ -1,6 +1,6 @@
 # Terminal UI
 
-Running `bam` alone on a terminal opens a k9s-style table of every plan (or the live board, once you have pinned pipelines; see "The board"), with a plan screen behind it to browse detail, watch a build live, read its logs, run a preset, and cancel. The README shows the daily use; this page has the whole key list and the details.
+Running `bam` alone on a terminal opens a k9s-style table of every plan (or the live board, once you have pinned pipelines; see "The board"), with a plan screen behind it to browse detail, watch a build live, read its logs, run a preset, and cancel. The README and the [tour](tour.md) show the daily use; this page has the whole key list and the details.
 
 `bam ui` opens it explicitly. To keep the UI out of the way, use `--no-tui`, set `BAM_NO_TUI=1`, or pipe bam's output. On a pipe, on a dumb terminal, or without a terminal, bare `bam` prints help.
 
@@ -120,6 +120,6 @@ A left click selects the row under the pointer and focuses its panel, on Home's 
 | Meta | `?` | help |
 | | `q` `ctrl-c` | quit |
 
-`y` copies through the terminal (OSC 52), so it works over SSH and in WSL with Windows Terminal. `o` needs a browser opener; on WSL it falls back to the Windows browser when no Linux opener is installed (see "Open it in Bamboo" in the README).
+`y` copies through the terminal (OSC 52), so it works over SSH and in WSL with Windows Terminal. `o` needs a browser opener; on WSL it falls back to the Windows browser when no Linux opener is installed (see "Open it in Bamboo" in the [tour](tour.md)).
 
 When a build or tree you are watching finishes, the UI rings the terminal bell once. `bell: false` in the machine config turns it off.

@@ -1,4 +1,4 @@
-// Command checkdemos checks the README demo GIFs: every GIF the README shows has a tape
+// Command checkdemos checks the README demo GIFs: every GIF the README or docs/tour.md shows has a tape
 // and screen text, every tape has its GIF, each GIF stays small, and the screen text names
 // neither the lab's own address nor anything personal.
 package main
@@ -30,7 +30,7 @@ func deniedTerms(extra string) []string {
 	return out
 }
 
-var gifRef = regexp.MustCompile(`docs/demos/gifs/([a-z0-9-]+)\.gif`)
+var gifRef = regexp.MustCompile(`demos/gifs/([a-z0-9-]+)\.gif`)
 
 func main() {
 	problems := check(".")
@@ -49,9 +49,11 @@ func check(root string) []string {
 	demos := filepath.Join(root, "docs", "demos")
 
 	shown := map[string]bool{}
-	if readme, err := os.ReadFile(filepath.Join(root, "README.md")); err == nil {
-		for _, m := range gifRef.FindAllStringSubmatch(string(readme), -1) {
-			shown[m[1]] = true
+	for _, page := range []string{"README.md", filepath.Join("docs", "tour.md")} {
+		if b, err := os.ReadFile(filepath.Join(root, page)); err == nil {
+			for _, m := range gifRef.FindAllStringSubmatch(string(b), -1) {
+				shown[m[1]] = true
+			}
 		}
 	}
 	names := func(dir, ext string) map[string]bool {
@@ -69,12 +71,12 @@ func check(root string) []string {
 
 	for n := range shown {
 		if !gifs[n] {
-			add("README shows docs/demos/gifs/%s.gif, which does not exist (make demo NAME=%s)", n, n)
+			add("README or tour shows docs/demos/gifs/%s.gif, which does not exist (make demo NAME=%s)", n, n)
 		}
 	}
 	for n := range gifs {
 		if !shown[n] {
-			add("docs/demos/gifs/%s.gif is not in the README", n)
+			add("docs/demos/gifs/%s.gif is not in the README or the tour", n)
 		}
 		if !tapes[n] {
 			add("docs/demos/gifs/%s.gif has no tape docs/demos/tapes/%s.tape", n, n)

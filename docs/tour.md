@@ -3,7 +3,8 @@
 Every command bam has, shown as a short recording with the claim it backs.
 The [README](../README.md) has the install, the quick start and the everyday commands; this page is the longer walk through the rest.
 
-Every GIF on this page is a real recording of bam against a small Bamboo that runs the SETLIST sample service, with only the address changed to `bamboo.example.com`. The text blocks folded under each GIF come from an older sample pipeline (`BAMCI`, `FORGE`) and show the same commands.
+Every GIF on this page is a real recording of bam against a small Bamboo that runs the SETLIST sample service, with only the address changed to `bamboo.example.com`.
+The text blocks folded under each GIF come from an older sample pipeline (`BAMCI`, `FORGE`) and show the same commands.
 
 ## What each GIF shows
 
@@ -53,7 +54,8 @@ Every GIF on this page is a real recording of bam against a small Bamboo that ru
 
 *Instead of:* Profile › Personal access tokens, then copying the token into each tool that needs it.
 
-Three steps, once. You need a personal access token: in Bamboo, open your profile, then Personal access tokens, then Create token.
+Three steps, once.
+You need a personal access token: in Bamboo, open your profile, then Personal access tokens, then Create token.
 
     $ bam server add work --url https://bamboo.example.com --project BAMCI --project FORGE
     added server work (https://bamboo.example.com) to ~/.config/bam/config.yaml
@@ -62,7 +64,9 @@ Three steps, once. You need a personal access token: in Bamboo, open your profil
     $ bam login work                 # paste the token when asked
     logged in to work as jdoe (J Doe); token stored in ~/.config/bam/credentials.yaml (no keychain available)
 
-`--project` limits the plan lists and the terminal UI to the Bamboo projects you work in. On WSL there is usually no keyring, so bam keeps the token in `~/.config/bam/credentials.yaml`, readable only by you. Then check the connection:
+`--project` limits the plan lists and the terminal UI to the Bamboo projects you work in.
+On WSL there is usually no keyring, so bam keeps the token in `~/.config/bam/credentials.yaml`, readable only by you.
+Then check the connection:
 
     $ bam doctor
     ✓ config             ~/.config/bam/config.yaml
@@ -78,11 +82,14 @@ Three steps, once. You need a personal access token: in Bamboo, open your profil
     ✓ stop builds        confirmed by an earlier cancel
     – rerun builds       learned the first time bam set rerun --failed runs
 
-A check marked `–` is not a problem: bam learns it the first time you use that feature. A teammate who clones your repository only needs `bam login work`. More: [Authentication](authentication.md), [Configuration](configuration.md), [Troubleshooting](troubleshooting.md).
+A check marked `–` is not a problem: bam learns it the first time you use that feature.
+A teammate who clones your repository only needs `bam login work`.
+More: [Authentication](authentication.md), [Configuration](configuration.md), [Troubleshooting](troubleshooting.md).
 
 ## The example pipeline
 
-The GIFs use the SETLIST sample service, a small Go app whose pipeline lives in [forge-lab](https://github.com/rojcarranza/forge-lab) and whose code is [setlist-service](https://github.com/rojcarranza/setlist-service). Each plan is one step of a release:
+The GIFs use the SETLIST sample service, a small Go app whose pipeline lives in [forge-lab](https://github.com/rojcarranza/forge-lab) and whose code is [setlist-service](https://github.com/rojcarranza/setlist-service).
+Each plan is one step of a release:
 
 | Plan | What it does |
 | --- | --- |
@@ -93,13 +100,15 @@ The GIFs use the SETLIST sample service, a small Go app whose pipeline lives in 
 | `SETLIST-SMOKE` | checks a deployed environment |
 | `SETLIST-LOAD` | a three-minute load test |
 
-Branch `capo-transpose` has a red build (12 failing tests), which carries the failure examples. The text blocks under the GIFs use a different, older sample (`BAMCI-*` runs `make build` and triggers `BAMCI-TEST` and `BAMCI-LINT`; `FORGE-PROV` takes `cluster_name` and `cluster_config`).
+Branch `capo-transpose` has a red build (12 failing tests), which carries the failure examples.
+The text blocks under the GIFs use a different, older sample (`BAMCI-*` runs `make build` and triggers `BAMCI-TEST` and `BAMCI-LINT`; `FORGE-PROV` takes `cluster_name` and `cluster_config`).
 
 Re-record any GIF with `make demo NAME=<tape>`; see [docs/demos](demos/README.md).
 
 ## Commands
 
-The sections below follow the order you use bam in. You connect once, save a preset for each plan, then check and run it by name:
+The sections below follow the order you use bam in.
+You connect once, save a preset for each plan, then check and run it by name:
 
 ```mermaid
 flowchart LR
@@ -123,7 +132,9 @@ flowchart LR
     everyrun -->|"a build failed"| fails
 ```
 
-Where a command takes a build, `--last` means the build you started last from this directory. Commands that only read, such as `bam watch`, `bam logs`, `bam why` and `bam build list`, use it when you name no build; `bam cancel` and `bam build rerun` still need a key or `--last`. Every read command takes `--json`. `bam <command> --help` shows all flags; the full reference is in [docs/cli](cli/bam.md).
+Where a command takes a build, `--last` means the build you started last from this directory.
+Commands that only read, such as `bam watch`, `bam logs`, `bam why` and `bam build list`, use it when you name no build; `bam cancel` and `bam build rerun` still need a key or `--last`.
+Every read command takes `--json`. `bam <command> --help` shows all flags; the full reference is in [docs/cli](cli/bam.md).
 
 ### Find your plan
 
@@ -133,7 +144,9 @@ Where a command takes a build, `--last` means the build you started last from th
 
 *Instead of:* Projects › SETLIST › a plan › Variables, once per plan.
 
-`bam project list`, `bam plan list`, `bam plan show`, `bam plan vars` and `bam plan branches` list what exists. In Bamboo this is the Projects menu and a plan's page. Note the plan key and its variables; the next step saves them as a preset.
+`bam project list`, `bam plan list`, `bam plan show`, `bam plan vars` and `bam plan branches` list what exists.
+In Bamboo this is the Projects menu and a plan's page.
+Note the plan key and its variables; the next step saves them as a preset.
 
 <details>
 <summary>The same, as text</summary>
@@ -187,7 +200,8 @@ Where a command takes a build, `--last` means the build you started last from th
 
 *Instead of:* Every teammate rebuilds the same run forms by hand.
 
-A preset is a plan plus the variable values you run it with, under a name you choose. Save one before your first run. `bam preset add` reads the plan's variables from Bamboo and writes the preset for you, in `~/bam/presets/`, one file per Bamboo project:
+A preset is a plan plus the variable values you run it with, under a name you choose.
+Save one before your first run. `bam preset add` reads the plan's variables from Bamboo and writes the preset for you, in `~/bam/presets/`, one file per Bamboo project:
 
 <details>
 <summary>The same, as text</summary>
@@ -199,7 +213,12 @@ A preset is a plan plus the variable values you run it with, under a name you ch
     $ bam preset add ci --plan BAMCI-BUILD
     added preset ci to ~/bam/presets/bamci.yaml
 
-On a terminal, `bam preset add` first opens a form under the prompt with one row per variable. Type a value, or press `←` `→` to step through the plan default and up to three values the last 10 builds ran with, then press `ctrl-s` to save (`esc` writes nothing). Leave out the name or `--plan` and it asks for them first, from a list of plans. bam writes `plan:`, the server you added it on, every variable the plan declares with your value (the plan default if you changed nothing), and `watch: true`, with no per-line comments. With a pipe, `--no-tui` or `--print` there is no form, and `preset add` prints a box listing those recent values instead. You can still open the file to add the keys you want, such as `options` and `required`. Filled in, the two files look like this; only `plan` is required.
+On a terminal, `bam preset add` first opens a form under the prompt with one row per variable.
+Type a value, or press `←` `→` to step through the plan default and up to three values the last 10 builds ran with, then press `ctrl-s` to save (`esc` writes nothing).
+Leave out the name or `--plan` and it asks for them first, from a list of plans. bam writes `plan:`, the server you added it on, every variable the plan declares with your value (the plan default if you changed nothing), and `watch: true`, with no per-line comments.
+With a pipe, `--no-tui` or `--print` there is no form, and `preset add` prints a box listing those recent values instead.
+You can still open the file to add the keys you want, such as `options` and `required`.
+Filled in, the two files look like this; only `plan` is required.
 
 `~/bam/presets/forge.yaml`:
 
@@ -233,7 +252,8 @@ On a terminal, `bam preset add` first opens a form under the prompt with one row
           bam: fix/ignore-undotted-bam-yaml
         watch: true
 
-Check it with a dry run, which resolves and checks every value and starts nothing. A value outside `options` is refused before anything runs:
+Check it with a dry run, which resolves and checks every value and starts nothing.
+A value outside `options` is refused before anything runs:
 
     $ bam run lab1 --dry-run
     Plan     FORGE-PROV
@@ -287,7 +307,8 @@ More: [Presets](presets.md), [Configuration](configuration.md); `bam init` write
 
 *Instead of:* opening the presets file to check what you called it.
 
-`bam run` starts a preset, or a plan by its key, and prints the link to the build. In Bamboo this is the plan's Run, then Run customised, page. `ci` sets `watch: true`, so bam follows the build and every build it triggers:
+`bam run` starts a preset, or a plan by its key, and prints the link to the build.
+In Bamboo this is the plan's Run, then Run customised, page. `ci` sets `watch: true`, so bam follows the build and every build it triggers:
 
 <details>
 <summary>The same, as text</summary>
@@ -303,7 +324,8 @@ More: [Presets](presets.md), [Configuration](configuration.md); `bam init` write
     └─ BAMCI-TEST-8 (Test)  ✓ success  14s
        └─ stage Test        ✓ success  10s
 
-On a terminal the tree redraws while the builds run. bam exits 0 when every build succeeded and 1 when one did not. Ctrl-C stops watching; the builds keep running.
+On a terminal the tree redraws while the builds run. bam exits 0 when every build succeeded and 1 when one did not.
+Ctrl-C stops watching; the builds keep running.
 
 </details>
 
@@ -331,7 +353,8 @@ On a terminal the tree redraws while the builds run. bam exits 0 when every buil
 
 *Instead of:* Plan › Branches › find your branch › Run, then Build › Tests › Failed tests, one build page per child plan.
 
-You pushed a branch and want a plan branch to build it. Bamboo does not let bam change which branch a plan branch's repository builds, so you switch it in your browser and bam checks it before it triggers. bam never saves that page and never puts the old branch back.
+You pushed a branch and want a plan branch to build it.
+Bamboo does not let bam change which branch a plan branch's repository builds, so you switch it in your browser and bam checks it before it triggers. bam never saves that page and never puts the old branch back.
 
 <details>
 <summary>The same, as text</summary>
@@ -351,9 +374,12 @@ You pushed a branch and want a plan branch to build it. Bamboo does not let bam 
            bam: "fix/ignore-undotted-bam-yaml"
          watch: true
 
-   `repositories:` needs `branch:` in the same preset. It covers that plan branch only, not the child plans it triggers.
+   `repositories:` needs `branch:` in the same preset.
+   It covers that plan branch only, not the child plans it triggers.
 
-3. Run it. bam reads the branch `bam` built in the newest finished job of `develop`. When it already builds the wanted branch, bam triggers with no question. When it differs, or no job has finished, bam prints the Repositories tab link, opens it and waits:
+3. Run it. bam reads the branch `bam` built in the newest finished job of `develop`.
+   When it already builds the wanted branch, bam triggers with no question.
+   When it differs, or no job has finished, bam prints the Repositories tab link, opens it and waits:
 
        $ bam run my-feature
        Plan     BAMCI-BUILD  (branch develop, BAMCI-BUILD7)
@@ -365,7 +391,8 @@ You pushed a branch and want a plan branch to build it. Bamboo does not let bam 
        ...
        bam built fix/ignore-undotted-bam-yaml
 
-   With `--json` or no terminal, bam stops before triggering and prints the link. `--dry-run` opens and triggers nothing. When the followed build is over, bam compares again and warns if it used another branch; it never stops the build.
+   With `--json` or no terminal, bam stops before triggering and prints the link. `--dry-run` opens and triggers nothing.
+   When the followed build is over, bam compares again and warns if it used another branch; it never stops the build.
 
 The branch stays as you left it, so the next run of a preset that names another branch asks you to switch back.
 
@@ -384,7 +411,8 @@ More: [Build other repository branches](presets.md#build-other-repository-branch
 
 ### Keep your presets in your dotfiles
 
-Presets are plain files, so they live well in a dotfiles repository. A layout that works:
+Presets are plain files, so they live well in a dotfiles repository.
+A layout that works:
 
     dotfiles/
     └── bam/
@@ -393,11 +421,14 @@ Presets are plain files, so they live well in a dotfiles repository. A layout th
             ├── bamci.yaml          # BAMCI-* plans: ci, my-feature
             └── forge.yaml          # FORGE-* plans: lab1
 
-One file per Bamboo project, named after the project key, each starting with `presets:`. Point bam at the folder on every machine, and give the server the same alias everywhere so a preset's `server:` resolves:
+One file per Bamboo project, named after the project key, each starting with `presets:`.
+Point bam at the folder on every machine, and give the server the same alias everywhere so a preset's `server:` resolves:
 
     export BAM_PRESETS="$HOME/dotfiles/bam/presets.yaml"   # also reads dotfiles/bam/presets/
 
-Keep out of the dotfiles: tokens (`bam login` stores them in the keychain or `~/.config/bam/credentials.yaml`) and secret values (use `${ENV}` references). Team presets stay in each repository's `.bam.yaml`, not in your dotfiles. Machine paths for WSL and Git Bash: [Presets](presets.md#one-presets-directory-for-git-bash-wsl-and-macos).
+Keep out of the dotfiles: tokens (`bam login` stores them in the keychain or `~/.config/bam/credentials.yaml`) and secret values (use `${ENV}` references).
+Team presets stay in each repository's `.bam.yaml`, not in your dotfiles.
+Machine paths for WSL and Git Bash: [Presets](presets.md#one-presets-directory-for-git-bash-wsl-and-macos).
 
 ### Follow a build
 
@@ -443,7 +474,8 @@ Keep out of the dotfiles: tokens (`bam login` stores them in the keychain or `~/
 
 *Instead of:* Administration › Agents › each agent.
 
-`bam watch` follows a build and every build it triggers until they finish. In Bamboo this is the build page, open and refreshing.
+`bam watch` follows a build and every build it triggers until they finish.
+In Bamboo this is the build page, open and refreshing.
 
 <details>
 <summary>The same, as text</summary>
@@ -456,7 +488,8 @@ Keep out of the dotfiles: tokens (`bam login` stores them in the keychain or `~/
     └─ BAMCI-TEST-7 (Test)  ✓ success  3s
        └─ stage Test        ✓ success  1s
 
-Watching never stops a build, so Ctrl-C is safe. A finished build exits 0 on success and 1 on failure, which makes `bam run PLAN --watch && deploy` work in a script.
+Watching never stops a build, so Ctrl-C is safe.
+A finished build exits 0 on success and 1 on failure, which makes `bam run PLAN --watch && deploy` work in a script.
 
 </details>
 
@@ -491,7 +524,9 @@ Watching never stops a build, so Ctrl-C is safe. A finished build exits 0 on suc
 
 *Instead of:* Build › Logs › Download or scroll, one job at a time.
 
-Start from the failed build. `bam build investigate` picks out the error and the likely cause, and `bam logs --failed` prints only the failed jobs' logs. In Bamboo this is the build's Logs and Tests tabs. This build is `BAMCI-TEST` on a short-lived branch with a test that fails on purpose:
+Start from the failed build. `bam build investigate` picks out the error and the likely cause, and `bam logs --failed` prints only the failed jobs' logs.
+In Bamboo this is the build's Logs and Tests tabs.
+This build is `BAMCI-TEST` on a short-lived branch with a test that fails on purpose:
 
 <details>
 <summary>The same, as text</summary>
@@ -539,7 +574,8 @@ Start from the failed build. `bam build investigate` picks out the error and the
 
 *Instead of:* Build › Actions › Stop build, then reload to see it stop.
 
-`bam build rerun` restarts a failed build's failed jobs, as Bamboo's Rerun failed jobs does: same build key, same variables, same commit. `bam build cancel` stops a queued or running build. Check a rerun first with `--dry-run`:
+`bam build rerun` restarts a failed build's failed jobs, as Bamboo's Rerun failed jobs does: same build key, same variables, same commit. `bam build cancel` stops a queued or running build.
+Check a rerun first with `--dry-run`:
 
 <details>
 <summary>The same, as text</summary>
@@ -599,7 +635,8 @@ Start from the failed build. `bam build investigate` picks out the error and the
 | print the link of a plan's job | `bam url BAMCI-TEST --job TEST` |
 
 
-On WSL this opens your Windows browser once `wslu` is installed (see Install). If no browser opens, bam prints the link and a warning, as above, and the link still works.
+On WSL this opens your Windows browser once `wslu` is installed (see Install).
+If no browser opens, bam prints the link and a warning, as above, and the link still works.
 
 ### Look at past builds
 
@@ -609,7 +646,8 @@ On WSL this opens your Windows browser once `wslu` is installed (see Install). I
 
 *Instead of:* Plan › Builds, open each build, and Reports for the success rate.
 
-`bam build list`, `bam build show` and `bam plan stats` read history. In Bamboo this is the plan's build list and a build's Summary tab.
+`bam build list`, `bam build show` and `bam plan stats` read history.
+In Bamboo this is the plan's build list and a build's Summary tab.
 
 <details>
 <summary>The same, as text</summary>
@@ -653,7 +691,9 @@ On WSL this opens your Windows browser once `wslu` is installed (see Install). I
 
 *Instead of:* Find the failed build, restart it, then start the next stage by hand.
 
-A set runs several presets in stages: every run of a stage at once, the next stage only when all of them succeeded. In Bamboo there is no single page for this. You write the sets under `sets:` in `.bam.yaml`: `check: [[ci]]` and `ship: [[ci], [lab1]]`.
+A set runs several presets in stages: every run of a stage at once, the next stage only when all of them succeeded.
+In Bamboo there is no single page for this.
+You write the sets under `sets:` in `.bam.yaml`: `check: [[ci]]` and `ship: [[ci], [lab1]]`.
 
 <details>
 <summary>The same, as text</summary>
@@ -673,7 +713,8 @@ A set runs several presets in stages: every run of a stage at once, the next sta
 
     set succeeded
 
-A failure never cancels a build, and Ctrl-C stops watching only. Matrix runs, train files (`bam set run -f`) and the rules: [docs/configuration.md](configuration.md#sets-release-trains). `bam set list` lists your sets.
+A failure never cancels a build, and Ctrl-C stops watching only.
+Matrix runs, train files (`bam set run -f`) and the rules: [docs/configuration.md](configuration.md#sets-release-trains). `bam set list` lists your sets.
 
 </details>
 
@@ -724,8 +765,12 @@ A failure never cancels a build, and Ctrl-C stops watching only. Matrix runs, tr
 - `bam server list` shows the servers you added; `bam server default work` picks the one used when none is named; `bam server rm work` removes one.
 - `bam whoami` shows who each server knows you as; `bam logout work` deletes the stored token.
 - `bam version` prints the installed version.
-- bam keeps a private tally of the commands you run, so you can see how much you use it. `bam usage` shows it and `bam usage off` turns counting off (`bam usage on` turns it back on). The tally is one file, `$XDG_STATE_HOME/bam/usage.json` (by default `~/.local/state/bam/usage.json`), and never leaves your computer. It holds the command's name and a count for each day, such as `bam watch` 12 on 2026-11-14: never arguments, plans, jobs, agents, branches or servers.
-- `bam completion bash` prints tab completion for bash (`bam completion zsh`, `fish` and `powershell` too). Tab then completes commands, flags and your presets, each shown with its plan and branch (`deploy-qa  PROJ-DEPLOY · main`), also in `bam pin add`; a preset that fails validation (a bad plan key, say) is left out and the others still show, but a presets file that cannot be read at all (an unknown key, broken YAML) empties the list. Set it up once per shell:
+- bam keeps a private tally of the commands you run, so you can see how much you use it. `bam usage` shows it and `bam usage off` turns counting off (`bam usage on` turns it back on).
+  The tally is one file, `$XDG_STATE_HOME/bam/usage.json` (by default `~/.local/state/bam/usage.json`), and never leaves your computer.
+  It holds the command's name and a count for each day, such as `bam watch` 12 on 2026-11-14: never arguments, plans, jobs, agents, branches or servers.
+- `bam completion bash` prints tab completion for bash (`bam completion zsh`, `fish` and `powershell` too).
+  Tab then completes commands, flags and your presets, each shown with its plan and branch (`deploy-qa  PROJ-DEPLOY · main`), also in `bam pin add`; a preset that fails validation (a bad plan key, say) is left out and the others still show, but a presets file that cannot be read at all (an unknown key, broken YAML) empties the list.
+  Set it up once per shell:
   - bash: install the `bash-completion` package (without it Tab lists files and prints `_get_comp_words_by_ref: command not found`), then add `source <(bam completion bash)` to `~/.bashrc`.
   - zsh: run `autoload -U compinit && compinit` first, then add `source <(bam completion zsh)` to `~/.zshrc`.
   - fish: `bam completion fish > ~/.config/fish/completions/bam.fish`.
@@ -736,7 +781,9 @@ A failure never cancels a build, and Ctrl-C stops watching only. Matrix runs, tr
 
 ## Terminal UI
 
-Typing `bam` alone opens a full-screen view of your plans, or the live `bam top` board once you have pinned pipelines (see [docs/tui.md](tui.md#the-board)). You can browse, watch, read logs, run and cancel from it, with the keys shown at the bottom. `bam --project BAMCI` opens it on one project, and `bam ui` opens it explicitly. Pipe bam's output, or pass `--no-tui`, and bare `bam` prints help instead.
+Typing `bam` alone opens a full-screen view of your plans, or the live `bam top` board once you have pinned pipelines (see [docs/tui.md](tui.md#the-board)).
+You can browse, watch, read logs, run and cancel from it, with the keys shown at the bottom. `bam --project BAMCI` opens it on one project, and `bam ui` opens it explicitly.
+Pipe bam's output, or pass `--no-tui`, and bare `bam` prints help instead.
 
 ### The plans table
 
@@ -821,5 +868,8 @@ Typing `bam` alone opens a full-screen view of your plans, or the live `bam top`
 | go back, or quit | `esc`, `q` |
 
 
-Nothing changes on the server by accident. No lowercase key starts or stops a build: `R` only opens the run form, `ctrl-R` is the only key that starts one, and `C` always asks. Leaving the UI never stops a build. `y` copies through the terminal (OSC 52), which Windows Terminal supports. The full key list, run sets and build trees in the UI: [docs/tui.md](tui.md).
+Nothing changes on the server by accident.
+No lowercase key starts or stops a build: `R` only opens the run form, `ctrl-R` is the only key that starts one, and `C` always asks.
+Leaving the UI never stops a build. `y` copies through the terminal (OSC 52), which Windows Terminal supports.
+The full key list, run sets and build trees in the UI: [docs/tui.md](tui.md).
 

@@ -47,7 +47,7 @@ make release VERSION=x.y.z   # tag and publish a GitHub release (owner's go-ahea
 make record ARGS='-target provision'   # record scrubbed fixtures from a personal Bamboo
 make e2e ARGS='-target smoke'          # //go:build e2e suite against a real Bamboo
 make gate                              # set up the no-mistakes gate in this working copy; use it instead of a plain `no-mistakes init`
-no-mistakes axi run --skip pr,document,ci,test,intent,review,push --intent-file <file> --wait 9m   # the gate for crew pushes; a plain `git push no-mistakes` pauses at an approval question, so use this, then `git push origin <branch>`
+baseline gate   # the gate for crew pushes; a plain `git push no-mistakes` pauses at an approval question, so use this, then `git push origin <branch>`
 
 go test ./internal/app/ -run TestWatchEventsAndBackoff -v   # one test
 go test -race ./...                                         # before finishing a task
@@ -61,10 +61,10 @@ Makefile recipe lines must start with a TAB (macOS ships GNU make 3.81; no `.REC
 Quick check, before every push: `make quick` (format, lint, build).
 The gate then runs only the tests a change reaches; `make nightly` runs the full suite on main.
 
-<!-- baseline:start v2 - kept current by baseline -->
+<!-- baseline:start v3 - kept current by baseline -->
 ## Working rules
 - Find or create the issue first. Name the branch `<type>/<short-topic>`.
-- Run the quick check, then push once through the gate: no-mistakes.
+- Run `baseline gate`, then `git push origin <branch>`.
 - Secrets live in Infisical. Never commit one or put one on a command line.
 - No code file over 1,000 lines.
 - Keep the README and documents current in the same pull request.

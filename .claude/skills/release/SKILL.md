@@ -41,7 +41,7 @@ go-ahead for that version.
 
 Then it runs `go test ./...`, creates the annotated tag `vx.y.z`, and pushes
 the tag to `origin` with `--no-verify`. The pre-push hook would otherwise
-refuse it, because the hook only lets pushes through the no-mistakes gate, and
+refuse it, because the hook only lets pushes through that have a gate record, and
 the tag is of a commit that main already validated. If the push fails, the
 script deletes the local tag.
 

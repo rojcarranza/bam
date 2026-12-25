@@ -25,7 +25,10 @@ On a terminal, bam then opens a small form under the prompt, with one row per va
 
 - `↑` `↓` (or `tab`) move between rows. `enter` types a value; `enter` again accepts it and moves on, `esc` keeps the old one.
 - `←` `→` step through the row's choices: the value the row starts on (the plan default, or the `--from` build's value), the plan default, then up to three values the last 10 builds ran with, newest first. The recent values load while the form is open.
-- A secret row never shows or takes a value. `←` `→` switch between the plan's stored value (a commented line) and `${ENV_NAME}`; `enter` edits only the variable name. The name must be the one the row shows, the one bam suggests (`DEPLOY_TOKEN` for `deploy_token`) or a variable your shell sets, so export another one first. bam refuses and clears anything else, so a secret typed there by mistake never reaches the file.
+- A secret row never shows or takes a value.
+  `←` `→` switch between the plan's stored value (a commented line) and `${ENV_NAME}`; `enter` edits only the variable name.
+  The name must be the one the row shows, the one bam suggests (`DEPLOY_TOKEN` for `deploy_token`) or a variable your shell sets, so export another one first.
+  bam refuses and clears anything else, so a secret typed there by mistake never reaches the file.
 - `ctrl-s` writes the file with your values. `esc` or `ctrl-c` writes nothing and exits 130. Every variable the plan declares is written either way.
 - A name that is already taken fails before the form opens.
 

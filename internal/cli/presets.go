@@ -386,12 +386,11 @@ func newTargetAddCmd(r *runtime) *cobra.Command {
 			"values into the new preset, matched by name to the variables --plan declares; --plan is still\n" +
 			"required, and branch and repositories come from it. Bamboo never returns a secret's value, so a\n" +
 			"secret keeps the plan's own treatment. Variables only the source has are left out and listed.\n" +
-			"On a terminal, add first opens a form with one row per variable: type a value, step through\n" +
-			"the plan default and up to three values the last 10 builds ran with with the left and right\n" +
-			"arrows, ctrl-s writes the file, esc writes nothing. A secret's row takes no value, only the name\n" +
-			"of an environment variable your shell sets. With no name, or no --plan, it asks for them\n" +
-			"first. With a pipe, --no-tui, --json or --print there is no form: add writes the plan's\n" +
-			"values and prints a box, in the terminal only, with those recent values for each variable that varied.",
+			"On a terminal, add asks for a missing name or --plan, then opens a form with one row per variable.\n" +
+			"Type a value, or step with ←→ through the plan default and up to three values of the last 10 builds.\n" +
+			"ctrl-s writes the file, esc writes nothing, and a secret's row takes only a variable name your shell sets.\n" +
+			"With a pipe, --no-tui, --json or --print there is no form: add writes the plan's values and prints a\n" +
+			"box, in the terminal only, with those recent values for each variable that varied.",
 		Example: "  bam preset add deploy-qa --plan PROJ-DEPLOY\n" +
 			"  bam preset add deploy-qa --plan PROJ-DEPLOY --branch main --from last\n" +
 			"  bam preset add deploy-eu --from PROJ-DEPLOY-41\n" +

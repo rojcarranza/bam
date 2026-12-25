@@ -174,7 +174,8 @@ func newRunCmd(r *runtime) *cobra.Command {
 			"build and prints the same line; Esc starts nothing. The line names the plan, carries\n" +
 			"--branch, --revision, --repository and the values that differ from the plan, and leaves\n" +
 			"out your server, --watch, --timeout and --notify. A secret is written as\n" +
-			"\"${NAME:?}\", so whoever runs the line fills it from their shell.",
+			"\"${NAME:?}\", so whoever runs the line fills it from their shell.\n" +
+			"A secret's row takes only the name it shows, the one bam suggests or a variable your shell sets.",
 		Args:              cobra.MaximumNArgs(1),
 		ValidArgsFunction: r.completeTargets,
 		RunE: r.wrap(func(cmd *cobra.Command, args []string) error {

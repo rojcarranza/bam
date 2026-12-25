@@ -78,6 +78,7 @@ func (f *runFlags) formVars(ctx context.Context, r *runtime, svc *app.Service, r
 		return vs, "", false, err
 	}
 	form := app.NewRunForm(ref, opened)
+	form.EnvSet = r.envSet
 	edited, err := r.env.EditPreset(ctx, r.env.Stdin, r.env.Stdout, form, func(ctx context.Context) []app.RecentVar {
 		return svc.RunRecent(ctx, ref, form)
 	})

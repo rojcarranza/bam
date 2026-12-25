@@ -95,7 +95,8 @@ func TestPresetFormSecretRow(t *testing.T) {
 // broken by a secret of letters and digits, which is spelt like a variable
 // name. Every text of up to four of these characters is typed into the row;
 // the names the row may read are typed out here: the one it opened with and
-// the two the shell sets.
+// the two the shell sets. The form of bam run --plan holds the same rule for
+// the line it prints to be shared, so both forms are typed into.
 func TestPresetFormSecretRowKeepsOnlyKnownNames(t *testing.T) {
 	const alphabet, longest = "aA1_-${ ", 4
 	texts := []string{""}
@@ -109,22 +110,35 @@ func TestPresetFormSecretRowKeepsOnlyKnownNames(t *testing.T) {
 	}
 	require.Len(t, texts, 1+8+64+512+4096)
 
-	kept := map[string]bool{}
-	for _, text := range texts {
-		m := newPresetForm(context.Background(), app.PresetForm{
-			Rows:   []app.FormRow{{Name: "a_1", Value: "${A_1}", Secret: true}},
-			EnvSet: shellSets("a", "Aa1"),
-		}, nil)
-		m = formKey(m, kt(tea.KeyEnter), kt(tea.KeyCtrlU), rk(text), kt(tea.KeyEnter))
-		if m.editing {
-			require.Empty(t, m.input.Value(), "refused text %q stays on the screen", text)
-			m = formKey(m, kt(tea.KeyEsc))
+	for _, runMode := range []bool{false, true} {
+		kept, lines := map[string]bool{}, map[string]bool{}
+		for _, text := range texts {
+			m := newPresetForm(context.Background(), app.PresetForm{
+				RunMode: runMode,
+				Rows:    []app.FormRow{{Name: "a_1", Value: "${A_1}", Secret: true}},
+				EnvSet:  shellSets("a", "Aa1"),
+			}, nil)
+			m = formKey(m, kt(tea.KeyEnter), kt(tea.KeyCtrlU), rk(text), kt(tea.KeyEnter))
+			if m.editing {
+				require.Empty(t, m.input.Value(), "refused text %q stays on the screen", text)
+				m = formKey(m, kt(tea.KeyEsc))
+			}
+			m = formKey(m, kt(tea.KeyCtrlS))
+			require.True(t, m.saved)
+			kept[m.form.Rows[0].Value] = true
+			if runMode {
+				lines[app.ShareCommand(app.PlanRef{MasterKey: "PROJ-PROV"}, m.form)] = true
+			}
 		}
-		m = formKey(m, kt(tea.KeyCtrlS))
-		require.True(t, m.saved)
-		kept[m.form.Rows[0].Value] = true
+		assert.Equal(t, map[string]bool{"${A_1}": true, "${a}": true, "${Aa1}": true}, kept, "run form: %v", runMode)
+		if runMode {
+			assert.Equal(t, map[string]bool{
+				`bam run PROJ-PROV --var a_1="${A_1:?}"`: true,
+				`bam run PROJ-PROV --var a_1="${a:?}"`:   true,
+				`bam run PROJ-PROV --var a_1="${Aa1:?}"`: true,
+			}, lines)
+		}
 	}
-	assert.Equal(t, map[string]bool{"${A_1}": true, "${a}": true, "${Aa1}": true}, kept)
 }
 
 func TestPresetFormSaveAndCancel(t *testing.T) {

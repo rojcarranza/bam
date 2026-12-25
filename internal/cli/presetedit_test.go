@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	goruntime "runtime"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +18,33 @@ import (
 )
 
 func sharedFile(h *harness) string { return filepath.Join(h.root, ".bam.yaml") }
+
+// jsonString is s as bam's JSON writes it, which escapes a Windows path.
+func jsonString(t *testing.T, s string) string {
+	t.Helper()
+	b, err := json.Marshal(s)
+	require.NoError(t, err)
+	return string(b)
+}
+
+// blockWrites makes every later write of path fail: on Unix by its folder
+// taking no new file, on Windows, which ignores those permissions, by holding
+// path open, which keeps it from being replaced.
+func blockWrites(t *testing.T, path string) {
+	t.Helper()
+	if goruntime.GOOS == "windows" {
+		f, err := os.Open(path)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = f.Close() })
+		return
+	}
+	if os.Geteuid() == 0 {
+		t.Skip("root writes into a read-only folder")
+	}
+	dir := filepath.Dir(path)
+	require.NoError(t, os.Chmod(dir, 0o500))
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+}
 
 func readFile(t *testing.T, path string) string {
 	t.Helper()
@@ -82,7 +110,7 @@ func TestPresetEditDryRunJSONWritesNothing(t *testing.T) {
 func TestPresetEditJSONNoChangeIsAnEmptyList(t *testing.T) {
 	h := newHarness(t)
 	require.Equal(t, 0, h.run("preset", "edit", "provision-lab", "--var", "cluster_type=k8s", "--json"), h.stderr.String())
-	assert.JSONEq(t, `{"preset":"provision-lab","file":"`+sharedFile(h)+`","dry_run":false,"changed":false,"changes":[]}`, h.stdout.String())
+	assert.JSONEq(t, `{"preset":"provision-lab","file":`+jsonString(t, sharedFile(h))+`,"dry_run":false,"changed":false,"changes":[]}`, h.stdout.String())
 }
 
 func TestPresetEditWithoutAChangeOrATerminalIsAUsageError(t *testing.T) {
@@ -424,7 +452,7 @@ func TestPresetEditRenameOutputNamesEachFile(t *testing.T) {
 	assert.Contains(t, h.stdout.String(), `sets.release: "provision-lab" -> "lab-two" (in `+sharedFile(h)+")")
 	assert.Contains(t, h.stdout.String(), `sets.extra: "provision-lab" -> "lab-two" (in `+machine+")")
 	assert.Equal(t, 0, h.run("preset", "edit", "provision-lab", "--rename", "lab-two", "--dry-run", "--json"))
-	assert.Contains(t, h.stdout.String(), `"file": "`+machine+`"`, "each set or pin change names the file it lands in")
+	assert.Contains(t, h.stdout.String(), `"file": `+jsonString(t, machine), "each set or pin change names the file it lands in")
 }
 
 // What another file holds reaches the form, so a removal it cannot make is
@@ -686,14 +714,15 @@ func TestPresetEditRenameFollowsASharedPresetIntoOtherFoldersTrainFiles(t *testi
 func TestPresetEditSharedRenameLeavesTrainFilesOfARepositoryWithItsOwnPreset(t *testing.T) {
 	h := newHarness(t)
 	twoFilePreset(t, h)
+	elsewhere := filepath.Join(h.home, "somewhere-else")
 	require.NoError(t, os.MkdirAll(filepath.Dir(h.env.Paths.MachineConfig), 0o755))
-	require.NoError(t, os.WriteFile(h.env.Paths.MachineConfig, []byte("version: 1\nrepos:\n  /somewhere/else:\n    targets:\n      provision-lab:\n        plan: PROJ-PROV\n"), 0o644))
+	require.NoError(t, os.WriteFile(h.env.Paths.MachineConfig, []byte("version: 1\nrepos:\n  "+elsewhere+":\n    targets:\n      provision-lab:\n        plan: PROJ-PROV\n"), 0o644))
 	own := filepath.Join(h.home, "own.yaml")
 	other := filepath.Join(h.home, "other.yaml")
 	for _, p := range []string{own, other} {
 		require.NoError(t, os.WriteFile(p, []byte("stages:\n  - [provision-lab]\n"), 0o644))
 	}
-	saveRun(t, h, "/somewhere/else", own, 1)
+	saveRun(t, h, elsewhere, own, 1)
 	saveRun(t, h, filepath.Join(h.home, "trains"), other, 2)
 	require.Equal(t, 0, h.run("preset", "edit", "provision-lab", "--rename", "lab-two"), h.stderr.String())
 	assert.Contains(t, readFile(t, own), "provision-lab", "that repository's own preset keeps its name")
@@ -746,16 +775,11 @@ func TestPresetEditRenameIsRefusedWhenPastRunsCannotBeRead(t *testing.T) {
 // When a later write fails, the error says what was written and what was
 // not, and the train files, which are written first, are already done.
 func TestPresetEditRenameSaysWhatWasWrittenWhenAWriteFails(t *testing.T) {
-	if os.Geteuid() == 0 {
-		t.Skip("root writes into a read-only folder")
-	}
 	h := newHarness(t)
 	train := filepath.Join(h.home, "train.yaml")
 	require.NoError(t, os.WriteFile(train, []byte("stages:\n  - [provision-lab]\n"), 0o644))
 	saveRun(t, h, h.root, train, 1)
-	dir := filepath.Dir(sharedFile(h))
-	require.NoError(t, os.Chmod(dir, 0o500))
-	t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+	blockWrites(t, sharedFile(h))
 
 	assert.NotEqual(t, 0, h.run("preset", "edit", "provision-lab", "--rename", "lab-two"))
 	assert.Contains(t, h.stderr.String(), "only partly renamed")
@@ -767,9 +791,6 @@ func TestPresetEditRenameSaysWhatWasWrittenWhenAWriteFails(t *testing.T) {
 // Each train file is its own write: when the second cannot be written, the
 // error already says the first was.
 func TestPresetEditRenameNamesEachTrainFileItWroteBeforeAFailure(t *testing.T) {
-	if os.Geteuid() == 0 {
-		t.Skip("root writes into a read-only folder")
-	}
 	h := newHarness(t)
 	first := filepath.Join(h.home, "a", "train.yaml")
 	second := filepath.Join(h.home, "b", "train.yaml")
@@ -779,9 +800,7 @@ func TestPresetEditRenameNamesEachTrainFileItWroteBeforeAFailure(t *testing.T) {
 	}
 	saveRun(t, h, h.root, first, 2)
 	saveRun(t, h, h.root, second, 1)
-	locked := filepath.Dir(second)
-	require.NoError(t, os.Chmod(locked, 0o500))
-	t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
+	blockWrites(t, second)
 
 	assert.NotEqual(t, 0, h.run("preset", "edit", "provision-lab", "--rename", "lab-two"))
 	assert.Contains(t, h.stderr.String(), "only partly renamed")
@@ -795,9 +814,6 @@ func TestPresetEditRenameNamesEachTrainFileItWroteBeforeAFailure(t *testing.T) {
 // a pin in the machine file: when the machine file fails after the project
 // file was written, only the machine file is reported as not written.
 func TestPresetEditRenameNamesTheProjectFileWhenTheMachineFileFails(t *testing.T) {
-	if os.Geteuid() == 0 {
-		t.Skip("root writes into a read-only folder")
-	}
 	h := newHarness(t)
 	path := sharedFile(h)
 	require.NoError(t, os.WriteFile(path, []byte(readFile(t, path)+"sets:\n  solo:\n    stages:\n      - [only-here]\n"), 0o644))
@@ -807,9 +823,7 @@ func TestPresetEditRenameNamesTheProjectFileWhenTheMachineFileFails(t *testing.T
 	machine := h.env.Paths.MachineConfig
 	require.NoError(t, os.MkdirAll(filepath.Dir(machine), 0o755))
 	require.NoError(t, os.WriteFile(machine, []byte("version: 1\nmonitor:\n  extra: [only-here]\n"), 0o644))
-	dir := filepath.Dir(machine)
-	require.NoError(t, os.Chmod(dir, 0o500))
-	t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+	blockWrites(t, machine)
 
 	assert.NotEqual(t, 0, h.run("preset", "edit", "only-here", "--rename", "lab-two"))
 	assert.Contains(t, h.stderr.String(), "written: "+presets+", "+path)
@@ -820,18 +834,13 @@ func TestPresetEditRenameNamesTheProjectFileWhenTheMachineFileFails(t *testing.T
 // reported as done: the machine file keeps a preset and a pin, and the project
 // file, whose folder bam cannot write, keeps a set.
 func TestPresetEditRenameReportsAFileWithTwoStepsAsPartlyWritten(t *testing.T) {
-	if os.Geteuid() == 0 {
-		t.Skip("root writes into a read-only folder")
-	}
 	h := newHarness(t)
 	path := sharedFile(h)
 	require.NoError(t, os.WriteFile(path, []byte(readFile(t, path)+"sets:\n  solo:\n    stages:\n      - [mach-only]\n"), 0o644))
 	machine := h.env.Paths.MachineConfig
 	require.NoError(t, os.MkdirAll(filepath.Dir(machine), 0o755))
 	require.NoError(t, os.WriteFile(machine, []byte("version: 1\ntargets:\n  mach-only:\n    plan: PROJ-PROV\nmonitor:\n  extra: [mach-only]\n"), 0o644))
-	dir := filepath.Dir(path)
-	require.NoError(t, os.Chmod(dir, 0o500))
-	t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+	blockWrites(t, path)
 
 	assert.NotEqual(t, 0, h.run("preset", "edit", "mach-only", "--rename", "lab-two"))
 	out := h.stderr.String()

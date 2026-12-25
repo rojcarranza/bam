@@ -29,7 +29,7 @@ func topHarness(t *testing.T) *harness {
 }
 
 func pinned(t *testing.T, h *harness) {
-	require.NoError(t, os.MkdirAll(strings.TrimSuffix(h.env.Paths.MachineConfig, "/config.yaml"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Dir(h.env.Paths.MachineConfig), 0o755))
 	require.NoError(t, os.WriteFile(h.env.Paths.MachineConfig,
 		[]byte("version: 1\nmonitor:\n  integration: [PROJ-BUILD, provision-lab]\n"), 0o644))
 }
@@ -120,7 +120,7 @@ func TestTopJSON(t *testing.T) {
 
 func TestTopRefusesABadMonitorGroup(t *testing.T) {
 	h := topHarness(t)
-	require.NoError(t, os.MkdirAll(strings.TrimSuffix(h.env.Paths.MachineConfig, "/config.yaml"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Dir(h.env.Paths.MachineConfig), 0o755))
 	require.NoError(t, os.WriteFile(h.env.Paths.MachineConfig, []byte("version: 1\nmonitor:\n  Bad: [PROJ-BUILD]\n"), 0o644))
 	assert.Equal(t, 3, h.run("top"))
 	assert.Contains(t, h.stderr.String(), `monitor group "Bad"`)
@@ -144,7 +144,7 @@ func TestQueueShowsTimeWaited(t *testing.T) {
 
 func TestPinAddListRm(t *testing.T) {
 	h := topHarness(t)
-	require.NoError(t, os.MkdirAll(strings.TrimSuffix(h.env.Paths.MachineConfig, "/config.yaml"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Dir(h.env.Paths.MachineConfig), 0o755))
 	require.NoError(t, os.WriteFile(h.env.Paths.MachineConfig, []byte("# mine\nversion: 1\n"), 0o644))
 
 	require.Equal(t, 0, h.run("pin", "add", "integration", "PROJ-BUILD"))
@@ -179,7 +179,7 @@ func TestPinAddPointsAtTheProjectFileForAProjectPin(t *testing.T) {
 
 func TestTopShowsAPresetUnknownHereOnItsPinAlone(t *testing.T) {
 	h := topHarness(t)
-	require.NoError(t, os.MkdirAll(strings.TrimSuffix(h.env.Paths.MachineConfig, "/config.yaml"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Dir(h.env.Paths.MachineConfig), 0o755))
 	require.NoError(t, os.WriteFile(h.env.Paths.MachineConfig,
 		[]byte("version: 1\nmonitor:\n  integration: [PROJ-BUILD, deploy-qa]\n"), 0o644))
 	require.Equal(t, 0, h.run("top"))
@@ -193,7 +193,7 @@ func TestTopShowsAPresetUnknownHereOnItsPinAlone(t *testing.T) {
 // the config loads and the board reports the unknown pin on its own row.
 func TestAFreePresetNamePinnedHereOrElsewhereIsNotAConfigError(t *testing.T) {
 	h := topHarness(t)
-	require.NoError(t, os.MkdirAll(strings.TrimSuffix(h.env.Paths.MachineConfig, "/config.yaml"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Dir(h.env.Paths.MachineConfig), 0o755))
 	require.NoError(t, os.WriteFile(h.env.Paths.MachineConfig,
 		[]byte("version: 1\nmonitor:\n  integration: [PROJ-BUILD, Deploy QA, qa@eu]\n"), 0o644))
 	require.Equal(t, 0, h.run("top"), h.stderr.String())
@@ -291,7 +291,7 @@ func TestTheBoardsPinKeyWritesTheSettingsAndKeepsComments(t *testing.T) {
 
 func TestPinListStopsAskingForNamesAfterTheServerFails(t *testing.T) {
 	h := topHarness(t)
-	require.NoError(t, os.MkdirAll(strings.TrimSuffix(h.env.Paths.MachineConfig, "/config.yaml"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Dir(h.env.Paths.MachineConfig), 0o755))
 	require.NoError(t, os.WriteFile(h.env.Paths.MachineConfig,
 		[]byte("version: 1\nmonitor:\n  integration: [PROJ-BUILD, PROJ-PROV, PROJ-PROV@develop]\n"), 0o644))
 	h.fake.PlanErr = errs.Bamboof("cannot reach bamboo.example.com")
@@ -302,7 +302,7 @@ func TestPinListStopsAskingForNamesAfterTheServerFails(t *testing.T) {
 
 func TestPinListAPlanTheServerDoesNotKnowKeepsTheOtherNames(t *testing.T) {
 	h := topHarness(t)
-	require.NoError(t, os.MkdirAll(strings.TrimSuffix(h.env.Paths.MachineConfig, "/config.yaml"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Dir(h.env.Paths.MachineConfig), 0o755))
 	require.NoError(t, os.WriteFile(h.env.Paths.MachineConfig,
 		[]byte("version: 1\nmonitor:\n  integration: [PROJ-GONE, PROJ-BUILD]\n"), 0o644))
 	require.Equal(t, 0, h.run("pin", "list"))
@@ -321,7 +321,7 @@ func TestPinListCutsALongNameOnATerminal(t *testing.T) {
 			h.fake.Plans["PROJ"][i].Name = long
 		}
 	}
-	require.NoError(t, os.MkdirAll(strings.TrimSuffix(h.env.Paths.MachineConfig, "/config.yaml"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Dir(h.env.Paths.MachineConfig), 0o755))
 	require.NoError(t, os.WriteFile(h.env.Paths.MachineConfig,
 		[]byte("version: 1\nmonitor:\n  integration: [PROJ-BUILD]\n"), 0o644))
 	require.Equal(t, 0, h.run("pin", "list"))

@@ -167,13 +167,14 @@ func TestDenylistPath(t *testing.T) {
 	path = DenylistPath(func(string) string { return "" })
 	assert.Equal(t, filepath.Join(home, ".config", "bam", "fixture-denylist.txt"), path)
 
+	xdg := t.TempDir() // absolute on every system; "/xdg" has no drive on Windows
 	path = DenylistPath(func(key string) string {
 		if key == "XDG_CONFIG_HOME" {
-			return "/xdg"
+			return xdg
 		}
 		return ""
 	})
-	assert.Equal(t, filepath.Join("/xdg", "bam", "fixture-denylist.txt"), path)
+	assert.Equal(t, filepath.Join(xdg, "bam", "fixture-denylist.txt"), path)
 }
 
 func TestFixtureTermViolationsCaseInsensitive(t *testing.T) {

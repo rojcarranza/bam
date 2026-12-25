@@ -3,6 +3,7 @@ package usage
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -58,6 +59,9 @@ func TestCorruptFileIsReplaced(t *testing.T) {
 }
 
 func TestFileIsPrivate(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no POSIX permission bits")
+	}
 	p := filepath.Join(t.TempDir(), "usage.json")
 	require.NoError(t, (&Store{Path: p}).Record("bam status", time.Now()))
 	fi, err := os.Stat(p)

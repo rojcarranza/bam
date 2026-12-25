@@ -145,6 +145,9 @@ func (s *SetStore) Load(id string) (SetRecord, error) {
 	var r SetRecord
 	data, err := atomicfile.Read(s.path(id))
 	if errors.Is(err, fs.ErrNotExist) {
+		if err := s.notAFolder(); err != nil {
+			return r, err
+		}
 		return r, errs.Usagef("no set run %q", id).WithTry("bam set status").Wrap(errs.ErrNotFound)
 	}
 	if err != nil {
@@ -156,11 +159,20 @@ func (s *SetStore) Load(id string) (SetRecord, error) {
 	return r, nil
 }
 
+// notAFolder is the error for a file where Dir should be. Windows answers "not
+// found" for it, which would read as no run ever recorded.
+func (s *SetStore) notAFolder() error {
+	if fi, err := os.Stat(s.Dir); err == nil && !fi.IsDir() {
+		return &fs.PathError{Op: "read", Path: s.Dir, Err: errors.New("not a folder")}
+	}
+	return nil
+}
+
 // all returns every readable record, newest first. Corrupt files are skipped.
 func (s *SetStore) all() ([]SetRecord, error) {
 	entries, err := os.ReadDir(s.Dir)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
+		return nil, s.notAFolder()
 	}
 	if err != nil {
 		return nil, err

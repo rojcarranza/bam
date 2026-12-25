@@ -8,7 +8,9 @@
     "gofmt": "gofmt -l . | (! grep .)",
     "shellcheck": "shellcheck -f gcc scripts/*.sh docs/demos/*.sh",
     "fixtures": "GOTOOLCHAIN=local make check-fixtures",
-    "demos": "GOTOOLCHAIN=local make check-demos"
+    "demos": "GOTOOLCHAIN=local make check-demos",
+    "docs": "GOTOOLCHAIN=local make docs && git status --porcelain docs/cli | (! grep .)",
+    "cross-linux": "GOTOOLCHAIN=local CGO_ENABLED=0 GOOS=linux go vet ./... && GOTOOLCHAIN=local CGO_ENABLED=0 GOOS=linux go test -run '^$' -exec true ./..."
   },
   "quick_check": "make quick",
   "test_picker": "baseline tests",

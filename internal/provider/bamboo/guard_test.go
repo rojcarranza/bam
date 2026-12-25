@@ -11,7 +11,7 @@ import (
 )
 
 // TestFixtureGuard fails when any fixture names a host outside the allowlist.
-// make check-fixtures runs only this test; the no-mistakes gate runs it with everything else.
+// make check-fixtures runs only this test; baseline gate runs it as a lint step.
 func TestFixtureGuard(t *testing.T) {
 	v, err := FixtureHostViolations("testdata")
 	require.NoError(t, err)

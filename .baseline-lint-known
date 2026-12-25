@@ -102,6 +102,7 @@ one-sentence	docs/troubleshooting.md	2
 one-sentence	docs/try-locally.md	15
 one-sentence	docs/tui.md	17
 one-sentence	skills/bam/SKILL.md	14
+step:cross-linux
 step:demos
 step:docs
 step:fixtures
@@ -117,7 +118,6 @@ test-process
 test-process	internal/cli/gitbranch_test.go	2
 test-process	internal/view/tui/presetdetail_test.go	2
 test-process	tools/checksize/main_test.go	1
-test-process	tools/gate/main_test.go	5
 test-retry
 test-sleep
 ui-structure

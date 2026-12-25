@@ -16,8 +16,7 @@ Windows is not covered here.
 | gopls | Go language server for your editor | recommended |
 | goreleaser v2 | release builds (`make release`, `goreleaser build --snapshot`) | only for release work |
 | GitHub CLI (`gh`) and `gh-axi` | pull requests and issues (`gh-axi` for all GitHub work; `gh` only signs in) | optional |
-| no-mistakes | the push gate (see Before you push) | yes |
-| baseline (in `~/.baseline`, Python 3.9+) | the gate's `baseline tests` and `baseline lint`, and the pre-push hook; `baseline doctor` checks it | yes |
+| baseline (in `~/.baseline`, Python 3.9+) | the push gate `baseline gate` and the pre-push hook (see Before you push); `baseline doctor` checks it | yes |
 | shellcheck | a `baseline lint` step for `scripts/` and `docs/demos/` | yes |
 
 The project uses no Docker, no database and no cgo.
@@ -220,53 +219,50 @@ Also used later:
 | Command | What it does |
 | --- | --- |
 | `make build` | builds `bin/bam` inside the clone instead of installing it |
-| `make lint` | golangci-lint, which also checks gofmt/goimports formatting and runs go vet for the packages it loads; the no-mistakes gate fails on any finding |
-| `gofmt -l .` | prints every .go file that needs formatting, including the `e2e` build tag that lint skips; the no-mistakes gate fails if the list is not empty |
+| `make lint` | golangci-lint, which also checks gofmt/goimports formatting and runs go vet for the packages it loads; `baseline gate` fails on any new finding |
+| `gofmt -l .` | prints every .go file that needs formatting, including the `e2e` build tag that lint skips; `baseline gate` fails if the list is not empty |
 | `go test -race ./...` | tests with the race detector |
 | `make check-fixtures` | fails if any test fixture names a real host |
 | `make check-size` | fails if a code file is over 1,000 lines and not on `.baseline-long-files`, or a listed file grew; a listed file may shrink |
-| `make docs` | regenerates the command reference in `docs/cli/`; the no-mistakes gate fails if it is stale |
+| `make docs` | regenerates the command reference in `docs/cli/`; `baseline gate` fails if it is stale |
 | `make stub` | serves a fake Bamboo from the fixtures, so bam can be driven without a server (see below) |
 | `make record ARGS='-target provision'` | records scrubbed fixtures from your own Bamboo (see below) |
 | `make e2e ARGS='-target smoke'` | end-to-end test against a real Bamboo |
-| `make gate` | sets up the no-mistakes push gate in this clone or worktree (see [Before you push](#before-you-push)) |
 | `goreleaser build --snapshot --clean` | cross-platform release build into `dist/`; release work only |
 | `make release VERSION=x.y.z` | publishes a release; see [Releasing](#releasing) |
 
 ### Before you push
 
-Pushes go through the [no-mistakes](https://github.com/kunchenguid/no-mistakes)
-gate, which runs the checks in `.no-mistakes.yaml`: `baseline tests`
-(the race-enabled tests a change reaches), `baseline lint` (golangci-lint, gofmt, shellcheck, fixture guard, demo GIF check, the 1,000-line code file limit), fresh `docs/cli` and Linux vet, then pushes and
-opens the pull request. There is no GitHub Actions CI. Once per clone, and
-once in each worktree you push from:
+Pushes go to `origin` once `baseline gate` has passed on the committed tree.
+The gate runs `baseline lint` and then `baseline tests`, the race-enabled tests
+a change reaches. `baseline lint` runs the `lint_steps` in
+`.baseline/profile.json` (golangci-lint, gofmt, shellcheck, the fixture guard,
+the demo GIF check, a fresh `docs/cli` and a Linux vet and build) and its own
+checks, such as the 1,000-line code file limit. There is no GitHub Actions CI.
+
+Turn on the pre-push hook once per clone:
 
 ```bash
-make gate                               # runs no-mistakes init and adds the no-mistakes remote
-git config core.hooksPath .githooks     # pre-push refuses pushes that skip the gate or a branch not named <type>/<topic>
+git config core.hooksPath .githooks
 ```
 
-`make gate` is `no-mistakes init` plus one fix for worktrees of a bare clone
-(`git clone --bare`, then `git worktree add` per branch). There no-mistakes
-gives each worktree its own gate, but writes the `no-mistakes` remote into the
-config all of them share, so a plain `no-mistakes init` in one worktree sends
-the others' pushes to its gate. `make gate` pins the remote to this worktree's
-own gate, puts the shared value back (or removes it again if there was
-none), and removes the pins of worktrees that
-are gone. That needs Git 2.46 or later. In a normal clone it only runs
-`no-mistakes init`.
-Running `make gate` again is safe: it replaces the worktree's pin, including
-one a worktree folder kept when `git worktree move` handed it to new work.
-
-Then push with `git push no-mistakes <branch>`, or drive it from an agent with
-`/no-mistakes`. Run `make quick` before each push. To run the same checks by hand:
+Then, for each push, commit and run:
 
 ```bash
-make quick                                     # format, lint, build
-baseline tests                                 # only the tests the change reaches
-baseline lint .                                # every lint step and search
-make nightly                                   # the full suite with -race, as run nightly on main
-make docs && git status --porcelain docs/cli   # must print nothing
+make quick                  # format, lint, build
+baseline gate               # refuses uncommitted changes; a pass records the tree
+git push origin <branch>
+```
+
+The hook refuses a push to another remote, a branch not named `<type>/<topic>`,
+and a commit the gate has not passed. Open the pull request after the push.
+
+To run parts of the gate by hand:
+
+```bash
+baseline tests              # only the tests the change reaches
+baseline lint .             # every lint step and search
+make nightly                # the full suite with -race, as run nightly on main
 ```
 
 ## Releasing
@@ -362,6 +358,6 @@ Prepare before you record:
 | `go` downloads fail behind a proxy | set `HTTPS_PROXY`, or `GOPROXY=direct` if your network blocks proxy.golang.org |
 | `make` reports "missing separator" | a Makefile recipe line lost its leading tab; recipe lines must start with a tab, not spaces |
 | `go version` shows a different Go than you installed | two Go installs; `command -v go` tells you which one wins, and PATH order decides. Remove the one you do not want |
-| the no-mistakes `docs-fresh` gate fails on `docs/cli` | the command reference is stale; run `make docs` and commit the result |
+| `baseline gate` fails at `step:docs` | the command reference is stale; run `make docs` and commit the result |
 | `gh` asks for credentials | run `gh auth login` once per machine |
 | `goreleaser` leaves a `dist/` directory | expected; `dist/` is in `.gitignore`. `--clean` rebuilds it from scratch |

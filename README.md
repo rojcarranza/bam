@@ -41,6 +41,7 @@ bam run PROJ-BUILD --watch                                           # start a b
 
 `bam run` prints the queued build, then a tree of the build and the plans it triggers, and exits 0 when every build succeeded.
 Ctrl-C stops watching, never the build.
+If bam has just asked Bamboo to start or rerun a build, Ctrl-C waits up to 10 seconds for the answer and prints it; a second Ctrl-C stops at once.
 
 ## Usage
 

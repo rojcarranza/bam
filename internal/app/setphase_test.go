@@ -39,16 +39,16 @@ func TestRecordWithoutRestartFieldStillLoads(t *testing.T) {
 	require.NotContains(t, string(out), "restart", "the field is left out until it is due")
 }
 
-// cancelOnRestart cancels the run's context when Bamboo is asked to restart:
-// Ctrl-C during bam set rerun --failed.
-type cancelOnRestart struct {
+// cancelBeforeRestart cancels the run's context while the build to restart is
+// read: Ctrl-C during bam set rerun --failed, before the restart goes out.
+type cancelBeforeRestart struct {
 	*fake.Provider
 	cancel context.CancelFunc
 }
 
-func (c *cancelOnRestart) RestartBuild(ctx context.Context, key string) (provider.Build, error) {
+func (c *cancelBeforeRestart) GetBuild(ctx context.Context, key string) (provider.Build, error) {
 	c.cancel()
-	return provider.Build{}, ctx.Err()
+	return c.Provider.GetBuild(ctx, key)
 }
 
 // Defect: the restart list lived in memory, so Ctrl-C during rerun --failed
@@ -62,7 +62,7 @@ func TestInterruptedRerunKeepsTheRestartForResume(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	svc.P = &cancelOnRestart{Provider: fp, cancel: cancel}
+	svc.P = &cancelBeforeRestart{Provider: fp, cancel: cancel}
 	ch, err := svc.RerunSet(ctx, rec.ID, SetOptions{}, SetLockOptions{})
 	require.NoError(t, err)
 	drain(ch)
@@ -88,8 +88,8 @@ func TestInterruptedRerunKeepsTheRestartForResume(t *testing.T) {
 	require.False(t, got.Stages[1].Runs[0].Restart)
 }
 
-// cancelOnTrigger cancels the run's context when Bamboo is asked to trigger:
-// Ctrl-C while a trigger is in flight.
+// cancelOnTrigger cancels the run's context when Bamboo is asked to trigger
+// and never answers: Ctrl-C while a trigger is in flight, its grace run out.
 type cancelOnTrigger struct {
 	*fake.Provider
 	cancel context.CancelFunc
@@ -97,6 +97,7 @@ type cancelOnTrigger struct {
 
 func (c *cancelOnTrigger) Trigger(ctx context.Context, req provider.TriggerRequest) (provider.Build, error) {
 	c.cancel()
+	<-ctx.Done()
 	return provider.Build{}, ctx.Err()
 }
 
@@ -121,6 +122,7 @@ func TestInterruptDuringTriggerIsNotAFailedTrigger(t *testing.T) {
 	require.Empty(t, got.Stages[0].Runs[0].Error)
 
 	svc.P = fp
+	fp.History = nil // Bamboo lists no build that could be the unanswered one
 	ch, err = svc.ResumeSet(context.Background(), id, SetOptions{}, SetLockOptions{})
 	require.NoError(t, err)
 	evs := drain(ch)

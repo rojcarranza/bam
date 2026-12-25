@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -29,6 +30,10 @@ type SetOptions struct {
 	// a file without name: takes it, so renaming the file does not orphan
 	// the run.
 	recordedName string
+
+	// Builds answers an UnansweredError on resume: run name to the key of the
+	// build to watch, or NewBuild to start one.
+	Builds map[string]string
 }
 
 // SetRunPlan is one run of a stage, resolved and ready to trigger.
@@ -243,7 +248,10 @@ func (s *Service) RunSet(ctx context.Context, p SetPlan, lock SetLockOptions) (s
 
 func (s *Service) startSet(ctx context.Context, p SetPlan, rec SetRecord, l *SetLock, from int) <-chan SetEvent {
 	ch := make(chan SetEvent, 16)
+	f := InFlightOf(ctx)
+	f.add()
 	go func() {
+		defer f.done() // after the record is saved and the lock is gone
 		defer close(ch)
 		defer l.Release()
 		(&setRun{s: s, p: p, rec: rec, ch: ch}).run(ctx, from)
@@ -284,6 +292,15 @@ func (r *setRun) send(ctx context.Context, e SetEvent) bool {
 		return false
 	}
 	e.Time, e.Set, e.ID = r.s.Clock.Now(), r.p.Name, r.rec.ID
+	// A build answered after an interrupt is still reported when there is
+	// room for it.
+	if e.Type == SetRunTriggered {
+		select {
+		case r.ch <- e:
+			return true
+		default:
+		}
+	}
 	select {
 	case r.ch <- e:
 		r.ended = e.Type == SetError || e.Type == SetDone
@@ -495,11 +512,23 @@ func (r *setRun) trigger(ctx context.Context, i, j int) (string, startStep) {
 	if ctx.Err() != nil {
 		return "", stepStopped
 	}
+	// Saved first: whatever stops bam from here on, resume knows to look for
+	// the build before it starts another.
+	sent := r.s.Clock.Now().UTC()
+	rec.TriggerSent = &sent
+	if !r.save(ctx, i) {
+		return "", stepUnrecorded
+	}
 	b, err := r.s.Run(ctx, run.Ref, run.Vars)
 	if err != nil {
 		if ctx.Err() != nil {
-			return "", stepStopped // interrupted, not a failed trigger: resume triggers it
+			if notSent(err) {
+				rec.TriggerSent = nil
+				_ = r.s.Sets.Save(r.rec)
+			}
+			return "", stepStopped // interrupted, not a failed trigger
 		}
+		rec.TriggerSent = nil
 		rec.State, rec.Error = provider.StateFailed, describeErr(err)
 		if !r.save(ctx, i) {
 			return "", stepUnrecorded
@@ -507,7 +536,7 @@ func (r *setRun) trigger(ctx context.Context, i, j int) (string, startStep) {
 		r.send(ctx, SetEvent{Type: SetRunDone, Stage: i, Target: run.Target, Run: run.Name, State: provider.StateFailed, Err: err})
 		return "", stepEnded
 	}
-	rec.BuildKey = b.Key
+	rec.BuildKey, rec.TriggerSent = b.Key, nil
 	if !r.save(ctx, i) {
 		return "", stepUnrecorded
 	}
@@ -611,6 +640,10 @@ func (s *Service) ResumeSet(ctx context.Context, id string, o SetOptions, lock S
 	}
 	if rec.File != "" {
 		rec.File = p.File // resumed from a moved file: remember where it is now
+	}
+	if err := s.settleUnanswered(ctx, &rec, o.Builds); err != nil {
+		l.Release()
+		return nil, err
 	}
 	rec.Status, rec.FinishedAt = SetRunning, nil
 	if err := s.Sets.Save(rec); err != nil {
@@ -722,6 +755,15 @@ func (s *Service) continueSet(ctx context.Context, rec SetRecord, o SetOptions, 
 	l, err := s.Sets.Lock([]string{rec.Set, rec.ID}, lock.Force, s.Clock.Now())
 	if err != nil {
 		return SetPlan{}, nil, lockErr(err)
+	}
+	// Another bam may have run this record between its read and the lock.
+	if now, err := s.Sets.Load(rec.ID); err != nil || !reflect.DeepEqual(now, rec) {
+		l.Release()
+		if err != nil {
+			return SetPlan{}, nil, err
+		}
+		return SetPlan{}, nil, errs.Usagef("another bam changed set run %s meanwhile", rec.ID).
+			WithTry("bam set status " + rec.ID)
 	}
 	return p, l, nil
 }

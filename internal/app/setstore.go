@@ -64,6 +64,10 @@ type RunRecord struct {
 	// the record, so an interrupted rerun still restarts it on resume.
 	// Records written before it have none and read as not due.
 	Restart bool `json:"restart,omitempty"`
+	// TriggerSent is saved before a trigger goes out and cleared by its
+	// answer. Set without a build key, a build may be running that bam never
+	// learned about.
+	TriggerSent *time.Time `json:"trigger_sent_at,omitempty"`
 }
 
 // RunPhase is where one run of a set stands. It is derived from the record's

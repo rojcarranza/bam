@@ -277,17 +277,26 @@ func newSetHistoryCmd(r *runtime) *cobra.Command {
 }
 
 func newSetResumeCmd(r *runtime) *cobra.Command {
-	var vars []string
+	var vars, builds []string
 	var file string
 	var force bool
 	cmd := &cobra.Command{
-		Use:               "resume [set|id]",
-		Short:             "Continue an interrupted or timed-out set run",
-		Example:           "  bam set resume\n  bam set resume release\n  bam set resume release-20260929T101500Z --var version=1.4.0",
+		Use:   "resume [set|id]",
+		Short: "Continue an interrupted or timed-out set run",
+		Long: `Continue an interrupted or timed-out set run under its own id: the runs that
+have a build are watched, and the ones that never started are triggered.
+When bam was stopped between sending a trigger and hearing Bamboo's answer,
+resume lists the plan's builds that could be that run's and asks which it is.
+Without a terminal it exits 2 and names them; answer with --build.`,
+		Example:           "  bam set resume\n  bam set resume release\n  bam set resume release-20260929T101500Z --var version=1.4.0\n  bam set resume release --build publish=PROJ-BUILD-482",
 		Args:              cobra.MaximumNArgs(1),
 		ValidArgsFunction: r.completeSets(true),
 		RunE: r.wrap(func(cmd *cobra.Command, args []string) error {
 			if err := r.refuseWrite("resume a set run"); err != nil {
+				return err
+			}
+			choices, err := buildChoices(builds)
+			if err != nil {
 				return err
 			}
 			ctx := cmd.Context()
@@ -299,7 +308,7 @@ func newSetResumeCmd(r *runtime) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			events, err := svc.ResumeSet(ctx, rec.ID, app.SetOptions{Vars: vars, Server: r.flags.server, File: file}, app.SetLockOptions{Force: force})
+			events, err := r.resumeSet(ctx, svc, rec.ID, app.SetOptions{Vars: vars, Server: r.flags.server, File: file, Builds: choices}, app.SetLockOptions{Force: force})
 			if err != nil {
 				return err
 			}
@@ -310,6 +319,7 @@ func newSetResumeCmd(r *runtime) *cobra.Command {
 	f.StringArrayVar(&vars, "var", nil, "variable name=value; give again every --var the run was started with (repeatable)")
 	f.StringVar(&file, "file", "", "the train file of a file set, when it has moved since the run")
 	f.BoolVar(&force, "force", false, "take over the lock of a set run on another computer that is gone")
+	f.StringArrayVar(&builds, "build", nil, "RUN=KEY to watch as the build of a run whose trigger went unanswered, or RUN=new to start one (repeatable)")
 	_ = cmd.RegisterFlagCompletionFunc("var", r.completeRecordVar)
 	return cmd
 }

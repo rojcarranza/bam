@@ -271,7 +271,13 @@ func (r *runtime) rerunTree(ctx context.Context, svc *app.Service, key string, f
 	}
 	var restartErr error
 	for _, res := range svc.RerunTree(ctx, cands) {
+		var unanswered *app.NoAnswerError
 		switch {
+		case errors.As(res.Err, &unanswered):
+			// It may have restarted, so neither line below is true of it.
+			fmt.Fprintln(r.env.Stderr, unanswered.What)
+		case res.Restarted && ctx.Err() != nil:
+			fmt.Fprintf(r.env.Stderr, "restarted %s\n", res.Key) // only the wait for it was cut
 		case res.Err != nil:
 			fmt.Fprintf(r.env.Stderr, "%s was not restarted: %s\n", res.Key, whatOf(res.Err))
 			if restartErr == nil {

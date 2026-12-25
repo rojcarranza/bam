@@ -54,6 +54,12 @@ func Execute(ctx context.Context, args []string, env Env) int {
 	}
 	r := &runtime{env: env}
 	root := newRoot(r)
+	interrupted := ctx
+	ctx = app.WithInFlight(ctx, &app.InFlight{OnWait: func() {
+		if interrupted.Err() != nil {
+			fmt.Fprintln(env.Stderr, "waiting up to 10s for Bamboo to answer a request bam already sent; press Ctrl-C again to stop now")
+		}
+	}})
 	root.SetArgs(args)
 	root.SetIn(env.Stdin)
 	root.SetOut(env.Stdout)
@@ -106,6 +112,12 @@ func Execute(ctx context.Context, args []string, env Env) int {
 	var res *resultError
 	var silent silentError
 	var typed *errs.Error
+	var unanswered *app.NoAnswerError
+	if errors.As(err, &unanswered) {
+		// It reads as an interrupt, which is not printed, yet the user needs
+		// to know a build may be running.
+		view.PrintError(env.Stderr, errs.Bamboof("%s", unanswered.What).WithTry(unanswered.Try), r.flags.debug)
+	}
 	if err != nil && !errors.As(err, &res) && !errors.As(err, &silent) && !errors.Is(err, context.Canceled) {
 		// Untyped errors here are cobra's argument checks ("accepts 1 arg(s)").
 		if !errors.As(err, &typed) && !errors.Is(err, context.DeadlineExceeded) {

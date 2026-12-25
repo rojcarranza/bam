@@ -192,6 +192,10 @@ The channel closes after `set_done` or `set_error`, or, when `ctx` ends, after t
 
 When `ctx` ends (Ctrl-C), every watch stops and nothing more triggers. The record's status becomes `interrupted`, with every build key known so far. The channel closes without `set_done`; the CLI exits 130. Builds already running keep running: interrupting never stops a build.
 
+A trigger or restart already sent is not cut off with `ctx`: it has 10 seconds to answer, and a second Ctrl-C ends that at once, so that its build key or restart is recorded. Nothing more is sent after the interrupt, a rate-limited request included. An unanswered restart stays counted, so one `rerun --failed` restarts a build at most once. `bam run`, `bam build rerun` and the terminal UI behave the same.
+
+Before a trigger goes out the run records `trigger_sent_at`; the answer replaces it with `build_key`. A run left with the time and no key may have a build bam never heard of (see resume step 5).
+
 ### 4.6 `--last`
 
 `Service.Run` is unchanged. It still records each triggered build as the repository's last build, so `bam build show --last` and friends point at the train's latest trigger.
@@ -249,9 +253,10 @@ If a write fails before a trigger, the set ends with `set_error` and that trigge
 1. Loads the record. Only `interrupted` and `timed_out` can be resumed. `failed` is a usage error: "set run <id> failed; resume continues interrupted runs", with a try line of `bam set rerun --failed <id>`. `successful` is a usage error: "nothing to resume". `running` is handled by the lock (§5.4).
 2. Checks that the current server's origin equals the record's origin, and that the set's stages in the configuration still list the same presets, in the same stages and order, as the record. Otherwise a config error, with a try line of `bam set run <set>`.
 3. Checks that every name in `var_names` is given again with `--var`. A missing one is a usage error naming it; values are never stored.
-4. Runs `PlanSet` again to resolve the variables of the runs that have not triggered.
-5. In the first stage that is not finished, watches each run that has a build key (a build that finished while bam was away yields its `run_done` at once) and triggers each run that has none. The following stages run as in §4.2.
-6. The set timeout, if any, starts again from the resume.
+4. Runs `PlanSet` again to resolve the variables of the runs that have not triggered, takes the locks, and reads the record again: one that changed meanwhile is a usage error pointing at `bam set status`.
+5. For each run with `trigger_sent_at` and no build key, lists the plan's newest builds back to 5 minutes before that time (clocks differ; a queued build may carry no time), leaving out builds a set run already holds. None: the run is triggered. Otherwise the user chooses a listed build or a new one: on a terminal by answering, in the UI from a list, else exit 2 naming them, answered with `--build RUN=KEY|new`.
+6. In the first stage that is not finished, watches each run that has a build key (a build that finished while bam was away yields its `run_done` at once) and triggers each run that has none. The following stages run as in §4.2.
+7. The set timeout, if any, starts again from the resume.
 
 The record keeps its id; resume emits events with that id and updates the same file.
 
@@ -281,7 +286,7 @@ A new `bam set` noun, laid out like `bam target`:
 | `bam set show <set>` | Stages and their presets, each with its plan key and branch and the run's set `vars` (secrets masked) | object |
 | `bam set run <set> [--var k=v]... [--dry-run] [--force]` | `PlanSet`, then `RunSet` | NDJSON |
 | `bam set status [set\|id]` | The record with each build's live state | object |
-| `bam set resume [set\|id] [--var k=v]... [--force]` | `ResumeSet`; with no argument, this repository's newest resumable record | NDJSON |
+| `bam set resume [set\|id] [--var k=v]... [--build RUN=KEY\|new]... [--force]` | `ResumeSet`; with no argument, this repository's newest resumable record | NDJSON |
 
 - `<set>` completes from the configuration; `id` completes from the records.
 - `--server` works as everywhere else and must match the origin the set resolves to; otherwise a config error.

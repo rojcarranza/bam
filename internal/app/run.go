@@ -27,12 +27,31 @@ const (
 // revision was asked for and Bamboo ignored it, the build (which runs the
 // newest commit) is stopped and Run fails.
 func (s *Service) Run(ctx context.Context, ref PlanRef, vs VarSet) (provider.Build, error) {
-	b, err := s.P.Trigger(ctx, provider.TriggerRequest{PlanKey: ref.PlanKey, Variables: vs.Changed(), Secret: vs.Secret(), Revision: ref.Revision})
+	f := InFlightOf(ctx)
+	// Counted before ctx is read, so a program that sees nothing in flight
+	// knows nothing more is sent.
+	f.add()
+	defer f.done()
+	if ctx.Err() != nil {
+		return provider.Build{}, errNotSent
+	}
+	send, done := s.sendContext(ctx)
+	defer done()
+	b, err := s.P.Trigger(send, provider.TriggerRequest{PlanKey: ref.PlanKey, Variables: vs.Changed(), Secret: vs.Secret(), Revision: ref.Revision})
 	if err != nil {
 		if ref.Revision != "" && b.Key != "" && errors.Is(err, errs.ErrUnsupported) {
-			return b, s.stopIgnoredRevision(ctx, b.Key)
+			return b, s.stopIgnoredRevision(send, b.Key)
 		}
-		return provider.Build{}, s.explainDisabled(ctx, ref.PlanKey, err)
+		if send.Err() != nil {
+			e := &NoAnswerError{What: ref.PlanKey + " was sent to Bamboo, which had not answered when bam stopped; it may be building",
+				Try: "bam build list " + ref.PlanKey}
+			f.note("%s; see %s", e.What, e.Try)
+			return provider.Build{}, e
+		}
+		return provider.Build{}, s.explainDisabled(send, ref.PlanKey, err)
+	}
+	if ctx.Err() != nil {
+		f.note("%s was queued", b.Key)
 	}
 	rec := LastRecord{BuildKey: b.Key, Origin: s.Origin, PlanKey: ref.PlanKey, TriggeredAt: s.Clock.Now()}
 	if ref.Target != nil {

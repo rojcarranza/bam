@@ -110,6 +110,8 @@ func (m Model) overlayTitle() string {
 		return "Confirm"
 	case overlayPreset:
 		return "Preset"
+	case overlayUnsent:
+		return "Which build is " + m.unsent.run.Name + "?"
 	}
 	return ""
 }
@@ -224,6 +226,8 @@ func (m Model) overlayView(base string) string {
 		body = m.confirmBody(w - 2)
 	case overlayPreset:
 		body = m.presetBody(w - 2)
+	case overlayUnsent:
+		body = m.unsentBody(w - 2)
 	default:
 		body = m.pickerRows(w-2, m.height/2)
 	}

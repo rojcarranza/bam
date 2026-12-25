@@ -11,8 +11,8 @@
 //	make e2e ARGS='-server lab -plan LAB-SMOKE -revision abc1234'
 //	make e2e ARGS='-test.run TestSetSmoke -set-plans LAB-SPEC,LAB-SMOKE'
 //
-// The flags go to the test binary, so go test's own need the test. prefix:
-// -test.v, -test.run TestLab/tree.
+// The flags go to the test binary, so go test's own need the test. prefix, as
+// in -test.run TestLab/tree.
 package e2e
 
 import (

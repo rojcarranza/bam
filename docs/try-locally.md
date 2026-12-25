@@ -174,16 +174,17 @@ older build of that plan is still running, so two runs spoil each other's tree.
 
 Run the scenario:
 
-    make e2e ARGS='-lab LAB'                                  # about eight minutes on one agent
-    make e2e ARGS='-lab LAB -test.v -test.run "TestLab/tree"' # one part, with every bam command and its output
+    make e2e ARGS='-lab LAB'                         # about nine minutes on one agent
+    make e2e ARGS='-lab LAB -test.run TestLab/tree'  # one part
 
-It runs the plans with bam and checks what bam shows: the build tree, a failed
-child restarted to green, the failed tests, whole logs, following and
-cancelling a running build, the variable rules and the masking.
+It runs the plans with bam, prints every bam command with its output, and
+checks what bam shows: the build tree, a failed child restarted to green, the
+failed tests, whole logs, following and cancelling a running build, the
+variable rules and the masking.
 
 Record the fixtures again:
 
-    make record ARGS='-lab LAB'                               # about five minutes on one agent
+    make record ARGS='-lab LAB'                      # about five minutes on one agent
     make check-fixtures
     go test ./internal/provider/bamboo
 

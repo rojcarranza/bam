@@ -48,8 +48,9 @@ nightly:
 	go run ./tools/checkdemos
 	$(MAKE) check-mods
 
+# -timeout: the lab scenario alone takes about eight minutes, and go test stops at ten.
 e2e:
-	go test -tags e2e ./e2e/... -args $(ARGS)
+	go test -tags e2e -timeout 60m ./e2e/... -args $(ARGS)
 
 record:
 	go run ./tools/record $(ARGS)

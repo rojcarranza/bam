@@ -107,7 +107,7 @@ lock() { # lock NAME EXPECTED RULE... then CONSTANT=VALUE...
 	shift 3
 	{
 		printf 'SPECIFICATION Spec\nCONSTANTS\n'
-		for def in 'Bams={t1, t2, t3}' MaxCrash=2 WINDOWS=FALSE RECHECK=TRUE REMOVE_HELD=TRUE DROPS_ON_CRASH=TRUE; do
+		for def in 'Bams={t1, t2, t3}' MaxCrash=2 'WinBams={}' SHARE=TRUE CHECKED_REMOVE=TRUE RECHECK=TRUE REMOVE_HELD=TRUE DROPS_ON_CRASH=TRUE; do
 			k=${def%%=*} v=${def#*=}
 			for kv in "$@"; do
 				if [ "${kv%%=*}" = "$k" ]; then v=${kv#*=}; fi
@@ -123,12 +123,17 @@ lock() { # lock NAME EXPECTED RULE... then CONSTANT=VALUE...
 }
 locks="OneHolder NothingLost Done"
 lock lock holds "$locks"
-lock lock-windows holds "$locks" WINDOWS=TRUE
+lock lock-windows holds "$locks" 'WinBams={t1, t2, t3}'
+lock lock-gitbash-wsl holds "$locks" 'WinBams={t1}'
+lock lock-gitbash-wsl-2 holds "$locks" 'WinBams={t1, t2}'
 lock reach-save-after-crash NeverSavesAfterCrash NeverSavesAfterCrash
 lock reach-gone-file NeverLocksAGoneFile NeverLocksAGoneFile
 lock break-no-recheck OneHolder OneHolder RECHECK=FALSE
 lock break-no-recheck-lost NothingLost NothingLost RECHECK=FALSE
 lock break-close-before-remove OneHolder OneHolder REMOVE_HELD=FALSE
 lock break-crash-keeps-lock Done Done DROPS_ON_CRASH=FALSE
+lock break-no-share OneHolder OneHolder SHARE=FALSE 'WinBams={t1}'
+lock break-no-share-lost NothingLost NothingLost SHARE=FALSE 'WinBams={t1}'
+lock break-unchecked-remove OneHolder OneHolder CHECKED_REMOVE=FALSE 'WinBams={t1}'
 
 exit $failed

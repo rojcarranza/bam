@@ -10,78 +10,91 @@
 (*                                                                          *)
 (* A lock file is named by a path and is one of several files over time,     *)
 (* because a holder removes it on release. The operating system locks the    *)
-(* file a bam opened, not the path. WINDOWS = TRUE is Windows, which        *)
-(* removes no file that anyone has open.                                    *)
+(* file a bam opened, not the path. WinBams run on Windows, the others on    *)
+(* Linux or macOS. With both, they are bam.exe in Git Bash and bam in WSL on *)
+(* one Windows drive: a lock one side takes is invisible to the other, and   *)
+(* all they share is that an open can be refused and how a file is removed.  *)
 EXTENDS Naturals, FiniteSets
 CONSTANTS Bams, MaxCrash,
-          WINDOWS,
+          WinBams,        \* the bams on Windows
+          SHARE,          \* a Windows bam lets nobody else open its lock file for writing
+          CHECKED_REMOVE, \* a Windows release removes only a file nobody has open for writing
           RECHECK,        \* after locking, look that the path still names the file
           REMOVE_HELD,    \* Linux and macOS: remove the file before unlocking it
-          DROPS_ON_CRASH  \* the operating system unlocks a dead process's files
+          DROPS_ON_CRASH  \* the operating system closes a dead process's files
 VARIABLES path,     \* the file the path names, or None
-          locked,   \* locked[f]: who holds the lock of file f
-          fd,       \* fd[b]: the file b has open, or None
+          held,     \* the bams holding the operating-system lock of their open file
+          fd,       \* fd[b]: the file b has open for writing, or None
           pc, data, copy, crashes, after
-vars == <<path, locked, fd, pc, data, copy, crashes, after>>
+vars == <<path, held, fd, pc, data, copy, crashes, after>>
 
 None == 0
 \* every creation is a new file; a bam creates at most once per open
 Files == 1..(Cardinality(Bams) * (MaxCrash + 2))
-Nobody == "nobody"
 
-Init == /\ path = None /\ locked = [f \in Files |-> Nobody]
+Init == /\ path = None /\ held = {}
         /\ fd = [b \in Bams |-> None] /\ pc = [b \in Bams |-> "open"]
         /\ data = {} /\ copy = [b \in Bams |-> {}] /\ crashes = 0 /\ after = FALSE
 
 Go(b, s) == pc' = [pc EXCEPT ![b] = s]
-Used == {path} \cup {fd[b] : b \in Bams} \cup {f \in Files : locked[f] # Nobody}
+Used == {path} \cup {fd[b] : b \in Bams}
 Unused == CHOOSE f \in Files : f \notin Used
 \* closing a file drops the lock taken through it
-Unlock(b) == locked' = [f \in Files |-> IF locked[f] = b THEN Nobody ELSE locked[f]]
+Unlock(b) == held' = held \ {b}
 Close(b) == fd' = [fd EXCEPT ![b] = None]
+Writers == {c \in Bams : path # None /\ fd[c] = path}
+\* Windows share modes: they hold between a Windows bam and anyone, never
+\* between two bams on Linux or macOS
+Refused(b) == SHARE /\ \E c \in Writers \ {b} : b \in WinBams \/ c \in WinBams
+\* flock and LockFileEx see only their own side
+Taken(b) == \E c \in held : fd[c] = fd[b] /\ (c \in WinBams <=> b \in WinBams)
 
-\* open the file the path names, or create one
-OpenFile(b) == /\ pc[b] = "open" /\ Go(b, "lock")
+\* open the file the path names, or create one; a refused bam tries again
+OpenFile(b) == /\ pc[b] = "open" /\ ~Refused(b) /\ Go(b, "lock")
                /\ IF path = None THEN path' = Unused /\ fd' = [fd EXCEPT ![b] = Unused]
                                  ELSE path' = path /\ fd' = [fd EXCEPT ![b] = path]
-               /\ UNCHANGED <<locked, data, copy, crashes, after>>
+               /\ UNCHANGED <<held, data, copy, crashes, after>>
 \* take the lock of the open file without waiting
 TryLock(b) == /\ pc[b] = "lock"
-              /\ IF locked[fd[b]] = Nobody
-                 THEN locked' = [locked EXCEPT ![fd[b]] = b] /\ Go(b, "check") /\ UNCHANGED fd
-                 ELSE Close(b) /\ Go(b, "open") /\ UNCHANGED locked
+              /\ IF ~Taken(b)
+                 THEN held' = held \cup {b} /\ Go(b, "check") /\ UNCHANGED fd
+                 ELSE Close(b) /\ Go(b, "open") /\ UNCHANGED held
               /\ UNCHANGED <<path, data, copy, crashes, after>>
 Check(b) == /\ pc[b] = "check"
             /\ IF RECHECK /\ path # fd[b]
                THEN Close(b) /\ Unlock(b) /\ Go(b, "open")
-               ELSE Go(b, "read") /\ UNCHANGED <<fd, locked>>
+               ELSE Go(b, "read") /\ UNCHANGED <<fd, held>>
             /\ UNCHANGED <<path, data, copy, crashes, after>>
 Read(b) == /\ pc[b] = "read" /\ copy' = [copy EXCEPT ![b] = data] /\ Go(b, "write")
-           /\ UNCHANGED <<path, locked, fd, data, crashes, after>>
+           /\ UNCHANGED <<path, held, fd, data, crashes, after>>
 \* the file bam saves is replaced whole, by a rename
 Write(b) == /\ pc[b] = "write" /\ data' = copy[b] \cup {b} /\ Go(b, "release")
             /\ after' = (after \/ crashes > 0)
-            /\ UNCHANGED <<path, locked, fd, copy, crashes>>
+            /\ UNCHANGED <<path, held, fd, copy, crashes>>
 
 \* Linux and macOS: remove the file if the path still names it, then close
 RemoveThenClose(b) ==
-  /\ ~WINDOWS /\ REMOVE_HELD
+  /\ b \notin WinBams /\ REMOVE_HELD
   /\ \/ /\ pc[b] = "release" /\ path' = (IF path = fd[b] THEN None ELSE path)
-        /\ Go(b, "close") /\ UNCHANGED <<locked, fd>>
+        /\ Go(b, "close") /\ UNCHANGED <<held, fd>>
      \/ /\ pc[b] = "close" /\ Close(b) /\ Unlock(b) /\ Go(b, "done") /\ UNCHANGED path
   /\ UNCHANGED <<data, copy, crashes, after>>
-\* the other order, and Windows: close, then remove whatever the path names
+\* the other order, and Windows: close, then remove whatever the path names.
+\* Windows removes no file that a Windows program has open, but does remove
+\* one that only WSL has open, unless the remover looks
+Kept == \/ \E c \in Writers : c \in WinBams
+        \/ CHECKED_REMOVE /\ Writers # {}
 CloseThenRemove(b) ==
-  /\ WINDOWS \/ ~REMOVE_HELD
+  /\ b \in WinBams \/ ~REMOVE_HELD
   /\ \/ /\ pc[b] = "release" /\ Close(b) /\ Unlock(b) /\ Go(b, "close") /\ UNCHANGED path
      \/ /\ pc[b] = "close"
-        /\ path' = IF WINDOWS /\ (\E c \in Bams : fd[c] = path) THEN path ELSE None
-        /\ Go(b, "done") /\ UNCHANGED <<locked, fd>>
+        /\ path' = IF b \in WinBams /\ Kept THEN path ELSE None
+        /\ Go(b, "done") /\ UNCHANGED <<held, fd>>
   /\ UNCHANGED <<data, copy, crashes, after>>
 
 Crash(b) == /\ pc[b] \notin {"done", "crashed"} /\ crashes < MaxCrash
-            /\ crashes' = crashes + 1 /\ Go(b, "crashed") /\ Close(b)
-            /\ IF DROPS_ON_CRASH THEN Unlock(b) ELSE UNCHANGED locked
+            /\ crashes' = crashes + 1 /\ Go(b, "crashed")
+            /\ IF DROPS_ON_CRASH THEN Close(b) /\ Unlock(b) ELSE UNCHANGED <<fd, held>>
             /\ UNCHANGED <<path, data, copy, after>>
 
 Step(b) == \/ OpenFile(b) \/ TryLock(b) \/ Check(b) \/ Read(b) \/ Write(b)

@@ -110,7 +110,7 @@ func (s *Service) DefaultProject() string {
 // Build fetches a build. When the last build recorded for this repository no
 // longer exists on the server, the record is removed and the error says so.
 func (s *Service) Build(ctx context.Context, key string) (provider.Build, error) {
-	b, err := s.P.GetBuild(ctx, key)
+	b, err := s.getBuild(ctx, key)
 	if err != nil && errors.Is(err, errs.ErrNotFound) {
 		root := s.Config().RepoRoot
 		if rec, ok, _ := s.State.Last(root); ok && rec.BuildKey == key && rec.Origin == s.Origin {

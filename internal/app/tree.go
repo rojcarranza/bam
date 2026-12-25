@@ -330,7 +330,7 @@ func (s *Service) treeLive(ctx context.Context, tr *treeTracker, keys []string, 
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			b, err := s.P.GetBuild(ctx, k)
+			b, err := s.getBuild(ctx, k)
 			tr.done(treeBuilds)
 			reads[i] = knownBuild{b: b, err: err}
 		}(i, k)
@@ -773,7 +773,7 @@ func (s *Service) treeDetails(ctx context.Context, tr *treeTracker, root *TreeNo
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			b, err := s.P.GetBuild(ctx, n.Build.Key)
+			b, err := s.getBuild(ctx, n.Build.Key)
 			tr.done(treeBuilds)
 			if err != nil {
 				if ctx.Err() == nil {

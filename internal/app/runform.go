@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/rojcarranza/bam/internal/config"
+	"github.com/rojcarranza/bam/internal/errs"
 )
 
 // NewRunForm builds the form of bam run --plan from the variables the run
@@ -107,15 +108,19 @@ func ShareCommand(ref PlanRef, f PresetForm) string {
 
 // MainPlan turns a plan branch key into its main plan and the branch's name,
 // the way bam preset add does, so a build of a branch opens the form on that
-// branch. Any other key comes back unchanged.
-func (s *Service) MainPlan(ctx context.Context, key string) (plan, branch string) {
+// branch. Any other key comes back unchanged, and so does one Bamboo cannot
+// say the main plan and branch of, with the error.
+func (s *Service) MainPlan(ctx context.Context, key string) (plan, branch string, err error) {
 	p, err := s.P.GetPlan(ctx, key)
-	if err != nil || p.MasterKey == "" || p.MasterKey == key {
-		return key, ""
+	if err != nil {
+		return key, "", err
+	}
+	if p.MasterKey == "" || p.MasterKey == key {
+		return key, "", nil
 	}
 	bs, err := s.P.ListBranches(ctx, p.MasterKey)
 	if err != nil {
-		return key, ""
+		return key, "", err
 	}
 	for _, b := range bs {
 		name := b.ShortName
@@ -123,10 +128,11 @@ func (s *Service) MainPlan(ctx context.Context, key string) (plan, branch string
 			name = b.Name
 		}
 		if b.Key == key && name != "" {
-			return p.MasterKey, name
+			return p.MasterKey, name, nil
 		}
 	}
-	return key, ""
+	return key, "", errs.Bamboof("Bamboo does not list %s among the plan branches of %s", key, p.MasterKey).
+		WithTry("bam plan branches " + p.MasterKey)
 }
 
 func isEnvRef(v string) bool { _, ok := config.EnvRef(v); return ok }

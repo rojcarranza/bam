@@ -27,6 +27,7 @@ type Provider struct {
 	Projects     []provider.Project
 	Plans        map[string][]provider.Plan     // by project key
 	Branches     map[string][]provider.Branch   // by master plan key
+	BranchesErr  error                          // when set, is what ListBranches answers
 	Variables    map[string][]provider.Variable // by plan key
 	VariablesErr error
 	History      map[string][]provider.Build // by plan key, newest first
@@ -172,6 +173,9 @@ func (f *Provider) GetPlan(_ context.Context, key string) (provider.Plan, error)
 func (f *Provider) ListBranches(_ context.Context, key string) ([]provider.Branch, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.BranchesErr != nil {
+		return nil, f.BranchesErr
+	}
 	return append([]provider.Branch(nil), f.Branches[key]...), nil
 }
 

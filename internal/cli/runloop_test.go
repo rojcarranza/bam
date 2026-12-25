@@ -767,6 +767,25 @@ func TestRunFromBranchBuildKeyEditShowsBuildValues(t *testing.T) {
 	assert.Contains(t, h.editorSeen[0], "cluster_type=dcos\n")
 }
 
+// Intent (issue #295): bam run --from <branch build key> sends the build's values, so when Bamboo cannot
+// say which plan the branch belongs to, bam starts nothing instead of a build without them.
+func TestRunFromBranchBuildKeyStartsNothingWithoutItsMainPlan(t *testing.T) {
+	for name, breakIt := range map[string]func(h *harness){
+		"plan cannot be read":       func(h *harness) { h.fake.PlanErr = errs.Bamboof("Bamboo returned 503") },
+		"branches cannot be listed": func(h *harness) { h.fake.BranchesErr = errs.Bamboof("Bamboo returned 503") },
+		"branch is not listed":      func(h *harness) { h.fake.Branches = nil },
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t)
+			branchPlan(h)
+			breakIt(h)
+			h.fake.TriggerResult = queuedBuild("PROJ-PROV12-9")
+			assert.Equal(t, 5, h.run("run", "--from", "PROJ-PROV12-8"), h.stdout.String())
+			assert.Empty(t, h.fake.Triggered)
+		})
+	}
+}
+
 // Intent: a --from that is not a build key still opens the picker.
 func TestRunFromBuildNumberStillOpensThePicker(t *testing.T) {
 	h := newHarness(t)

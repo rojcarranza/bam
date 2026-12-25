@@ -91,7 +91,7 @@ func TestPruneKeepsNewestOfOneSet(t *testing.T) {
 	}
 	other := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
 	require.NoError(t, s.Save(SetRecord{Version: 1, ID: NewSetID("nightly", other), Set: "nightly", StartedAt: other}))
-	require.NoError(t, s.Prune("release", 20))
+	require.NoError(t, s.Prune("", "release", 20))
 	ids, err := s.IDs()
 	require.NoError(t, err)
 	require.Len(t, ids, 21)
@@ -108,12 +108,18 @@ func TestLockRefusesASecondHolderAndForceTakesOver(t *testing.T) {
 	_, err = s.Lock([]string{"release"}, false, now)
 	require.Equal(t, errs.KindUsage, errs.KindOf(err))
 	require.Contains(t, err.Error(), "pid 4242 on laptop")
-	// A crashed holder never releases: --force replaces its files.
+	// A running bam on this computer keeps its lock, --force or not.
+	_, err = s.Lock([]string{"release"}, true, now)
+	require.Equal(t, errs.KindUsage, errs.KindOf(err))
+	l.Release()
+	l.Release() // releasing twice is harmless
+	// A lock written on another computer cannot be checked: --force takes it.
+	require.NoError(t, os.WriteFile(filepath.Join(s.Dir, "release.lock"), []byte(`{"pid":5,"host":"desk"}`), 0o600))
+	_, err = s.Lock([]string{"release"}, false, now)
+	require.Equal(t, errs.KindUsage, errs.KindOf(err))
 	l2, err := s.Lock([]string{"release"}, true, now)
 	require.NoError(t, err)
 	l2.Release()
-	l.Release() // releasing twice, or after a takeover, is harmless
-	l.Release()
 	entries, _ := os.ReadDir(s.Dir)
 	for _, e := range entries {
 		require.NotContains(t, e.Name(), ".lock")

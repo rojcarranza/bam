@@ -42,7 +42,8 @@ func TestSetScreenOffersResumeOnAnAbandonedSet(t *testing.T) {
 	m := setsModel(t)
 	dir := m.svc.Sets.Dir
 	require.NoError(t, os.MkdirAll(dir, 0o700))
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "release.lock"), []byte(`{"pid":77,"host":"desk"}`), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, app.TrainLockName(m.svc.Config().RepoRoot, "release")+".lock"),
+		[]byte(`{"pid":77,"host":"desk","os_lock":true}`), 0o600))
 	m.svc.Sets.Host = func() (string, error) { return "desk", nil }
 	m.svc.Sets.PID = func() int { return 1 }
 	m.svc.Sets.Alive = func(int) bool { return false }

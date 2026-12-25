@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/url"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -13,6 +12,7 @@ import (
 
 	"github.com/rojcarranza/bam/internal/atomicfile"
 	"github.com/rojcarranza/bam/internal/errs"
+	"github.com/rojcarranza/bam/internal/filelock"
 	"github.com/rojcarranza/bam/internal/provider"
 )
 
@@ -52,7 +52,7 @@ func (s *JobAgentStore) path(origin string) string {
 }
 
 func (s *JobAgentStore) load(origin string) []jobAgentEntry {
-	data, err := os.ReadFile(s.path(origin))
+	data, err := atomicfile.Read(s.path(origin))
 	if err != nil {
 		return nil
 	}
@@ -82,6 +82,14 @@ func (s *JobAgentStore) Add(origin string, jobs map[string]string) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	_ = filelock.Do(cacheWait, func() error {
+		s.add(origin, jobs)
+		return nil
+	}, s.path(origin))
+}
+
+// add is Add's read and write. The caller holds both locks.
+func (s *JobAgentStore) add(origin string, jobs map[string]string) {
 	have := s.load(origin)
 	known := map[string]bool{}
 	for _, e := range have {

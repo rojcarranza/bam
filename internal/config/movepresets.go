@@ -32,6 +32,19 @@ func MovePresets(l PresetsLookup) ([]PresetsMove, error) {
 	if l.Getenv(PresetsEnv) != "" || !filepath.IsAbs(l.Home) || filepath.Clean(l.ConfigDir) != filepath.Dir(to) {
 		return nil, nil
 	}
+	if settled(PresetsMove{From: from, To: to}) && settled(PresetsMove{From: PresetsDir(from), To: PresetsDir(to)}) {
+		return nil, nil // most runs: no lock and no config folder for them
+	}
+	// The presets file's own lock, so no bam reads or saves it half moved.
+	var done []PresetsMove
+	err := locked(func() (err error) {
+		done, err = movePresets(from, to)
+		return err
+	}, to)
+	return done, err
+}
+
+func movePresets(from, to string) ([]PresetsMove, error) {
 	items := []PresetsMove{{From: from, To: to}}
 	if dir := PresetsDir(from); isDir(dir) {
 		// The directory goes first: on Windows an open file in it stops its

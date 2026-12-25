@@ -198,7 +198,11 @@ func (s *Service) myAgents(as []provider.Agent) *MyAgents {
 	}
 	m, keep := MineAgents(as, starts, seen, s.Clock.Now())
 	if s.State != nil && !maps.Equal(keep, seen) {
-		_ = s.State.SetSeenAgents(s.Origin, keep)
+		// Again from what is saved now, so names another bam saved meanwhile stay.
+		_ = s.State.UpdateSeenAgents(s.Origin, func(saved map[string]time.Time) map[string]time.Time {
+			m, keep = MineAgents(as, starts, saved, s.Clock.Now())
+			return keep
+		})
 	}
 	return m
 }

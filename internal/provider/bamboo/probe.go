@@ -1,6 +1,7 @@
 package bamboo
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -24,6 +25,21 @@ type ProbeResult struct {
 	Status ProbeStatus
 	Detail string
 	Err    error
+}
+
+// rewriteCaps replaces the saved entry with what this probe learned, so
+// nothing an earlier check learned outlives it. Stop and restart, which it
+// does not check, keep what another bam saved.
+func (c *Client) rewriteCaps() {
+	got := c.Capabilities()
+	if got.CheckedAt.IsZero() {
+		return // nothing answered: the saved entry is all there is
+	}
+	c.saveCaps(func(saved *Capabilities) {
+		stop, rerun := cmp.Or(got.Stop, saved.Stop), cmp.Or(got.Rerun, saved.Rerun)
+		*saved = got
+		saved.Stop, saved.Rerun = stop, rerun
+	})
 }
 
 // Probe re-checks every optional capability against planKey and its latest
@@ -138,5 +154,6 @@ func (c *Client) Probe(ctx context.Context, planKey string) []ProbeResult {
 	default:
 		skip("rerun builds", "learned the first time bam set rerun --failed runs")
 	}
+	c.rewriteCaps()
 	return out
 }

@@ -6,9 +6,10 @@ Run `docs/models/check.sh` after changing the code a spec names; it downloads a 
 | Spec | Rules |
 | --- | --- |
 | `SetRun.tla` | A run of a train starts one build and one `rerun --failed` restarts it at most once, whatever interrupts or kills bam; once bam has stopped, its record names every build it started or says a trigger went unanswered; a stage waits for the ones before it; two bams never work on one run; a successful train is not reopened; a run is recorded failed only when its build failed, Bamboo refused it or its preset timeout ran out, not for an unreachable Bamboo or a lost answer. |
+| `FileLock.tla` | At most one bam holds a lock on a train or a saved file; a change one bam saved is not lost because another saved; a killed bam's lock never blocks the next. |
 | `UiSwitch.tla` | In the terminal UI, yes on a question acts on the server the question was asked on, and what the UI shows came from the server it names. |
 
 A spec check covers every order of events up to the sizes `check.sh` sets, in the spec, not in the Go code.
-The orders that matter are also tests of the code: `internal/app/send_test.go`, `internal/app/lost_test.go` and `internal/view/tui/stop_test.go`.
+The orders that matter are also tests of the code: `internal/app/send_test.go`, `internal/app/lost_test.go`, `internal/view/tui/stop_test.go`, `internal/filelock/filelock_test.go` and the `onelock_test.go` files.
 
-Outside the specs: whether Bamboo's result list holds a build that was just queued, clocks more than five minutes apart and a user naming the wrong build, and a preset timeout, which has no step in the spec.
+Outside the specs: whether Bamboo's result list holds a build that was just queued, clocks more than five minutes apart and a user naming the wrong build, and a preset timeout, which has no step in the spec. `FileLock.tla` takes it that the operating system unlocks a dead process's files; it leaves out network file systems, the shared probe that `set status` takes, and older releases, which lock by writing a file.

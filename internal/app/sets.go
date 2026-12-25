@@ -205,14 +205,6 @@ type SetEvent struct {
 	NoRerun bool
 }
 
-// SetLockOptions are how a set run takes its lock.
-type SetLockOptions struct {
-	Force bool // replace a lock left behind by a process that is gone
-}
-
-// setKeep is how many records of one set are kept.
-const setKeep = 20
-
 // RunSet runs a planned set stage by stage and returns the record id. It
 // fails, with no channel, only when the set cannot start: a held lock or a
 // record that cannot be written. Ending ctx stops watching and triggering;
@@ -234,15 +226,16 @@ func (s *Service) RunSet(ctx context.Context, p SetPlan, lock SetLockOptions) (s
 		}
 		rec.Stages = append(rec.Stages, sr)
 	}
-	l, err := s.Sets.Lock([]string{p.Name, rec.ID}, lock.Force, now)
+	id, l, err := s.Sets.lockRun(rec.Repo, p.Name, rec.ID, lock.Force, now)
 	if err != nil {
 		return "", nil, lockErr(err)
 	}
+	rec.ID = id
 	if err := s.Sets.Save(rec); err != nil {
 		l.Release()
 		return "", nil, recordErr(err)
 	}
-	_ = s.Sets.Prune(p.Name, setKeep)
+	_ = s.Sets.Prune(rec.Repo, p.Name, setKeep)
 	return rec.ID, s.startSet(ctx, p, rec, l, 0), nil
 }
 
@@ -661,7 +654,7 @@ func (s *Service) continueSet(ctx context.Context, rec SetRecord, o SetOptions, 
 			WithWhy("its stages no longer list the same presets").WithTry(runAgain(p, rec.Set))
 	}
 	p.VarNames = rec.VarNames
-	l, err := s.Sets.Lock([]string{rec.Set, rec.ID}, lock.Force, s.Clock.Now())
+	l, err := s.Sets.lockRecord(rec, lock.Force, s.Clock.Now())
 	if err != nil {
 		return SetPlan{}, nil, lockErr(err)
 	}
@@ -716,14 +709,18 @@ func stageSucceeded(st StageRecord) bool {
 }
 
 // SetStatus reads a record and fetches the current state of its builds,
-// keyed by build key. A build that cannot be fetched is left out. It never
-// triggers anything.
+// keyed by build key. A build that cannot be fetched is left out, and so is
+// every build of a run made on another server, where the same keys name other
+// builds. It never triggers anything.
 func (s *Service) SetStatus(ctx context.Context, id string) (SetRecord, map[string]provider.Build, error) {
 	rec, err := s.Sets.Load(id)
 	if err != nil {
 		return rec, nil, err
 	}
 	builds := map[string]provider.Build{}
+	if rec.Origin != s.Origin {
+		return rec, builds, nil
+	}
 	for _, st := range rec.Stages {
 		for _, r := range st.Runs {
 			if r.BuildKey == "" {

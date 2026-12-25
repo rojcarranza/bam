@@ -4,13 +4,13 @@ import (
 	"encoding/json"
 	"maps"
 	"net/url"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/rojcarranza/bam/internal/atomicfile"
+	"github.com/rojcarranza/bam/internal/filelock"
 )
 
 // agentJobsTTL is how long bam keeps the jobs an agent can run. They change
@@ -77,7 +77,7 @@ func (s *AgentJobStore) path(origin string) string {
 // agent name. It never fails: a file it cannot use gives an empty map.
 func (s *AgentJobStore) Load(origin string, now time.Time) map[string]agentJobs {
 	out := map[string]agentJobs{}
-	data, err := os.ReadFile(s.path(origin))
+	data, err := atomicfile.Read(s.path(origin))
 	if err != nil {
 		return out
 	}
@@ -96,9 +96,29 @@ func (s *AgentJobStore) Load(origin string, now time.Time) map[string]agentJobs 
 	return out
 }
 
-// Save writes what origin's agents said. A write error is dropped; the
-// cache is only lost.
-func (s *AgentJobStore) Save(origin string, agents map[string]agentJobs) {
+// Save writes what origin's agents said, keeping what another bam saved. A
+// write error is dropped; the cache is only lost.
+func (s *AgentJobStore) Save(origin string, agents map[string]agentJobs, now time.Time) {
+	_ = filelock.Do(cacheWait, func() error {
+		s.save(origin, s.withOthers(origin, agents, now))
+		return nil
+	}, s.path(origin))
+}
+
+// withOthers is agents with the lists another bam saved: of an agent both
+// name, the one read later, and an agent only the file names while its list
+// is still fresh.
+func (s *AgentJobStore) withOthers(origin string, agents map[string]agentJobs, now time.Time) map[string]agentJobs {
+	out := s.Load(origin, now)
+	for name, a := range agents {
+		if saved, ok := out[name]; !ok || !saved.Read.After(a.Read) {
+			out[name] = a
+		}
+	}
+	return out
+}
+
+func (s *AgentJobStore) save(origin string, agents map[string]agentJobs) {
 	f := agentJobsFile{Version: agentJobsFileVersion, Lists: [][]string{}, Agents: make(map[string]agentJobsSeen, len(agents))}
 	index := map[string]int{}
 	for _, name := range slices.Sorted(maps.Keys(agents)) {

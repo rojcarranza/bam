@@ -284,11 +284,11 @@ The record keeps its id; resume emits events with that id and updates the same f
 
 ### 5.4 Lock
 
-`RunSet` and `ResumeSet` create `<id>.lock` in the same directory with `O_CREATE|O_EXCL`; it holds the pid, the host name and the start time. `RunSet` also creates `<set>.lock`, so two runs of the same set cannot start at once in different terminals; `ResumeSet` takes both.
+`RunSet` and `ResumeSet` take two locks in the same directory: `<set>.<repository hash>.lock` for the train of one repository, so it cannot run twice at once, and `<id>.lock` for the record. The repository's folder is hashed with its links resolved; the same train name in two repositories runs independently.
 
-- Finding a lock is a usage error: "set run in progress (pid 4242 on laptop, since 10:15)", with a try line that says to pass `--force` if that process is gone.
-- `--force` replaces the lock files.
-- Both files are removed when the command ends, on every path, including errors and interrupts.
+- Each lock is an operating-system lock (flock, LockFileEx on Windows) on its file, which the system drops when the process ends. The file holds the pid, the host name and the start time, and is removed on release.
+- A held lock is a usage error: "set run in progress (pid 4242 on laptop, since 10:15)". A file a killed bam on this computer left is taken over.
+- A lock bam cannot check, written on another computer or by a release without operating-system locks, is refused with a try line that says to pass `--force`. `--force` takes it, and never one a running bam on this computer holds.
 
 ### 5.5 Status
 
@@ -296,7 +296,7 @@ The record keeps its id; resume emits events with that id and updates the same f
 
 ### 5.6 Pruning
 
-When `RunSet` writes a new record, it deletes that set's records beyond the newest 20. Records of other sets are untouched.
+When `RunSet` writes a new record, it deletes the records of that set in that repository beyond the newest 20, except one a bam holds. Records of other sets and other repositories are untouched.
 
 ## 6. Commands
 
@@ -373,7 +373,7 @@ Mapped by `cli.exitCode`, unchanged:
 | --- | --- |
 | `config` | `Set`, `Stage`, `SetRun`, `ResolvedSet`; `Sets` fields on the three layers; `Config.Sets()`, `Config.Set(name)`; §3.3 checks |
 | `provider/fake` | `TriggerResults map[string]provider.Build` and `TriggerErrs map[string]error`, keyed by plan key; `TriggerResult` and `TriggerErr` still apply when a key is missing |
-| `app` | `sets.go` (`PlanSet`, `RunSet`, `ResumeSet`, `SetEvent`), `setstore.go` (`SetStore`, record, lock, pruning) |
+| `app` | `sets.go` (`PlanSet`, `RunSet`, `ResumeSet`, `SetEvent`), `setstore.go` (`SetStore`, record, lock, pruning), `internal/filelock` (the operating-system lock) |
 | `view` | set list, show, status and dry-run renderers; the set watch block (text and NDJSON) |
 | `cli` | `bam set` and its five subcommands; `SetStore` path from `Env` alongside the state path |
 
@@ -394,8 +394,8 @@ No test sleeps or touches the network outside the e2e suite; `go test -race ./..
   - The record at each step; it contains none of the variable values the test used (read the file and search for each).
   - A record write failure before a trigger ends the set and that trigger never happens.
   - Resume: watches keyed runs, triggers unkeyed ones; a missing `--var` from `var_names`; a changed set; a `successful` or `failed` record is refused.
-  - Lock: a second holder is refused; `--force` replaces it; both lock files are gone after an error.
-  - Pruning keeps 20 records of the set and none of another set is removed.
+  - Lock: a second holder is refused, `--force` or not; `--force` takes a lock bam cannot check; a killed holder's lock is free; both lock files are gone after an error.
+  - Pruning keeps 20 records of the set in the repository and none of another set or repository is removed.
   - `TestAppStaysUIReady` still passes.
 - **`view`**: golden files for the set block in progress, failed and successful, at 80 columns and without a terminal; explicit expected strings for `list`, `show`, `status` and `--dry-run`; a test pins the NDJSON field names.
 - **`cli`** (in-process harness): each exit code in §8 through the fake backend; `--dry-run` never calls `Trigger` and writes no record; `--json` prints valid NDJSON ending in `set_done`; set name and id completion.

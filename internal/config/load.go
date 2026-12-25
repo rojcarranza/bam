@@ -14,6 +14,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/rojcarranza/bam/internal/atomicfile"
 	"github.com/rojcarranza/bam/internal/errs"
 	"gopkg.in/yaml.v3"
 )
@@ -153,7 +154,7 @@ func readProjectFile(path string) (*ProjectFile, error) {
 	if path == "" {
 		return nil, nil
 	}
-	data, err := os.ReadFile(path)
+	data, err := atomicfile.Read(path)
 	if err != nil {
 		return nil, errs.Configf("cannot read %s", path).Wrap(err)
 	}
@@ -183,7 +184,7 @@ func readMachineFile(path string) (*MachineFile, error) {
 	if path == "" {
 		return empty, nil
 	}
-	data, err := os.ReadFile(path)
+	data, err := atomicfile.Read(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return empty, nil
 	}
@@ -351,7 +352,7 @@ func checkVersion(v int, path string) error {
 // loadPresets reads the presets file. A missing or empty file has no presets;
 // version is optional there, since people write the file by hand.
 func loadPresets(path string) (*PresetsFile, error) {
-	data, err := os.ReadFile(path)
+	data, err := atomicfile.Read(path)
 	switch {
 	case absent(err):
 		return &PresetsFile{}, nil

@@ -1,6 +1,8 @@
 package app
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +16,7 @@ import (
 
 	"github.com/rojcarranza/bam/internal/atomicfile"
 	"github.com/rojcarranza/bam/internal/errs"
+	"github.com/rojcarranza/bam/internal/filelock"
 	"github.com/rojcarranza/bam/internal/provider"
 )
 
@@ -120,8 +123,9 @@ type SetStore struct {
 	Dir  string
 	Host func() (string, error)
 	PID  func() int
-	// Alive says whether a process on this computer runs; nil counts every
-	// process as alive, so no lock is ever taken for stale.
+	// Alive says whether a process on this computer runs. It is asked only
+	// about a lock an older release left; nil counts every process as alive,
+	// so no such lock is taken for stale.
 	Alive func(pid int) bool
 }
 
@@ -139,7 +143,7 @@ func (s *SetStore) Save(r SetRecord) error {
 // Load reads one record.
 func (s *SetStore) Load(id string) (SetRecord, error) {
 	var r SetRecord
-	data, err := os.ReadFile(s.path(id))
+	data, err := atomicfile.Read(s.path(id))
 	if errors.Is(err, fs.ErrNotExist) {
 		return r, errs.Usagef("no set run %q", id).WithTry("bam set status").Wrap(errs.ErrNotFound)
 	}
@@ -248,92 +252,254 @@ func (s *SetStore) IDs() ([]string, error) {
 	return ids, err
 }
 
-// Prune deletes set's records beyond the newest keep. Other sets' records
-// are left alone.
-func (s *SetStore) Prune(set string, keep int) error {
-	all, err := s.all()
+// Prune deletes the records of repo's set beyond the newest keep. Other sets'
+// and other repositories' records are left alone, and so is one a bam holds.
+func (s *SetStore) Prune(repo, set string, keep int) error {
+	recs, err := s.History(repo, set)
 	if err != nil {
 		return err
 	}
-	n := 0
-	for _, r := range all {
-		if r.Set != set {
-			continue
-		}
-		if n++; n > keep {
-			if err := os.Remove(s.path(r.ID)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-				return err
-			}
+	for i := keep; i < len(recs); i++ {
+		if err := s.remove(recs[i].ID); err != nil {
+			return err
 		}
 	}
 	return nil
 }
 
+// remove deletes one record while holding its lock, unless a bam has it.
+func (s *SetStore) remove(id string) error {
+	if st, _ := s.LockOf(id); st == LockLive || st == LockMine {
+		return nil
+	}
+	l, err := filelock.Acquire(s.lockPath(id), 0)
+	if errors.Is(err, filelock.ErrBusy) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer l.Release()
+	if err := os.Remove(s.path(id)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+// TrainLockName names the lock of one repository's train, so that trains of
+// the same name in two repositories run independently.
+func TrainLockName(repo, set string) string {
+	sum := sha256.Sum256([]byte(repoFolder(repo)))
+	return set + "." + hex.EncodeToString(sum[:6])
+}
+
+// repoFolder is the folder repo names, links resolved: a shell that entered
+// through a link passes the link's path, and it is still one repository.
+func repoFolder(repo string) string {
+	if dir, err := filepath.EvalSymlinks(repo); err == nil {
+		return dir
+	}
+	return repo
+}
+
+func (s *SetStore) lockPath(name string) string { return filepath.Join(s.Dir, name+".lock") }
+
 // SetLock is held while a set runs, so two terminals never trigger the same
-// train.
-type SetLock struct{ paths []string }
+// train. The operating system holds its files' locks and drops them when the
+// process ends; the files say who holds them.
+type SetLock struct{ locks []*filelock.Lock }
 
 type lockInfo struct {
 	PID   int       `json:"pid"`
 	Host  string    `json:"host"`
 	Since time.Time `json:"since"`
+	// OSLock says the writer holds an operating-system lock on the file, so a
+	// free lock means it is gone. Older releases wrote none.
+	OSLock bool `json:"os_lock,omitempty"`
 }
 
-// Lock creates <name>.lock for every name, or fails naming the holder. With
-// force it replaces any lock file; a lock whose process on this computer is gone is replaced without it.
+// SetLockOptions are how a set run takes its lock.
+type SetLockOptions struct {
+	Force bool // take over a lock bam cannot check (SetStore.Lock)
+}
+
+// setKeep is how many records of one set are kept.
+const setKeep = 20
+
+// probeWait outlasts another bam looking whether a lock is held.
+const probeWait = 200 * time.Millisecond
+
+// Lock takes <name>.lock for every name, or fails naming the holder. A lock
+// whose holder on this computer is gone is taken over. force also takes a lock
+// bam cannot check, one written on another computer or by an older release;
+// it never takes one a running bam on this computer holds.
 func (s *SetStore) Lock(names []string, force bool, now time.Time) (*SetLock, error) {
-	if err := os.MkdirAll(s.Dir, 0o700); err != nil {
-		return nil, err
-	}
-	host, _ := s.Host()
-	data, err := json.Marshal(lockInfo{PID: s.PID(), Host: host, Since: now})
-	if err != nil {
-		return nil, err
-	}
 	l := &SetLock{}
 	for _, name := range names {
-		p := filepath.Join(s.Dir, name+".lock")
-		if force {
-			_ = os.Remove(p)
-		} else {
-			s.dropStale(p)
-		}
-		f, err := os.OpenFile(p, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-		if errors.Is(err, fs.ErrExist) {
-			l.Release()
-			var held lockInfo
-			if b, rerr := os.ReadFile(p); rerr == nil {
-				_ = json.Unmarshal(b, &held)
-			}
-			return nil, errs.Usagef("set run in progress (pid %d on %s, since %s)", held.PID, held.Host, held.Since.Local().Format("15:04")).
-				WithWhy(p + " exists").WithTry("pass --force if that process is gone")
-		}
-		if err != nil {
+		if err := s.add(l, name, force, now); err != nil {
 			l.Release()
 			return nil, err
-		}
-		_, werr := f.Write(data)
-		cerr := f.Close()
-		l.paths = append(l.paths, p)
-		if werr != nil || cerr != nil {
-			l.Release()
-			return nil, fmt.Errorf("write %s: %w", p, errors.Join(werr, cerr))
 		}
 	}
 	return l, nil
 }
 
-// Release removes the lock files. It is safe to call more than once. After a
-// --force takeover it also removes the new holder's files; a takeover means
-// this holder was gone, so that cannot happen while both run.
+func (s *SetStore) add(l *SetLock, name string, force bool, now time.Time) error {
+	p := s.lockPath(name)
+	host, _ := s.Host()
+	data, err := json.Marshal(lockInfo{PID: s.PID(), Host: host, Since: now, OSLock: true})
+	if err != nil {
+		return err
+	}
+	for {
+		f, err := filelock.Acquire(p, probeWait)
+		if errors.Is(err, filelock.ErrBusy) {
+			held, _ := readLockInfo(p)
+			if force && held.Host != "" && held.Host != host && os.Remove(p) == nil {
+				force = false // once
+				continue
+			}
+			return inProgress(p, held, "wait for it to finish, or stop that bam")
+		}
+		if err != nil {
+			return err
+		}
+		var held lockInfo
+		said, err := f.Read()
+		if err == nil && json.Unmarshal(said, &held) == nil && !force && s.blocks(held, host) {
+			f.Close()
+			return inProgress(p, held, "pass --force if that process is gone")
+		}
+		if !f.Current() {
+			f.Close() // an older release replaced the file while bam looked
+			continue
+		}
+		if err := f.Write(data); err != nil {
+			f.Release()
+			return fmt.Errorf("write %s: %w", p, err)
+		}
+		l.locks = append(l.locks, f)
+		return nil
+	}
+}
+
+// blocks says whether what a free lock file says still refuses it: a holder
+// whose end bam cannot tell from the free lock.
+func (s *SetStore) blocks(held lockInfo, host string) bool {
+	if held.Host != host {
+		return true // another computer sharing this folder
+	}
+	return !held.OSLock && held.PID != s.PID() && (s.Alive == nil || s.Alive(held.PID))
+}
+
+func readLockInfo(p string) (lockInfo, error) {
+	var info lockInfo
+	data, err := atomicfile.Read(p)
+	if err != nil {
+		return info, err
+	}
+	return info, json.Unmarshal(data, &info)
+}
+
+func inProgress(p string, held lockInfo, try string) error {
+	return errs.Usagef("set run in progress (pid %d on %s, since %s)", held.PID, held.Host, held.Since.Local().Format("15:04")).
+		WithWhy(p + " is held").WithTry(try)
+}
+
+// Release removes the lock files and drops their locks. It is safe to call
+// more than once.
 func (l *SetLock) Release() {
 	if l == nil {
 		return
 	}
-	for _, p := range l.paths {
-		_ = os.Remove(p)
+	for _, f := range l.locks {
+		f.Release()
 	}
-	l.paths = nil
+	l.locks = nil
+}
+
+// lockTrain takes the lock of repo's train set. A run of it an older release
+// holds locks only that run's own file, so those are looked at too.
+func (s *SetStore) lockTrain(repo, set string, force bool, now time.Time) (*SetLock, error) {
+	l, err := s.Lock([]string{TrainLockName(repo, set)}, force, now)
+	if err != nil {
+		return nil, err
+	}
+	for {
+		p, held, ok := s.olderHolder(repo, set)
+		if !ok {
+			return l, nil
+		}
+		if !force {
+			l.Release()
+			return nil, inProgress(p, held, "pass --force if that process is gone")
+		}
+		if err := os.Remove(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			l.Release()
+			return nil, err
+		}
+	}
+}
+
+// olderHolder finds a run of repo's train that an older release holds.
+func (s *SetStore) olderHolder(repo, set string) (string, lockInfo, bool) {
+	recs, _ := s.all()
+	folder := repoFolder(repo)
+	for _, r := range recs {
+		if r.Set != set || repoFolder(r.Repo) != folder {
+			continue
+		}
+		p := s.lockPath(r.ID)
+		held, err := readLockInfo(p)
+		if err != nil || held.OSLock {
+			continue
+		}
+		if st, _ := s.LockOf(r.ID); st == LockLive {
+			return p, held, true
+		}
+	}
+	return "", lockInfo{}, false
+}
+
+// lockRecord takes the locks of a recorded run: its train's and its own.
+func (s *SetStore) lockRecord(rec SetRecord, force bool, now time.Time) (*SetLock, error) {
+	l, err := s.lockTrain(rec.Repo, rec.Set, force, now)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.add(l, rec.ID, force, now); err != nil {
+		l.Release()
+		return nil, err
+	}
+	return l, nil
+}
+
+// lockRun takes the locks of a new run of repo's train and returns its id:
+// base, or base with a number when a run started in the same second has it.
+func (s *SetStore) lockRun(repo, set, base string, force bool, now time.Time) (string, *SetLock, error) {
+	l, err := s.lockTrain(repo, set, force, now)
+	if err != nil {
+		return "", nil, err
+	}
+	for n := 1; ; n++ {
+		id := base
+		if n > 1 {
+			id = fmt.Sprintf("%s-%d", base, n)
+		}
+		err := s.add(l, id, false, now)
+		if errs.KindOf(err) == errs.KindUsage {
+			continue // another repository's run has this id
+		}
+		if err != nil {
+			l.Release()
+			return "", nil, err
+		}
+		if _, err := os.Stat(s.path(id)); errors.Is(err, fs.ErrNotExist) {
+			return id, l, nil
+		}
+		l.locks[len(l.locks)-1].Release()
+		l.locks = l.locks[:len(l.locks)-1]
+	}
 }
 
 // RunName is the run's name; a record written before run names existed

@@ -191,6 +191,32 @@ func TestSetListShowStatusResume(t *testing.T) {
 	require.Contains(t, h.stderr.String(), "try: bam set status "+failed)
 }
 
+// Intent: set status reads builds only from the server the run was on, and
+// says why it read none.
+func TestSetStatusOfARunOnAnotherServerSaysSo(t *testing.T) {
+	h := setHarness(t, provider.StateSuccess)
+	store := &app.SetStore{Dir: h.env.Paths.Sets}
+	id := app.NewSetID("release", fixedNow)
+	require.NoError(t, store.Save(app.SetRecord{Version: 1, ID: id, Set: "release", Origin: "https://bamboo.lab.example",
+		Repo: h.root, StartedAt: fixedNow, Status: app.SetSuccessful, VarNames: []string{}}))
+	require.Equal(t, 0, h.run("set", "status", "--server", "work"), h.stderr.String())
+	require.Contains(t, h.stderr.String(), "note: build states not read: the run was on https://bamboo.lab.example, not "+workOrigin)
+}
+
+// Intent: whether a run can be rerun is its own server's answer, not the one
+// set status was pointed at.
+func TestSetStatusRerunHintFollowsTheRunsServer(t *testing.T) {
+	h := setHarness(t, provider.StateSuccess)
+	store := &app.SetStore{Dir: h.env.Paths.Sets}
+	id := app.NewSetID("release", fixedNow)
+	require.NoError(t, store.Save(app.SetRecord{Version: 1, ID: id, Set: "release", Origin: "https://bamboo.lab.example",
+		Repo: h.root, StartedAt: fixedNow, Status: app.SetFailed, VarNames: []string{},
+		Stages: []app.StageRecord{{Runs: []app.RunRecord{{Target: "publish-specs", PlanKey: "PROJ-BUILD", BuildKey: "PROJ-BUILD-2", State: provider.StateFailed}}}}}))
+	h.fake.NoRestart = true // the server asked refuses restarts; the run's does not
+	require.Equal(t, 0, h.run("set", "status", "--server", "work"), h.stderr.String())
+	require.Contains(t, h.stdout.String(), "bam set rerun --failed "+id)
+}
+
 func TestSetStatusWithNoRuns(t *testing.T) {
 	h := setHarness(t, provider.StateSuccess)
 	require.Equal(t, 2, h.run("set", "status"))

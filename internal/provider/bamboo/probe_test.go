@@ -1,9 +1,11 @@
 package bamboo
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestProbeHappyPath(t *testing.T) {
@@ -169,4 +171,25 @@ func TestProbeFindsFailedTestsPerJob(t *testing.T) {
 			assert.Equal(t, "read from PROJ-BUILD-481 (per job)", r.Detail)
 		}
 	}
+}
+
+// Intent: bam doctor checks again, so what it does not find stays forgotten;
+// stop and restart, which it cannot check, keep what another bam saved.
+func TestProbeReplacesTheSavedEntry(t *testing.T) {
+	c, _ := newTestServer(t, map[string]*route{
+		"GET /rest/api/latest/info":              {fixture: "info.json"},
+		"GET /rest/api/latest/plan/PROJ-BUILD":   {fixture: "plan.json"},
+		"GET /rest/api/latest/result/PROJ-BUILD": {body: `{"results":{"size":0,"result":[]}}`},
+	})
+	path, origin := filepath.Join(t.TempDir(), "capabilities.json"), "https://bamboo.example.com"
+	require.NoError(t, SaveCapabilities(path, origin,
+		Capabilities{Version: "9.6.2", Queue: "no", Rerun: "no", CheckedAt: c.now()}))
+	c.saveCaps = func(change func(*Capabilities)) { require.NoError(t, UpdateCapabilities(path, origin, change)) }
+
+	c.Probe(ctx, "PROJ-BUILD")
+
+	got, err := LoadCapabilities(path, origin)
+	require.NoError(t, err)
+	assert.Empty(t, got.Queue)
+	assert.Equal(t, "no", got.Rerun)
 }

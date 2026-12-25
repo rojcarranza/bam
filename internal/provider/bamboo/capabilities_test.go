@@ -20,7 +20,11 @@ func knownCaps(c *Client, caps Capabilities) *[]Capabilities {
 	caps.CheckedAt = c.now()
 	c.caps = caps
 	c.versionChecked = true
-	c.saveCaps = func(cp Capabilities) { saved = append(saved, cp) }
+	var entry Capabilities // as the capabilities file holds it
+	c.saveCaps = func(change func(*Capabilities)) {
+		change(&entry)
+		saved = append(saved, entry)
+	}
 	return &saved
 }
 

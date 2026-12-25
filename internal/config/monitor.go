@@ -1,7 +1,10 @@
 package config
 
 import (
+	"errors"
+	"io/fs"
 	"maps"
+	"os"
 	"slices"
 	"strings"
 
@@ -140,6 +143,10 @@ func (c *Config) ProjectPins(pin string) bool {
 // one write, keeping the file's comments, so a failure leaves the file as it
 // was. A pin the group already has is left out.
 func AddPins(path, group string, pins ...string) error {
+	return locked(func() error { return addPins(path, group, pins...) }, path)
+}
+
+func addPins(path, group string, pins ...string) error {
 	doc, err := loadDoc(path)
 	if err != nil {
 		return err
@@ -161,7 +168,18 @@ func AddPins(path, group string, pins ...string) error {
 // RemovePin removes pin from the monitor: map of the YAML file at path and
 // drops a group left empty, keeping the rest of the file and its comments.
 // It reports false when the file did not hold the pin.
-func RemovePin(path, pin string) (bool, error) {
+func RemovePin(path, pin string) (changed bool, err error) {
+	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+		return false, nil // nothing to remove, so no folder is made for a lock
+	}
+	err = locked(func() error {
+		changed, err = removePin(path, pin)
+		return err
+	}, path)
+	return changed, err
+}
+
+func removePin(path, pin string) (bool, error) {
 	doc, err := loadDoc(path)
 	if err != nil {
 		return false, err
@@ -197,7 +215,15 @@ func RemovePin(path, pin string) (bool, error) {
 
 // AddAgentStart adds start to the agents: list of the YAML file at path,
 // keeping the file's comments. It reports false when the list had it.
-func AddAgentStart(path, start string) (bool, error) {
+func AddAgentStart(path, start string) (changed bool, err error) {
+	err = locked(func() error {
+		changed, err = addAgentStart(path, start)
+		return err
+	}, path)
+	return changed, err
+}
+
+func addAgentStart(path, start string) (bool, error) {
 	doc, err := loadDoc(path)
 	if err != nil {
 		return false, err
@@ -219,7 +245,18 @@ func AddAgentStart(path, start string) (bool, error) {
 // RemoveAgentStart removes start from the agents: list of the YAML file at
 // path, dropping the list when it is left empty. It reports false when the
 // file did not list it.
-func RemoveAgentStart(path, start string) (bool, error) {
+func RemoveAgentStart(path, start string) (changed bool, err error) {
+	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+		return false, nil // nothing to remove, so no folder is made for a lock
+	}
+	err = locked(func() error {
+		changed, err = removeAgentStart(path, start)
+		return err
+	}, path)
+	return changed, err
+}
+
+func removeAgentStart(path, start string) (bool, error) {
 	doc, err := loadDoc(path)
 	if err != nil {
 		return false, err

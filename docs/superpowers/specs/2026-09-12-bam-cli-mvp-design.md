@@ -528,7 +528,8 @@ testdata/                recorded, scrubbed Bamboo responses
 | Package | May import |
 | --- | --- |
 | `errs` | nothing internal |
-| `atomicfile` | nothing internal; every package that persists a file writes it through `atomicfile.Write` |
+| `filelock` | nothing internal |
+| `atomicfile` | `filelock`, for which refusals pass on their own; every package that persists a file writes it through `atomicfile.Write` and reads it through `atomicfile.Read`, since Windows refuses to open a file in the moment it is being replaced |
 | `config`, `provider` | `errs` |
 | `credential` | `config`, `errs` |
 | `provider/bamboo` | `provider`, `errs` |

@@ -8,11 +8,11 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
-	"os"
 	"sort"
 	"time"
 
 	"github.com/rojcarranza/bam/internal/atomicfile"
+	"github.com/rojcarranza/bam/internal/filelock"
 )
 
 const dayFormat = "2006-01-02"
@@ -32,7 +32,7 @@ type Store struct {
 // Load reads the tally. A missing file is an empty tally.
 func (s *Store) Load() (Tally, error) {
 	var t Tally
-	data, err := os.ReadFile(s.Path)
+	data, err := atomicfile.Read(s.Path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return t, nil
 	}
@@ -49,6 +49,10 @@ func (s *Store) Load() (Tally, error) {
 // while counting is off. A corrupt file is replaced by a fresh tally, because
 // a lost count costs less than a command that fails over its own bookkeeping.
 func (s *Store) Record(command string, now time.Time) error {
+	return filelock.Do(filelock.Wait, func() error { return s.record(command, now) }, s.Path)
+}
+
+func (s *Store) record(command string, now time.Time) error {
 	t, err := s.Load()
 	if err != nil {
 		t = Tally{}
@@ -69,12 +73,14 @@ func (s *Store) Record(command string, now time.Time) error {
 
 // SetOff turns counting off or back on and keeps the counts so far.
 func (s *Store) SetOff(off bool) error {
-	t, err := s.Load()
-	if err != nil {
-		t = Tally{}
-	}
-	t.Off = off
-	return s.save(t)
+	return filelock.Do(filelock.Wait, func() error {
+		t, err := s.Load()
+		if err != nil {
+			t = Tally{}
+		}
+		t.Off = off
+		return s.save(t)
+	}, s.Path)
 }
 
 func (s *Store) save(t Tally) error {

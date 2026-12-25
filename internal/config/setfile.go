@@ -3,11 +3,11 @@ package config
 import (
 	"bytes"
 	"fmt"
-	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 
+	"github.com/rojcarranza/bam/internal/atomicfile"
 	"github.com/rojcarranza/bam/internal/errs"
 	"gopkg.in/yaml.v3"
 )
@@ -44,7 +44,7 @@ func (c *Config) LoadSetFile(path string) (ResolvedSet, error) { return c.LoadSe
 // fallback when it is set (the recorded name of a run being resumed, whose
 // file may have been renamed), else the file name.
 func (c *Config) LoadSetFileNamed(path, fallback string) (ResolvedSet, error) {
-	data, err := os.ReadFile(path)
+	data, err := atomicfile.Read(path)
 	if err != nil {
 		return ResolvedSet{}, errs.Configf("cannot read the train file %s", path).WithWhy(err.Error()).Wrap(err)
 	}

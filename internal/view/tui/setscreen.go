@@ -71,7 +71,7 @@ func loadSetCmd(ctx context.Context, svc *app.Service, set string, gen int) tea.
 			msg.Rec = &rec
 		}
 		var h app.LockHolder
-		msg.Lock, h = svc.Sets.LockOf(set)
+		msg.Lock, h = svc.Sets.LockOfTrain(svc.Config().RepoRoot, set)
 		if msg.Lock == app.LockLive {
 			msg.Elsewhere = fmt.Sprintf("pid %d on %s, since %s", h.PID, h.Host, h.Since.Local().Format("15:04"))
 		}

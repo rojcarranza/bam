@@ -60,7 +60,18 @@ func EditTarget(path string, keyPath []string, name string, e PresetEdit, write 
 // below, so a write that would break every preset command is refused. A
 // removal this file cannot make because a lower file holds the value is
 // refused, naming that file.
-func EditTargetOver(path string, keyPath []string, name string, below []TargetLayer, e PresetEdit, write bool) ([]FieldChange, error) {
+func EditTargetOver(path string, keyPath []string, name string, below []TargetLayer, e PresetEdit, write bool) (ch []FieldChange, err error) {
+	if !write {
+		return editTargetOver(path, keyPath, name, below, e, false)
+	}
+	err = locked(func() error {
+		ch, err = editTargetOver(path, keyPath, name, below, e, true)
+		return err
+	}, path)
+	return ch, err
+}
+
+func editTargetOver(path string, keyPath []string, name string, below []TargetLayer, e PresetEdit, write bool) ([]FieldChange, error) {
 	doc, err := loadDoc(path)
 	if err != nil {
 		return nil, err
@@ -136,6 +147,13 @@ func CheckEditable(path string, keyPath []string, name string) error {
 // RenameTarget renames preset name to to in the file at path and checks
 // nothing else: another file's copy of a preset may be only a fragment.
 func RenameTarget(path string, keyPath []string, name, to string, write bool) error {
+	if !write {
+		return renameTarget(path, keyPath, name, to, false)
+	}
+	return locked(func() error { return renameTarget(path, keyPath, name, to, true) }, path)
+}
+
+func renameTarget(path string, keyPath []string, name, to string, write bool) error {
 	doc, err := loadDoc(path)
 	if err != nil {
 		return err

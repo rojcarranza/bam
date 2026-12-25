@@ -11,7 +11,13 @@ import (
 	"time"
 
 	"github.com/rojcarranza/bam/internal/atomicfile"
+	"github.com/rojcarranza/bam/internal/filelock"
 )
+
+// cacheWait is how long a cache write waits for another bam's: short, since
+// the terminal UI draws while it saves and a lost cache entry is only read
+// again.
+const cacheWait = time.Second
 
 // treeTTL is how long a saved tree is drawn before it is dropped (#82).
 const treeTTL = 7 * 24 * time.Hour
@@ -48,12 +54,18 @@ func (s *TreeStore) path(origin string) string {
 	return filepath.Join(s.Dir, url.QueryEscape(origin)+".json")
 }
 
-// trees returns origin's saved trees, read from disk on first use, without
-// the expired ones. The caller holds s.mu.
+// trees returns origin's saved trees, read from disk on first use. The
+// caller holds s.mu.
 func (s *TreeStore) trees(origin string, now time.Time) map[string]savedTree {
 	if t, ok := s.files[origin]; ok {
 		return t
 	}
+	return s.read(origin, now)
+}
+
+// read reads origin's trees from disk, without the expired ones. The caller
+// holds s.mu.
+func (s *TreeStore) read(origin string, now time.Time) map[string]savedTree {
 	var f treeFile
 	if data, err := os.ReadFile(s.path(origin)); err == nil {
 		var read treeFile
@@ -78,12 +90,24 @@ func (s *TreeStore) trees(origin string, now time.Time) map[string]savedTree {
 	return f.Trees
 }
 
+// update reads origin's file again, so trees another bam saved are kept,
+// applies change and saves it, all under the file's lock. A write error is
+// dropped; the cache is only lost. The caller holds s.mu.
+func (s *TreeStore) update(origin string, now time.Time, change func(trees map[string]savedTree)) {
+	_ = filelock.Do(cacheWait, func() error {
+		trees := s.read(origin, now)
+		change(trees)
+		s.save(origin, trees)
+		return nil
+	}, s.path(origin))
+}
+
 // Server records the Bamboo version origin runs. Trees saved from another
 // version are dropped, since an upgrade may change what Bamboo reports.
 func (s *TreeStore) Server(origin, version string, now time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	trees := s.trees(origin, now)
+	s.trees(origin, now)
 	old := s.versions[origin]
 	if version == "" || old == version {
 		return
@@ -92,8 +116,12 @@ func (s *TreeStore) Server(origin, version string, now time.Time) {
 	if old == "" {
 		return // saved before the version was known: kept, and stamped on the next save
 	}
-	clear(trees)
-	s.save(origin, trees)
+	s.update(origin, now, func(trees map[string]savedTree) {
+		if s.versions[origin] != version { // unless another bam saw the upgrade first
+			clear(trees)
+			s.versions[origin] = version
+		}
+	})
 }
 
 // Get returns the saved tree for root key on origin.
@@ -119,12 +147,17 @@ func (s *TreeStore) GetAt(origin, key string, now time.Time) (Tree, time.Time, b
 func (s *TreeStore) Keep(origin, key string, t Tree, now time.Time) Tree {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	trees := s.trees(origin, now)
-	if held, ok := trees[key]; ok && t.confirms(held.Tree) {
-		t = held.Tree
-	}
-	trees[key] = savedTree{Saved: now, Tree: t}
-	s.save(origin, trees)
+	s.trees(origin, now)
+	known := s.versions[origin]
+	s.update(origin, now, func(trees map[string]savedTree) {
+		if known != "" {
+			s.versions[origin] = known
+		}
+		if held, ok := trees[key]; ok && t.confirms(held.Tree) {
+			t = held.Tree
+		}
+		trees[key] = savedTree{Saved: now, Tree: t}
+	})
 	return t
 }
 

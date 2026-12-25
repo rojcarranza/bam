@@ -48,6 +48,8 @@ run() {
 		got=holds
 	else
 		got=$(sed -nE 's/^Error: (Invariant|Action property) ([A-Za-z0-9]+) is violated.*/\2/p' "$out" | head -1)
+		# TLC does not name a broken temporal property; FileLock has only Done
+		if grep -q 'Temporal properties were violated' "$out"; then got=Done; fi
 	fi
 	if [ "$got" = "$want" ]; then
 		echo "ok    $name: $want | $(grep 'distinct states found' "$out" | tail -1)"
@@ -99,5 +101,34 @@ ui switch-shown holds ShownIsCurrent TRUE TRUE
 ui reach-switch NeverActsAfterSwitch NeverActsAfterSwitch TRUE TRUE
 ui break-question-left-open YesHitsItsServer YesHitsItsServer FALSE TRUE
 ui break-old-answer-shown ShownIsCurrent ShownIsCurrent TRUE FALSE
+
+lock() { # lock NAME EXPECTED RULE... then CONSTANT=VALUE...
+	local name=$1 want=$2 rules=$3 rule def k v kv
+	shift 3
+	{
+		printf 'SPECIFICATION Spec\nCONSTANTS\n'
+		for def in 'Bams={t1, t2, t3}' MaxCrash=2 WINDOWS=FALSE RECHECK=TRUE REMOVE_HELD=TRUE DROPS_ON_CRASH=TRUE; do
+			k=${def%%=*} v=${def#*=}
+			for kv in "$@"; do
+				if [ "${kv%%=*}" = "$k" ]; then v=${kv#*=}; fi
+			done
+			echo "  $k = $v"
+		done
+		for rule in $rules; do
+			if [ "$rule" = Done ]; then echo "PROPERTY Done"; else echo "INVARIANT $rule"; fi
+		done
+	} >"$work/out/$name.cfg"
+	cp "$here/FileLock.tla" "$work/out/"
+	run "$name" FileLock "$want"
+}
+locks="OneHolder NothingLost Done"
+lock lock holds "$locks"
+lock lock-windows holds "$locks" WINDOWS=TRUE
+lock reach-save-after-crash NeverSavesAfterCrash NeverSavesAfterCrash
+lock reach-gone-file NeverLocksAGoneFile NeverLocksAGoneFile
+lock break-no-recheck OneHolder OneHolder RECHECK=FALSE
+lock break-no-recheck-lost NothingLost NothingLost RECHECK=FALSE
+lock break-close-before-remove OneHolder OneHolder REMOVE_HELD=FALSE
+lock break-crash-keeps-lock Done Done DROPS_ON_CRASH=FALSE
 
 exit $failed

@@ -3,6 +3,7 @@ package app
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -15,6 +16,14 @@ func lifeStores(t *testing.T, alive func(int) bool) (mine, other *SetStore) {
 	mine = &SetStore{Dir: dir, Host: host, PID: func() int { return 4242 }, Alive: alive}
 	other = &SetStore{Dir: dir, Host: host, PID: func() int { return 77 }, Alive: alive}
 	return mine, other
+}
+
+// die ends the holder as a killed process does: the operating system drops its
+// locks and the files stay.
+func die(l *SetLock) {
+	for _, f := range l.locks {
+		f.Close()
+	}
 }
 
 func TestLockOfFourStates(t *testing.T) {
@@ -31,13 +40,13 @@ func TestLockOfFourStates(t *testing.T) {
 	require.Equal(t, LockMine, st)
 	l.Release()
 
-	_, err = other.Lock([]string{"release"}, false, at)
+	held, err := other.Lock([]string{"release"}, false, at)
 	require.NoError(t, err)
 	st, h := mine.LockOf("release")
 	require.Equal(t, LockLive, st)
 	require.Equal(t, 77, h.PID)
 
-	dead[77] = true
+	die(held)
 	st, _ = mine.LockOf("release")
 	require.Equal(t, LockStale, st, "the holder's process is gone")
 
@@ -52,15 +61,14 @@ func TestLockOfFourStates(t *testing.T) {
 // holder for a live process and refused until --force.
 func TestLockTakesOverAStaleLockWithoutForce(t *testing.T) {
 	at := time.Date(2026, 10, 6, 9, 15, 0, 0, time.UTC)
-	alive := true
-	mine, other := lifeStores(t, func(int) bool { return alive })
-	_, err := other.Lock([]string{"release", "release-1"}, false, at)
+	mine, other := lifeStores(t, func(int) bool { return true })
+	held, err := other.Lock([]string{"release", "release-1"}, false, at)
 	require.NoError(t, err)
 
 	_, err = mine.Lock([]string{"release", "release-1"}, false, at)
 	require.Error(t, err, "a live holder still refuses")
 
-	alive = false
+	die(held)
 	l, err := mine.Lock([]string{"release", "release-1"}, false, at)
 	require.NoError(t, err, "a gone holder is taken over")
 	st, _ := mine.LockOf("release-1")
@@ -72,6 +80,9 @@ func TestLockTakesOverAStaleLockWithoutForce(t *testing.T) {
 // first had just written, and both ran the set.
 func TestStaleTakeoverKeepsALockTakenMeanwhile(t *testing.T) {
 	at := time.Date(2026, 10, 6, 9, 15, 0, 0, time.UTC)
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows refuses to delete a file another process has open, so an older release cannot replace it there")
+	}
 	var mine *SetStore
 	raced := false
 	mine, other := lifeStores(t, func(pid int) bool {
@@ -83,10 +94,9 @@ func TestStaleTakeoverKeepsALockTakenMeanwhile(t *testing.T) {
 		}
 		return pid != 77
 	})
-	_, err := other.Lock([]string{"release"}, false, at)
-	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(other.Dir, "release.lock"), []byte(`{"pid":77,"host":"laptop"}`), 0o600))
 
-	_, err = mine.Lock([]string{"release"}, false, at)
+	_, err := mine.Lock([]string{"release"}, false, at)
 	require.Error(t, err, "the bam that took the stale lock first keeps it")
 	st, h := mine.LockOf("release")
 	require.Equal(t, LockLive, st)

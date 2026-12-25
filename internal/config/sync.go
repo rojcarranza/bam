@@ -39,7 +39,18 @@ var staleMarkerRe = regexp.MustCompile(`(^#\s*|;\s*)not declared on \S+`)
 // a marked name or unmarking an unmarked one is a no-op, so the returned
 // change lists only real edits. The file is written only when write is true
 // and something changed.
-func SyncTarget(path string, keyPath []string, name string, e TargetEdit, write bool) (TargetChange, error) {
+func SyncTarget(path string, keyPath []string, name string, e TargetEdit, write bool) (ch TargetChange, err error) {
+	if !write {
+		return syncTarget(path, keyPath, name, e, false)
+	}
+	err = locked(func() error {
+		ch, err = syncTarget(path, keyPath, name, e, true)
+		return err
+	}, path)
+	return ch, err
+}
+
+func syncTarget(path string, keyPath []string, name string, e TargetEdit, write bool) (TargetChange, error) {
 	var ch TargetChange
 	doc, err := loadDoc(path)
 	if err != nil {

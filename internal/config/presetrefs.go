@@ -35,7 +35,18 @@ func (c *Config) RenameRefs(from, to string, everyRepo, write bool) ([]FieldChan
 
 // RenameRefsFiles is RenameRefs for the given files only, so a caller can
 // write them one at a time and say which it has written.
-func (c *Config) RenameRefsFiles(paths []string, from, to string, everyRepo, write bool) ([]FieldChange, error) {
+func (c *Config) RenameRefsFiles(paths []string, from, to string, everyRepo, write bool) (ch []FieldChange, err error) {
+	if !write {
+		return c.renameRefsFiles(paths, from, to, everyRepo, false)
+	}
+	err = locked(func() error {
+		ch, err = c.renameRefsFiles(paths, from, to, everyRepo, true)
+		return err
+	}, paths...)
+	return ch, err
+}
+
+func (c *Config) renameRefsFiles(paths []string, from, to string, everyRepo, write bool) ([]FieldChange, error) {
 	repoKey, _, _ := c.repoEntry()
 	defines := c.OtherRepoDefines(from)
 	skip := func(key string) bool { return defines(c.expand(key)) }
@@ -203,7 +214,22 @@ func renameStageRuns(stages *yaml.Node, from string, hit func(*yaml.Node) error)
 // any is written; write false only reports. A name that carries an anchor
 // stops the rename. A stage an alias shares is renamed once, for every use of
 // it, since a train file holds one set and nothing else reads it.
-func RenameInTrainFiles(paths []string, from, to string, write bool) ([]FieldChange, error) {
+func RenameInTrainFiles(paths []string, from, to string, write bool) (ch []FieldChange, err error) {
+	if !write {
+		return renameInTrainFiles(paths, from, to, false)
+	}
+	there := slices.DeleteFunc(slices.Clone(paths), func(p string) bool {
+		_, err := os.Stat(p)
+		return err != nil // skipped below, and its folder may be gone
+	})
+	err = locked(func() error {
+		ch, err = renameInTrainFiles(there, from, to, true)
+		return err
+	}, there...)
+	return ch, err
+}
+
+func renameInTrainFiles(paths []string, from, to string, write bool) ([]FieldChange, error) {
 	type edited struct {
 		path string
 		doc  *yaml.Node

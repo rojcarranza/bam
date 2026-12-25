@@ -298,7 +298,7 @@ func TestRunSetHeldLockTriggersNothing(t *testing.T) {
 	fp := trainBamboo(map[string]provider.State{"PROJ-BUILD": provider.StateSuccess})
 	svc := setService(t, fp)
 	svc.Getenv = func(string) string { return "x" }
-	held, err := svc.Sets.Lock([]string{"release"}, false, svc.Clock.Now())
+	held, err := svc.Sets.Lock([]string{TrainLockName(svc.Config().RepoRoot, "release")}, false, svc.Clock.Now())
 	require.NoError(t, err)
 	defer held.Release()
 	p, err := svc.PlanSet(context.Background(), "release", SetOptions{})

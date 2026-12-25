@@ -2,10 +2,10 @@ package app
 
 import (
 	"encoding/json"
-	"fmt"
 	"os"
-	"path/filepath"
 	"time"
+
+	"github.com/rojcarranza/bam/internal/filelock"
 )
 
 // LockState is what a set's lock file says about the process that holds it.
@@ -19,7 +19,7 @@ const (
 	// LockLive: another process holds it, or one on another computer, whose
 	// liveness bam cannot check.
 	LockLive
-	// LockStale: a process on this computer wrote it and is gone.
+	// LockStale: a bam on this computer wrote it and is gone.
 	LockStale
 )
 
@@ -30,26 +30,32 @@ type LockHolder struct {
 	Since time.Time
 }
 
-// LockOf reads a lock without taking it. An unreadable or corrupt file counts
-// as free, as bam cannot tell whose it is.
+// LockOf says who holds a lock without taking it.
 func (s *SetStore) LockOf(name string) (LockState, LockHolder) {
-	return s.lockAt(filepath.Join(s.Dir, name+".lock"))
-}
-
-func (s *SetStore) lockAt(p string) (LockState, LockHolder) {
+	p := s.lockPath(name)
 	data, err := os.ReadFile(p)
 	if err != nil {
 		return LockFree, LockHolder{}
 	}
 	var info lockInfo
 	if json.Unmarshal(data, &info) != nil {
+		if filelock.Held(p) { // taken and not written yet
+			return LockLive, LockHolder{}
+		}
 		return LockFree, LockHolder{}
 	}
-	h := LockHolder(info)
+	h := LockHolder{PID: info.PID, Host: info.Host, Since: info.Since}
 	me, _ := s.Host()
 	switch {
 	case info.Host != me:
 		return LockLive, h
+	case filelock.Held(p):
+		if info.PID == s.PID() {
+			return LockMine, h
+		}
+		return LockLive, h
+	case info.OSLock:
+		return LockStale, h
 	case info.PID == s.PID():
 		return LockMine, h
 	case s.Alive != nil && !s.Alive(info.PID):
@@ -58,22 +64,15 @@ func (s *SetStore) lockAt(p string) (LockState, LockHolder) {
 	return LockLive, h
 }
 
-// dropStale removes the lock file p when its process on this computer is
-// gone. It renames the file aside before judging it, so of two bams taking
-// over one stale lock only one moves it; a live lock moved aside by the
-// other is put back.
-func (s *SetStore) dropStale(p string) {
-	if st, _ := s.lockAt(p); st != LockStale {
-		return
+// LockOfTrain is LockOf for repo's train, one an older release runs included.
+func (s *SetStore) LockOfTrain(repo, set string) (LockState, LockHolder) {
+	st, h := s.LockOf(TrainLockName(repo, set))
+	if st == LockFree || st == LockStale {
+		if _, held, ok := s.olderHolder(repo, set); ok {
+			return LockLive, LockHolder{PID: held.PID, Host: held.Host, Since: held.Since}
+		}
 	}
-	aside := fmt.Sprintf("%s.%d.stale", p, s.PID())
-	if os.Rename(p, aside) != nil {
-		return
-	}
-	if st, _ := s.lockAt(aside); st != LockStale {
-		_ = os.Link(aside, p)
-	}
-	_ = os.Remove(aside)
+	return st, h
 }
 
 // SetLife is where a set run stands, from its record and its lock together.

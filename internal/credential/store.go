@@ -10,6 +10,7 @@ import (
 
 	"github.com/rojcarranza/bam/internal/atomicfile"
 	"github.com/rojcarranza/bam/internal/errs"
+	"github.com/rojcarranza/bam/internal/filelock"
 	"github.com/zalando/go-keyring"
 	"gopkg.in/yaml.v3"
 )
@@ -85,12 +86,15 @@ func (s *Store) Save(origin, token string) (Source, error) {
 	if err := s.Keyring.Set(Service, origin, token); err == nil {
 		return SourceKeychain, nil
 	}
-	tokens, err := s.readFile()
+	err := s.locked(func() error {
+		tokens, err := s.readFile()
+		if err != nil {
+			return err
+		}
+		tokens[origin] = token
+		return s.writeFile(tokens)
+	})
 	if err != nil {
-		return "", err
-	}
-	tokens[origin] = token
-	if err := s.writeFile(tokens); err != nil {
 		return "", err
 	}
 	return SourceFile, nil
@@ -99,18 +103,37 @@ func (s *Store) Save(origin, token string) (Source, error) {
 // Delete removes the token for origin from the keychain and the file.
 func (s *Store) Delete(origin string) (bool, error) {
 	deleted := s.Keyring.Delete(Service, origin) == nil
-	tokens, err := s.readFile()
-	if err != nil {
+	// Nothing in the file, so nothing to write: a logout creates none.
+	if tokens, err := s.readFile(); err != nil || tokens[origin] == "" {
 		return deleted, err
 	}
-	if _, ok := tokens[origin]; ok {
+	err := s.locked(func() error {
+		tokens, err := s.readFile()
+		if err != nil {
+			return err
+		}
+		if _, ok := tokens[origin]; !ok {
+			return nil
+		}
 		delete(tokens, origin)
 		if err := s.writeFile(tokens); err != nil {
-			return deleted, err
+			return err
 		}
 		deleted = true
+		return nil
+	})
+	return deleted, err
+}
+
+// locked runs fn, which reads and then writes the credentials file, under the
+// file's lock.
+func (s *Store) locked(fn func() error) error {
+	err := filelock.Do(filelock.Wait, fn, s.FilePath)
+	var le *filelock.Error
+	if errors.As(err, &le) {
+		return errs.Configf("cannot write %s", s.FilePath).WithWhy(le.Err.Error()).Wrap(err)
 	}
-	return deleted, nil
+	return err
 }
 
 func (s *Store) readFile() (map[string]string, error) {

@@ -17,6 +17,10 @@ import (
 // WriteTarget adds target d under keyPath in the YAML file at path, keeping
 // existing comments and key order. The file is created when missing.
 func WriteTarget(path string, keyPath []string, d TargetDraft, force bool) error {
+	return locked(func() error { return writeTarget(path, keyPath, d, force) }, path)
+}
+
+func writeTarget(path string, keyPath []string, d TargetDraft, force bool) error {
 	doc, err := loadDocVersion(path, VarsKey(keyPath) == "defaults")
 	if err != nil {
 		return err
@@ -59,6 +63,10 @@ func HasTarget(path string, keyPath []string, name string) (bool, error) {
 // RemoveTarget deletes the preset name under keyPath in the YAML file at
 // path, keeping the rest of the file and its comments.
 func RemoveTarget(path string, keyPath []string, name string) error {
+	return locked(func() error { return removeTarget(path, keyPath, name) }, path)
+}
+
+func removeTarget(path string, keyPath []string, name string) error {
 	doc, err := loadDoc(path)
 	if err != nil {
 		return err
@@ -75,6 +83,10 @@ func RemoveTarget(path string, keyPath []string, name string) error {
 
 // SetMachineServer adds or replaces servers.<alias> in the machine file.
 func SetMachineServer(path, alias string, s Server) error {
+	return locked(func() error { return setMachineServer(path, alias, s) }, path)
+}
+
+func setMachineServer(path, alias string, s Server) error {
 	doc, err := loadDoc(path)
 	if err != nil {
 		return err
@@ -91,6 +103,10 @@ func SetMachineServer(path, alias string, s Server) error {
 // RemoveMachineServer deletes servers.<alias> from the machine file, along
 // with a default_server or repos.<root>.server that names it.
 func RemoveMachineServer(path, alias string) error {
+	return locked(func() error { return removeMachineServer(path, alias) }, path)
+}
+
+func removeMachineServer(path, alias string) error {
 	doc, err := loadDoc(path)
 	if err != nil {
 		return err
@@ -115,6 +131,10 @@ func RemoveMachineServer(path, alias string) error {
 
 // SetMachineDefaultServer sets default_server in the machine file.
 func SetMachineDefaultServer(path, alias string) error {
+	return locked(func() error { return setMachineDefaultServer(path, alias) }, path)
+}
+
+func setMachineDefaultServer(path, alias string) error {
 	doc, err := loadDoc(path)
 	if err != nil {
 		return err
@@ -132,6 +152,10 @@ type InitFile struct {
 
 // WriteInitFile writes a new .bam.yaml.
 func WriteInitFile(path string, f InitFile, drafts []TargetDraft, force bool) error {
+	return locked(func() error { return writeInitFile(path, f, drafts, force) }, path)
+}
+
+func writeInitFile(path string, f InitFile, drafts []TargetDraft, force bool) error {
 	if _, err := os.Stat(path); err == nil && !force {
 		return errs.Usagef("%s already exists", path).WithTry("pass --force to overwrite it, or use bam preset add")
 	}

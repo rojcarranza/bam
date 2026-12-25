@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/rojcarranza/bam/internal/atomicfile"
+	"github.com/rojcarranza/bam/internal/filelock"
 )
 
 // agentJobsTTL is how long bam keeps the jobs an agent can run. They change
@@ -99,6 +100,32 @@ func (s *AgentJobStore) Load(origin string, now time.Time) map[string]agentJobs 
 // Save writes what origin's agents said. A write error is dropped; the
 // cache is only lost.
 func (s *AgentJobStore) Save(origin string, agents map[string]agentJobs) {
+	_ = filelock.Do(cacheWait, func() error {
+		s.save(origin, s.withOthers(origin, agents))
+		return nil
+	}, s.path(origin))
+}
+
+// withOthers is agents with the lists another bam saved: of an agent both
+// name, the one read later, and an agent only the file names while its list
+// is still fresh.
+func (s *AgentJobStore) withOthers(origin string, agents map[string]agentJobs) map[string]agentJobs {
+	var newest time.Time
+	for _, a := range agents {
+		if a.Read.After(newest) {
+			newest = a.Read
+		}
+	}
+	out := s.Load(origin, newest)
+	for name, a := range agents {
+		if saved, ok := out[name]; !ok || !saved.Read.After(a.Read) {
+			out[name] = a
+		}
+	}
+	return out
+}
+
+func (s *AgentJobStore) save(origin string, agents map[string]agentJobs) {
 	f := agentJobsFile{Version: agentJobsFileVersion, Lists: [][]string{}, Agents: make(map[string]agentJobsSeen, len(agents))}
 	index := map[string]int{}
 	for _, name := range slices.Sorted(maps.Keys(agents)) {

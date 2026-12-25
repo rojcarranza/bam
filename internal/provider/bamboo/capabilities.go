@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/rojcarranza/bam/internal/atomicfile"
+	"github.com/rojcarranza/bam/internal/filelock"
 )
 
 // Capabilities records which optional Bamboo REST features a server supports.
@@ -76,6 +77,10 @@ func (c Capabilities) CannotStop(now time.Time) bool {
 
 // SaveCapabilities writes the capabilities of origin into path, keeping other origins.
 func SaveCapabilities(path, origin string, c Capabilities) error {
+	return filelock.Do(filelock.Wait, func() error { return saveCapabilities(path, origin, c) }, path)
+}
+
+func saveCapabilities(path, origin string, c Capabilities) error {
 	all, err := readCapsFile(path)
 	if err != nil {
 		all = map[string]Capabilities{} // a corrupt cache is rebuilt, not fatal

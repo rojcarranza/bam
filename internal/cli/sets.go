@@ -218,6 +218,9 @@ func newSetStatusCmd(r *runtime) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if rec.Origin != svc.Origin {
+				fmt.Fprintf(r.env.Stderr, "note: build states not read: the run was on %s, not %s\n", rec.Origin, svc.Origin)
+			}
 			return r.show(view.SetRecordJSON(rec, builds), func(o view.Out) error { return view.SetStatusView(o, rec, builds, svc.CannotRestart(cmd.Context())) })
 		}),
 	}

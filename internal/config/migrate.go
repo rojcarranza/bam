@@ -46,11 +46,22 @@ type migrateSource struct {
 // name in a file of the presets directory. The files
 // are written only when write is true and something moved; a new presets
 // file gets mode 0600.
-func MigrateTargets(machinePath, presetsPath string, write bool) (MigrateResult, error) {
-	var res MigrateResult
+func MigrateTargets(machinePath, presetsPath string, write bool) (res MigrateResult, err error) {
 	if _, err := os.Stat(machinePath); errors.Is(err, fs.ErrNotExist) {
 		return res, nil
 	}
+	if !write {
+		return migrateTargets(machinePath, presetsPath, false)
+	}
+	err = locked(func() error {
+		res, err = migrateTargets(machinePath, presetsPath, true)
+		return err
+	}, machinePath, presetsPath)
+	return res, err
+}
+
+func migrateTargets(machinePath, presetsPath string, write bool) (MigrateResult, error) {
+	var res MigrateResult
 	mdoc, err := loadDoc(machinePath)
 	if err != nil {
 		return res, err

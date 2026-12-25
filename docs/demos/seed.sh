@@ -3,7 +3,10 @@
 # build keys the tapes name to build/keys.env. Safe to run again; it only adds builds.
 set -euo pipefail
 D=/demo/docs/demos
-. "$D/home.sh"; . "$D/lib.sh"
+# shellcheck source=docs/demos/home.sh
+. "$D/home.sh"
+# shellcheck source=docs/demos/lib.sh
+. "$D/lib.sh"
 mkdir -p "$D/build"
 fresh_home; clone_service; use_config
 wait_idle

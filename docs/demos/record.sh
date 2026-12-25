@@ -6,10 +6,20 @@ set -euo pipefail
 DEMO_TOKEN=$(cat /run/secrets/jdoe-token); export DEMO_TOKEN
 D=/demo/docs/demos
 cd "$D"
+# shellcheck source=docs/demos/home.sh
 . "$D/home.sh"
+# shellcheck source=docs/demos/lib.sh
 . "$D/lib.sh"
+# shellcheck source=/dev/null
 [ -f "$D/build/keys.env" ] && { set -a; . "$D/build/keys.env"; set +a; }
-names=("$@"); [ ${#names[@]} -eq 0 ] && mapfile -t names < <(cd "$D/tapes" && ls *.tape | grep -v '^_' | sed 's/\.tape$//')
+names=("$@")
+if [ ${#names[@]} -eq 0 ]; then
+  # A leading underscore marks a tape that is only included by others.
+  for t in "$D"/tapes/[!_]*.tape; do
+    t=${t##*/}
+    names+=("${t%.tape}")
+  done
+fi
 mkdir -p "$D/build" "$D/gifs" "$D/text"
 for n in "${names[@]}"; do
   cd "$D"

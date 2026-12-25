@@ -39,17 +39,17 @@ make install          # same binary into $(go env GOPATH)/bin, so `bam` works an
 make test             # go test ./...
 make lint             # golangci-lint run (v2 config in .golangci.yml)
 make check-fixtures   # fixture host guard (TestFixtureGuard)
-make check-size       # no code file over 1,000 lines unless .baseline-long-files lists it; a listed file may shrink, never grow
+make check-size       # no code file over 1,000 lines unless .long-files lists it; a listed file may shrink, never grow
 make check-demos      # README GIFs match their tapes, text outputs and size cap; no local host or name in the recorded text
 make demos-seed / demos / demo NAME=x   # rebuild the lab history and re-record README GIFs (docs/demos/README.md; needs Docker and a lab Bamboo)
-make docs             # regenerate docs/cli/ from cobra; the gate fails if it is stale
+make docs             # regenerate docs/cli/ from cobra; make check fails if it is stale
 make release VERSION=x.y.z   # tag and publish a GitHub release (owner's go-ahead only; see .claude/skills/release/SKILL.md)
 make record ARGS='-target provision'   # record scrubbed fixtures from a personal Bamboo
 make e2e ARGS='-target smoke'          # //go:build e2e suite against a real Bamboo
-baseline gate   # the gate for crew pushes; then `git push origin <branch>`
+make check            # every lint step and check-size; the pre-push hook runs it
 
 go test ./internal/app/ -run TestWatchEventsAndBackoff -v   # one test
-go test -race ./...                                         # before finishing a task
+go test -race ./...                                         # before every push
 go test ./internal/view/ -update                            # rewrite golden files, then review them
 ```
 
@@ -57,19 +57,15 @@ In non-interactive shells Go may not be on PATH; prefix commands with `export PA
 
 Makefile recipe lines must start with a TAB (macOS ships GNU make 3.81; no `.RECIPEPREFIX`).
 
-Quick check, before every push: `make quick` (format, lint, build).
-The gate then runs only the tests a change reaches; `make nightly` runs the full suite on main.
+Before every push, run `go test -race ./...`; `.githooks/pre-push` then runs `make check` on the commits being pushed.
+`make nightly` runs the full suite on main.
 
-<!-- baseline:start v3 - kept current by baseline -->
 ## Working rules
 - Find or create the issue first. Name the branch `<type>/<short-topic>`.
-- Run `baseline gate`, then `git push origin <branch>`.
 - Secrets live in Infisical. Never commit one or put one on a command line.
 - No code file over 1,000 lines.
 - Keep the README and documents current in the same pull request.
-- Read VISION.md before judging what is worth building, once it exists.
-- Write and fix tests by the test rules in `~/.baseline/rules/test-rules.md`.
-<!-- baseline:end -->
+- Read VISION.md before judging what is worth building.
 
 ## Project rules
 
@@ -111,10 +107,10 @@ Cross-cutting behaviour that spans several files:
   Never name a branch after the tool that wrote it: no claude/ prefix and no random suffix, even when a session or tool proposes one.
   If a session starts on such a branch, create a properly named branch from it before the first push.
 - **No GitHub Actions.**
-  Validation is `baseline gate`; `.githooks/pre-push` refuses pushes to any other remote once a clone runs `git config core.hooksPath .githooks` (setup in `SETUP.md`).
+  Validation is `make check` and `go test -race ./...`, run locally; `.githooks/pre-push` runs `make check` and refuses pushes to any other remote or to a badly named branch once a clone runs `git config core.hooksPath .githooks` (setup in `SETUP.md`).
   Dependabot (`.github/dependabot.yml`) updates Go modules.
 - Work on a feature branch; never commit directly to `main`.
-  Open a pull request against `main` once `baseline gate` has passed, and merge it only when the owner says "push it" or approves the merge.
+  Open a pull request against `main` once both have passed, and merge it only when the owner says "push it" or approves the merge.
   Tagging and releases still need the owner's go-ahead.
 - A new dependency needs a stated reason in the commit message; `go.mod` lists the ones already accepted.
 - **Pull requests.**

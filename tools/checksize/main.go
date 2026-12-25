@@ -1,11 +1,9 @@
-// Command checksize fails the gate when a code file passes 1,000 lines and is not on
-// .baseline-long-files, or when a listed file grew. A listed file may shrink but never grow.
+// Command checksize fails when a code file passes 1,000 lines and is not on
+// .long-files, or when a listed file grew. A listed file may shrink but never grow.
 //
 //	make check-size
 //
-// It copies, with the Go standard library only, the size check the owner's projects share, so
-// the gate needs no program beyond Go and git. Keep what counts as a code file, the list format
-// and the messages equal to that shared check, so every project reads its list the same way.
+// It uses the Go standard library only, so it needs no program beyond Go and git.
 //
 // Exit codes: 0 ok, 1 a new or grown file over the limit, 2 the check could not run.
 package main
@@ -27,7 +25,7 @@ import (
 
 const (
 	limit    = 1000
-	listFile = ".baseline-long-files"
+	listFile = ".long-files"
 )
 
 var codeExtensions = map[string]bool{
@@ -186,8 +184,8 @@ func isCode(rel string) bool {
 	return codeExtensions[suffix(rel)]
 }
 
-// suffix is Python's Path.suffix, which the shared check uses: a name whose only dot comes first,
-// such as .bashrc, has no suffix, where filepath.Ext would answer ".bashrc".
+// suffix is a name's extension, except that a name whose only dot comes first, such as .bashrc,
+// has none, where filepath.Ext would answer ".bashrc".
 func suffix(rel string) string {
 	name := path.Base(rel)
 	i := strings.LastIndex(name, ".")
@@ -197,8 +195,8 @@ func suffix(rel string) string {
 	return ""
 }
 
-// lineCount counts lines the way the shared check does: every newline ends a line, and text after
-// the last newline is one more line.
+// lineCount counts lines: every newline ends a line, and text after the last newline is one more
+// line.
 func lineCount(file string) (int, error) {
 	b, err := os.ReadFile(file)
 	if err != nil {

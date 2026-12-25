@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Helpers shared by seed.sh and record.sh; sourced after home.sh, inside the container.
 
 # Wait until nothing of SETLIST is building or queued, so one recording never starts behind another.

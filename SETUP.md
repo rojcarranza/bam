@@ -227,8 +227,8 @@ Also used later:
 | `make check-size` | fails if a code file is over 1,000 lines and not on `.long-files`, or a listed file grew; a listed file may shrink |
 | `make docs` | regenerates the command reference in `docs/cli/`; `make check` fails if it is stale |
 | `make stub` | serves a fake Bamboo from the fixtures, so bam can be driven without a server (see below) |
-| `make record ARGS='-target provision'` | records scrubbed fixtures from your own Bamboo (see below) |
-| `make e2e ARGS='-target smoke'` | end-to-end test against a real Bamboo |
+| `make record ARGS='-lab LAB'` | records scrubbed fixtures from the lab plans on your own Bamboo (see below) |
+| `make e2e ARGS='-lab LAB'` | end-to-end test against the lab plans; `-target smoke` runs one plan of your own instead |
 | `goreleaser build --snapshot --clean` | cross-platform release build into `dist/`; release work only |
 | `make release VERSION=x.y.z` | publishes a release; see [Releasing](#releasing) |
 
@@ -326,6 +326,8 @@ throwaway one written against the stub's keys (`PROJ-BUILD`, `OPS-BUILD`), so
 your real `~/.config/bam/presets.yaml` stays untouched.
 
 ## Your Bamboo for development
+
+The quickest way to check a change against a real Bamboo is a project of lab plans, whose outcomes are fixed: [docs/try-locally.md](docs/try-locally.md#check-bam-against-lab-plans-on-a-real-bamboo) lists the plans and how to run the end-to-end suite and the recorder on them. The steps below prepare the server for both, and record from a plan of your own.
 
 The fixtures in `internal/provider/bamboo/testdata/recorded/` are real Bamboo responses, scrubbed. You only need your own Bamboo to record new ones or to run `make e2e`; the unit tests replay what is already committed. Recording needs a Bamboo Data Center 9.x or newer server that you own (the personal Forge-Lab server). Never use a work server for recordings, because this repository is public.
 

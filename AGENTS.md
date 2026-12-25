@@ -29,7 +29,7 @@ This rule is load-bearing: it keeps a second CI provider to one new package and 
 | `internal/provider/bamboo` | the only package that speaks Bamboo REST; transport, retry, DTO mapping, lazy capability cache, doctor probe |
 | `app` | use cases (`Service`): resolve plan/build/branch, resolve variables, run, watch (polling), logs, cancel, generate presets |
 | `view`, `internal/view/style` | terminal tables, JSON/NDJSON docs, watch renderers, errors; `style` is the single definition of state colors and glyphs |
-| `toolcfg` | server alias + token lookup for the dev tools (recorder, e2e), so they read bam's config instead of env vars |
+| `toolcfg` | server alias + token lookup for the dev tools (recorder, e2e), so they read bam's config instead of env vars; the lab plans both run (`LabPlans`) and the check before they trigger anything (`CheckLab`) |
 | `cli` | cobra commands, `runtime` (lazy config, server selection, token lookup, `Connect`), exit-code mapping; the only place that calls `bamboo.New` |
 
 ## Run and test
@@ -47,8 +47,8 @@ make check-demos      # README GIFs match their tapes, text outputs and size cap
 make demos-seed / demos / demo NAME=x   # rebuild the lab history and re-record README GIFs (docs/demos/README.md; needs Docker and a lab Bamboo)
 make docs             # regenerate docs/cli/ from cobra; make check fails if it is stale
 make release VERSION=x.y.z   # tag and publish a GitHub release (owner's go-ahead only; see .claude/skills/release/SKILL.md)
-make record ARGS='-target provision'   # record scrubbed fixtures from a personal Bamboo
-make e2e ARGS='-target smoke'          # //go:build e2e suite against a real Bamboo
+make record ARGS='-lab LAB'            # record scrubbed fixtures from the lab plans (docs/try-locally.md); -target or -plan for another plan
+make e2e ARGS='-lab LAB'               # //go:build e2e suite against the lab plans; -target smoke for one plan of your own
 make check            # every lint step and check-size; the pre-push hook runs it
 
 go test ./internal/app/ -run TestWatchEventsAndBackoff -v   # one test

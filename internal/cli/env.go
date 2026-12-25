@@ -86,6 +86,9 @@ type Env struct {
 	Ask        func(ctx context.Context, in io.Reader, out io.Writer, prompt, initial string) (string, error)
 	EditPreset func(ctx context.Context, in io.Reader, out io.Writer, form app.PresetForm, load func(context.Context) []app.RecentVar) (app.PresetForm, error)
 	GOOS       string
+	// WSLKernel says Linux runs under WSL. WSL_DISTRO_NAME says it too, but
+	// cron, sudo and ssh sessions run without it.
+	WSLKernel bool
 	// Glob is filepath.Glob; nil matches nothing. It finds the Windows homes
 	// from WSL.
 	Glob func(pattern string) ([]string, error)
@@ -171,7 +174,15 @@ func SystemEnv() Env {
 		Ask:        tui.Ask,
 		EditPreset: tui.EditPresetForm,
 		GOOS:       goruntime.GOOS,
+		WSLKernel:  wslKernel("/proc/sys/kernel/osrelease"),
 	}
+}
+
+// wslKernel reads the kernel release, which WSL's kernels name themselves in,
+// such as 5.15.167.4-microsoft-standard-WSL2.
+func wslKernel(release string) bool {
+	data, err := os.ReadFile(release)
+	return err == nil && strings.Contains(strings.ToLower(string(data)), "microsoft")
 }
 
 // wslWindowsHome asks Windows for %USERPROFILE% and converts it to a WSL

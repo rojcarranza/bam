@@ -36,7 +36,8 @@ func setWord(args []string) error {
 }
 
 func (r *runtime) setStore() *app.SetStore {
-	return &app.SetStore{Dir: r.env.Paths.Sets, Host: os.Hostname, PID: os.Getpid, Alive: processAlive}
+	return &app.SetStore{Dir: r.env.Paths.Sets, Host: os.Hostname, PID: os.Getpid, Alive: processAlive,
+		RepoLock: r.env.GOOS == "windows" || r.env.WSLKernel || config.IsWSL(r.env.Getenv)}
 }
 
 func newSetListCmd(r *runtime) *cobra.Command {

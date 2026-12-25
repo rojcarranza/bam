@@ -64,11 +64,16 @@ func (s *SetStore) LockOf(name string) (LockState, LockHolder) {
 	return LockLive, h
 }
 
-// LockOfTrain is LockOf for repo's train, one an older release runs included.
+// LockOfTrain is LockOf for repo's train, one an older release or a bam with
+// another state folder runs included.
 func (s *SetStore) LockOfTrain(repo, set string) (LockState, LockHolder) {
 	st, h := s.LockOf(TrainLockName(repo, set))
 	if st == LockFree || st == LockStale {
 		if _, held, ok := s.olderHolder(repo, set); ok {
+			return LockLive, LockHolder{PID: held.PID, Host: held.Host, Since: held.Since}
+		}
+		if p, ok := s.repoLockPath(repo, set); ok && filelock.Held(p) {
+			held, _ := readLockInfo(p)
 			return LockLive, LockHolder{PID: held.PID, Host: held.Host, Since: held.Since}
 		}
 	}

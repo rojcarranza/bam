@@ -176,6 +176,11 @@ func (l *Lock) Close() {
 	l.f = nil
 }
 
+// Optional reports an answer that means there is no lock to have here, rather
+// than a holder: the folder refuses the lock file, or the file system has no
+// such lock.
+func Optional(err error) bool { return errors.Is(err, fs.ErrPermission) || unlockable(err) }
+
 // Do runs fn while holding the lock beside every file in paths, so what fn
 // reads and then writes is not changed by another bam in between. The locks
 // are taken in one order, so two callers never wait for each other. Where the
@@ -187,7 +192,7 @@ func Do(wait time.Duration, fn func() error, paths ...string) error {
 	for _, p := range paths {
 		l, err := Acquire(Beside(p), wait)
 		switch {
-		case errors.Is(err, fs.ErrPermission) || unlockable(err):
+		case Optional(err):
 			continue
 		case err != nil:
 			return &Error{Path: p, Err: err}

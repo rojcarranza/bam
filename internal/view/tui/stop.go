@@ -15,7 +15,7 @@ import (
 // already asked for keeps its few seconds to answer.
 type lifetime struct {
 	flight    *app.InFlight
-	stopSends context.CancelFunc // ends the UI's context: nothing more is sent
+	stopSends context.CancelFunc // ends the UI's context: no new trigger or restart
 	cut       func()             // ends the wait for what was sent
 }
 

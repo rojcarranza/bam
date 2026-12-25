@@ -40,8 +40,8 @@ func (i interruptOn) RoundTrip(req *http.Request) (*http.Response, error) {
 	return http.DefaultTransport.RoundTrip(req)
 }
 
-// Intent: nothing more is sent after the interrupt, a restart still behind
-// its server version read included.
+// Intent: a restart still behind its server version read when the interrupt
+// comes is not sent.
 func TestARestartIsNotSentOnceInterrupted(t *testing.T) {
 	c, rec := newTestServer(t, map[string]*route{
 		"GET /rest/api/latest/info": {fixture: "info.json"},

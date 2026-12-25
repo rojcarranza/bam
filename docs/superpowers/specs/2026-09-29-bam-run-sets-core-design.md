@@ -193,7 +193,8 @@ The channel closes after `set_done` or `set_error`, or, when `ctx` ends, after t
 When `ctx` ends (Ctrl-C), every watch stops and nothing more triggers. The record's status becomes `interrupted`, with every build key known so far. The channel closes without `set_done`; the CLI exits 130. Builds already running keep running: interrupting never stops a build.
 
 A trigger or restart already sent is not cut off with `ctx`: it has 10 seconds to answer, and a second Ctrl-C ends that at once, so that its build key or restart is recorded.
-Nothing more is sent after the interrupt, a rate-limited request included.
+No trigger or restart goes out after the interrupt, and no rate-limited request is sent again.
+The stop of a build Bamboo started from the wrong commit still goes out.
 An unanswered restart stays counted, so one `rerun --failed` restarts a build at most once.
 `bam run`, `bam build rerun` and the terminal UI behave the same.
 

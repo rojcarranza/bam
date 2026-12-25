@@ -100,8 +100,9 @@ func SystemEnv() Env {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		// Without a home directory, root bam's files at / so they never
-		// resolve against the working directory.
-		home = string(filepath.Separator)
+		// resolve against the working directory. A Windows path is absolute
+		// only with its drive, which SystemDrive names.
+		home = filepath.VolumeName(os.Getenv("SystemDrive")) + string(filepath.Separator)
 	}
 	dirs := config.LocateDirs(home, goruntime.GOOS, os.Getenv)
 	machine := os.Getenv("BAM_CONFIG")

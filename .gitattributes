@@ -1,1 +1,3 @@
-.githooks/* text eol=lf
+# LF in every checkout, Windows too: golden files are compared byte for byte, the
+# embedded skill is printed as it is, and the hooks are sh scripts.
+* text=auto eol=lf

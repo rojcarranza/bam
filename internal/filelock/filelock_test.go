@@ -87,11 +87,14 @@ func TestATakerTakesTheFileThatIsThereNow(t *testing.T) {
 func TestDoLosesNoChange(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "count")
 	const writers, rounds = 8, 50
+	// The 400 turns here are far more than bams take, and a loaded Windows
+	// computer needs longer than Wait for them; the claim is that none is lost.
+	const patient = time.Minute
 	var wg sync.WaitGroup
 	for range writers {
 		wg.Go(func() {
 			for range rounds {
-				assert.NoError(t, Do(Wait, func() error {
+				assert.NoError(t, Do(patient, func() error {
 					data, _ := os.ReadFile(path)
 					n, _ := strconv.Atoi(string(data))
 					return os.WriteFile(path, []byte(strconv.Itoa(n+1)), 0o600)

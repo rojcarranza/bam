@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -54,6 +55,9 @@ func (c clone) write(rel, body string) {
 // differ, and one commit on top of it that passes (good) and one that still fails (bad).
 func newClone(t *testing.T) (c clone, onMain, good, bad string) {
 	t.Helper()
+	if _, err := exec.LookPath("make"); err != nil && runtime.GOOS == "windows" {
+		t.Skip("the hook runs make, which is not on PATH here (Git for Windows has none)")
+	}
 	hook, err := os.ReadFile(filepath.Join("..", "..", ".githooks", "pre-push"))
 	if err != nil {
 		t.Fatal(err)

@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -24,12 +25,17 @@ func TestMoveDir(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join(to, "config.yaml"))
 	require.NoError(t, err)
 	assert.Equal(t, "servers: {}\n", string(b))
-	fi, err := os.Stat(filepath.Join(to, "credentials.yaml"))
-	require.NoError(t, err)
-	assert.Equal(t, os.FileMode(0o600), fi.Mode().Perm())
-	di, err := os.Stat(to)
-	require.NoError(t, err)
-	assert.Equal(t, os.FileMode(0o700), di.Mode().Perm())
+	t.Run("private to the owner", func(t *testing.T) {
+		if runtime.GOOS == "windows" {
+			t.Skip("Windows has no POSIX permission bits")
+		}
+		fi, err := os.Stat(filepath.Join(to, "credentials.yaml"))
+		require.NoError(t, err)
+		assert.Equal(t, os.FileMode(0o600), fi.Mode().Perm())
+		di, err := os.Stat(to)
+		require.NoError(t, err)
+		assert.Equal(t, os.FileMode(0o700), di.Mode().Perm())
+	})
 
 	assert.NoFileExists(t, filepath.Join(from, "config.yaml"))
 	assert.NoFileExists(t, filepath.Join(from, "credentials.yaml"))

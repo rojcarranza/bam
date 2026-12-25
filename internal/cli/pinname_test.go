@@ -2,6 +2,7 @@ package cli
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -20,7 +21,7 @@ func nameHarness(t *testing.T) *harness {
 		provider.Plan{Key: "PROJ-INTEG", Name: "Integrate for next release", ProjectKey: "PROJ"},
 		provider.Plan{Key: "PROJ-TESTS", Name: "Run feature tests", ProjectKey: "PROJ"},
 		provider.Plan{Key: "PROJ-LOAD", Name: "Run load tests", ProjectKey: "PROJ"})
-	require.NoError(t, os.MkdirAll(strings.TrimSuffix(h.env.Paths.MachineConfig, "/config.yaml"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Dir(h.env.Paths.MachineConfig), 0o755))
 	require.NoError(t, os.WriteFile(h.env.Paths.MachineConfig, []byte("# mine\nversion: 1\n"), 0o644))
 	return h
 }

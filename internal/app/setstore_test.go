@@ -3,6 +3,7 @@ package app
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -24,12 +25,17 @@ func TestSetRecordRoundTripAndMode(t *testing.T) {
 		StartedAt: now, Status: SetRunning, VarNames: []string{"env"},
 		Stages: []StageRecord{{Runs: []RunRecord{{Target: "publish-specs", PlanKey: "PROJ-SPEC"}}}}}
 	require.NoError(t, s.Save(rec))
-	fi, err := os.Stat(filepath.Join(s.Dir, id+".json"))
-	require.NoError(t, err)
-	require.Equal(t, os.FileMode(0o600), fi.Mode().Perm())
-	di, err := os.Stat(s.Dir)
-	require.NoError(t, err)
-	require.Equal(t, os.FileMode(0o700), di.Mode().Perm())
+	t.Run("private to the owner", func(t *testing.T) {
+		if runtime.GOOS == "windows" {
+			t.Skip("Windows has no POSIX permission bits")
+		}
+		fi, err := os.Stat(filepath.Join(s.Dir, id+".json"))
+		require.NoError(t, err)
+		require.Equal(t, os.FileMode(0o600), fi.Mode().Perm())
+		di, err := os.Stat(s.Dir)
+		require.NoError(t, err)
+		require.Equal(t, os.FileMode(0o700), di.Mode().Perm())
+	})
 	got, err := s.Load(id)
 	require.NoError(t, err)
 	require.Equal(t, rec, got)

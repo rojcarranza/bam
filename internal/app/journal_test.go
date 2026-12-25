@@ -51,16 +51,16 @@ func TestStateFileWithOneRecordStillReads(t *testing.T) {
 func TestTwoStoresWritingAtOnceLoseNothing(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	var wg sync.WaitGroup
-	for p := range 2 { // two bam processes, each with its own store
+	for p := range 2 { // two bam processes, each with its own store, saving one build at a time
 		s := &StateStore{Path: path}
-		for i := range 20 {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := range 20 {
 				key := fmt.Sprintf("PROJ-BUILD-%d%02d", p, i)
-				require.NoError(t, s.Record(fmt.Sprintf("/r%d", p), LastRecord{BuildKey: key}, JournalRun{BuildKey: key}))
-			}()
-		}
+				assert.NoError(t, s.Record(fmt.Sprintf("/r%d", p), LastRecord{BuildKey: key}, JournalRun{BuildKey: key}))
+			}
+		}()
 	}
 	wg.Wait()
 	runs, err := (&StateStore{Path: path}).Runs()

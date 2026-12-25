@@ -361,7 +361,7 @@ func TestSetRunFromAFile(t *testing.T) {
 	require.Equal(t, 0, h.run("set", "run", "-f", p), h.stderr.String())
 	require.Len(t, h.fake.Triggered, 2)
 	require.Equal(t, 0, h.run("set", "status", "hotfix", "--json"), h.stderr.String())
-	require.Contains(t, h.stdout.String(), `"file": "`+p+`"`)
+	require.Contains(t, h.stdout.String(), `"file": `+jsonString(t, p))
 	require.Equal(t, 0, h.run("set", "status", "hotfix"), h.stderr.String())
 	require.Contains(t, h.stdout.String(), "file "+p)
 }

@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -55,8 +56,14 @@ targets:
       api_token: "${API_TOKEN}" # masked by Bamboo; set env var API_TOKEN
     required: [keep]
 `, string(data))
-	st, _ := os.Stat(path)
-	assert.Equal(t, os.FileMode(0o600), st.Mode().Perm())
+	t.Run("private to the owner", func(t *testing.T) {
+		if runtime.GOOS == "windows" {
+			t.Skip("Windows has no POSIX permission bits")
+		}
+		st, err := os.Stat(path)
+		require.NoError(t, err)
+		assert.Equal(t, os.FileMode(0o600), st.Mode().Perm())
+	})
 
 	again, err := SyncTarget(path, []string{"targets"}, "lab", TargetEdit{Mark: []string{"old", "gone"}, Unmark: []string{"back"}, Plan: "PROJ-LAB"}, true)
 	require.NoError(t, err)

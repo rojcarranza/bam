@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/rojcarranza/bam/internal/errs"
 	"github.com/rojcarranza/bam/internal/provider"
 	"github.com/rojcarranza/bam/internal/provider/fake"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -541,7 +543,7 @@ func (g gatedProvider) GetBuild(ctx context.Context, key string) (provider.Build
 }
 
 func TestRunSetRecordFailureMidStageEndsTheSet(t *testing.T) {
-	if os.Geteuid() == 0 {
+	if runtime.GOOS != "windows" && os.Geteuid() == 0 {
 		t.Skip("root ignores directory permissions")
 	}
 	fp := trainBamboo(map[string]provider.State{"PROJ-PROV12": provider.StateSuccess})
@@ -555,16 +557,26 @@ func TestRunSetRecordFailureMidStageEndsTheSet(t *testing.T) {
 	}}
 	p, err := svc.PlanSet(context.Background(), "release", SetOptions{})
 	require.NoError(t, err)
-	_, ch, err := svc.RunSet(context.Background(), p, SetLockOptions{})
+	id, ch, err := svc.RunSet(context.Background(), p, SetLockOptions{})
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = os.Chmod(svc.Sets.Dir, 0o700) })
+	var held *os.File
+	t.Cleanup(func() { _ = held.Close() })
 	var last SetEvent
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
 		for e := range ch {
 			if e.Type == SetRunTriggered && e.Target == "provision-lab" {
-				require.NoError(t, os.Chmod(svc.Sets.Dir, 0o500)) // the next save fails
+				// The next save fails. Windows ignores folder permissions, but
+				// does not replace a file that is open.
+				if runtime.GOOS == "windows" {
+					var err error
+					held, err = os.Open(svc.Sets.path(id))
+					assert.NoError(t, err)
+				} else {
+					assert.NoError(t, os.Chmod(svc.Sets.Dir, 0o500))
+				}
 				close(gate)
 			}
 			last = e

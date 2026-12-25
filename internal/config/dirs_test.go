@@ -21,12 +21,13 @@ func TestDirsDefaultToXDGLayoutOnEveryOS(t *testing.T) {
 
 func TestDirsHonourXDGVariables(t *testing.T) {
 	home := t.TempDir()
+	x := t.TempDir() // absolute on every system; "/x" has no drive on Windows
 	d := LocateDirs(home, "darwin", envOf(map[string]string{
-		"XDG_CONFIG_HOME": "/x/config",
-		"XDG_CACHE_HOME":  "/x/cache",
-		"XDG_STATE_HOME":  "/x/state",
+		"XDG_CONFIG_HOME": filepath.Join(x, "config"),
+		"XDG_CACHE_HOME":  filepath.Join(x, "cache"),
+		"XDG_STATE_HOME":  filepath.Join(x, "state"),
 	}))
-	assert.Equal(t, Dirs{Config: "/x/config/bam", Cache: "/x/cache/bam", State: "/x/state/bam"}, d)
+	assert.Equal(t, Dirs{Config: filepath.Join(x, "config", "bam"), Cache: filepath.Join(x, "cache", "bam"), State: filepath.Join(x, "state", "bam")}, d)
 }
 
 func TestDirsIgnoreRelativeXDGVariables(t *testing.T) {

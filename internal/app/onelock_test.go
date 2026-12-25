@@ -26,18 +26,25 @@ func TestThreeBamsTakeOverOneDeadLock(t *testing.T) {
 	names, now := []string{"release"}, time.Now()
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "release.lock"), []byte(`{"pid":9,"host":"laptop"}`), 0o600))
 	var others []error
+	// Windows removes no open file, so TempDir needs every lock released.
+	take := func(s *SetStore) error {
+		l, err := s.Lock(names, false, now)
+		if err == nil {
+			t.Cleanup(l.Release)
+		}
+		return err
+	}
 	looks := 0
 	b2 := bam(2)
 	// One other bam arrives each time bam 2 asks whether a holder runs.
 	b2.Alive = func(pid int) bool {
 		was := alive(pid)
 		if looks++; looks <= 2 {
-			_, err := bam(2*looks-1).Lock(names, false, now)
-			others = append(others, err)
+			others = append(others, take(bam(2*looks-1)))
 		}
 		return was
 	}
-	_, err := b2.Lock(names, false, now)
+	err := take(b2)
 	held := 0
 	for _, e := range append(others, err) {
 		if e == nil {
@@ -53,8 +60,9 @@ func TestHalfWrittenLockDoesNotBlock(t *testing.T) {
 	s := &SetStore{Dir: t.TempDir(), Host: func() (string, error) { return "laptop", nil }, PID: func() int { return 1 },
 		Alive: func(int) bool { return false }}
 	require.NoError(t, os.WriteFile(filepath.Join(s.Dir, "release.lock"), nil, 0o600))
-	_, err := s.Lock([]string{"release"}, false, time.Now())
+	l, err := s.Lock([]string{"release"}, false, time.Now())
 	require.NoError(t, err)
+	l.Release()
 }
 
 // Intent: pruning is by repository and set.
@@ -94,8 +102,9 @@ func TestATrainOfAnotherRepositoryRuns(t *testing.T) {
 	a := setService(t, trainBamboo(nil))
 	b := setService(t, trainBamboo(map[string]provider.State{"PROJ-BUILD": provider.StateSuccess, "PROJ-PROV12": provider.StateSuccess}))
 	b.Sets = &SetStore{Dir: a.Sets.Dir, Host: a.Sets.Host, PID: func() int { return 77 }, Alive: func(int) bool { return true }}
-	_, err := a.Sets.Lock([]string{TrainLockName(a.Config().RepoRoot, "release")}, false, a.Clock.Now())
+	held, err := a.Sets.Lock([]string{TrainLockName(a.Config().RepoRoot, "release")}, false, a.Clock.Now())
 	require.NoError(t, err)
+	defer held.Release()
 	require.NotEqual(t, a.Config().RepoRoot, b.Config().RepoRoot)
 	b.Getenv = func(string) string { return "x" }
 	p, err := b.PlanSet(context.Background(), "release", SetOptions{})

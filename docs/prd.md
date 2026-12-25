@@ -3,7 +3,7 @@
 **Status:** Approved for MVP (v0.1) | **Date:** 2026-09-12
 **Design spec:** [`docs/superpowers/specs/2026-09-12-bam-cli-mvp-design.md`](superpowers/specs/2026-09-12-bam-cli-mvp-design.md)
 
-All hostnames, project keys, plan keys and user names in this repository are placeholders. This repository is private for now; it becomes public only after its history is scanned for work names (see [`VISION.md`](../VISION.md#secrets-and-publishing)).
+All hostnames, project keys, plan keys and user names in this repository are placeholders. This repository is public, and no scan of its history for work names is recorded from before it became public (see [`VISION.md`](../VISION.md#secrets-and-publishing)).
 
 ## 1. Vision
 

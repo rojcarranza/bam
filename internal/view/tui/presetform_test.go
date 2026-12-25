@@ -3,6 +3,7 @@ package tui
 import (
 	"bytes"
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -19,7 +20,12 @@ func testForm() app.PresetForm {
 		{Name: "target_env", Value: "staging", Plan: "qa", Choices: []string{"staging", "qa"}},
 		{Name: "version", Plan: "", Choices: []string{""}},
 		{Name: "deploy_token", Value: "${DEPLOY_TOKEN}", Secret: true, CanStore: true, Commented: true},
-	}}
+	}, EnvSet: shellSets("qa_token")}
+}
+
+// shellSets stands in for the shell the form runs in: it sets only names.
+func shellSets(names ...string) func(string) bool {
+	return func(name string) bool { return slices.Contains(names, name) }
 }
 
 func formKey(m presetFormModel, ks ...tea.KeyMsg) presetFormModel {
@@ -83,6 +89,42 @@ func TestPresetFormSecretRow(t *testing.T) {
 	m = formKey(m, kt(tea.KeyEnter), kt(tea.KeyCtrlU), rk("a"), rk("-"), rk("b"), kt(tea.KeyEnter))
 	assert.Equal(t, "${qa_token}", m.form.Rows[3].Value, "a bad name is refused")
 	assert.Contains(t, m.err, "environment variable name")
+}
+
+// Source: issue 272, "a secret typed into the form never reaches the file",
+// broken by a secret of letters and digits, which is spelt like a variable
+// name. Every text of up to four of these characters is typed into the row;
+// the names the row may read are typed out here: the one it opened with and
+// the two the shell sets.
+func TestPresetFormSecretRowKeepsOnlyKnownNames(t *testing.T) {
+	const alphabet, longest = "aA1_-${ ", 4
+	texts := []string{""}
+	for from := 0; len(texts[len(texts)-1]) < longest; {
+		end := len(texts)
+		for ; from < end; from++ {
+			for _, c := range alphabet {
+				texts = append(texts, texts[from]+string(c))
+			}
+		}
+	}
+	require.Len(t, texts, 1+8+64+512+4096)
+
+	kept := map[string]bool{}
+	for _, text := range texts {
+		m := newPresetForm(context.Background(), app.PresetForm{
+			Rows:   []app.FormRow{{Name: "a_1", Value: "${A_1}", Secret: true}},
+			EnvSet: shellSets("a", "Aa1"),
+		}, nil)
+		m = formKey(m, kt(tea.KeyEnter), kt(tea.KeyCtrlU), rk(text), kt(tea.KeyEnter))
+		if m.editing {
+			require.Empty(t, m.input.Value(), "refused text %q stays on the screen", text)
+			m = formKey(m, kt(tea.KeyEsc))
+		}
+		m = formKey(m, kt(tea.KeyCtrlS))
+		require.True(t, m.saved)
+		kept[m.form.Rows[0].Value] = true
+	}
+	assert.Equal(t, map[string]bool{"${A_1}": true, "${a}": true, "${Aa1}": true}, kept)
 }
 
 func TestPresetFormSaveAndCancel(t *testing.T) {
@@ -207,6 +249,7 @@ func TestPresetAddFormIgnoresEditKeys(t *testing.T) {
 func TestPresetEditFormHidesALiteralSecret(t *testing.T) {
 	f := testEditForm()
 	f.Rows = append(f.Rows, app.FormRow{Name: "api_secret", Value: "hunter2", Orig: "hunter2", InPreset: true, Secret: true, Literal: true})
+	f.EnvSet = shellSets("API")
 	m := newPresetForm(context.Background(), f, nil)
 	assert.NotContains(t, m.View(), "hunter2")
 	assert.Contains(t, m.View(), "********")

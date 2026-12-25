@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"regexp"
 	"slices"
 
@@ -94,6 +95,9 @@ type PresetForm struct {
 	// so the form can offer them when the branch changes. Nil when Bamboo
 	// cannot be read.
 	ReadRepos func(ctx context.Context, branch string) ([]RepoBranch, error)
+	// EnvSet reports whether the shell sets an environment variable of that
+	// name to something. When nil, CheckSecretName takes none as set.
+	EnvSet func(name string) bool
 }
 
 // Held is config.Held, named here because the terminal view may not import config.
@@ -159,6 +163,21 @@ var envNameRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 // ValidEnvName reports whether name can stand in ${NAME}.
 func ValidEnvName(name string) bool { return envNameRe.MatchString(name) }
+
+// CheckSecretName refuses name for secret row r. A secret of letters and
+// digits is spelt like a name, so in a form that writes a file the shell must
+// set the name, or the row must already read it or bam suggest it. The run
+// form writes no file, and its line may run in another shell, so there the
+// spelling is enough. The error never repeats what was typed.
+func (f PresetForm) CheckSecretName(r FormRow, name string) error {
+	if !ValidEnvName(name) {
+		return errors.New("an environment variable name is letters, digits and _, not starting with a digit")
+	}
+	if f.RunMode || r.Value == "${"+name+"}" || name == config.EnvNameFor(r.Name) || (f.EnvSet != nil && f.EnvSet(name)) {
+		return nil
+	}
+	return errors.New("your shell does not set that variable: export it first, never type a secret")
+}
 
 // Apply returns d with the form's values. Every variable stays in the draft.
 func (f PresetForm) Apply(d config.TargetDraft) config.TargetDraft {

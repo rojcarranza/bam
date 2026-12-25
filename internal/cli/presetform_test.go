@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/rojcarranza/bam/internal/app"
@@ -57,6 +58,7 @@ func TestPresetAddWritesTheValuesChosenInTheForm(t *testing.T) {
 	assert.Equal(t, provFile(h), f.Path)
 	assert.Equal(t, []string{"cluster_type", "cluster_name"}, []string{f.Rows[0].Name, f.Rows[1].Name})
 	assert.Equal(t, []string{"k8s", "dcos"}, f.Rows[0].Choices, "plan default, then the recent value that differs")
+	assert.Equal(t, []string{"", "beta"}, f.Rows[1].Choices, "issue 272: a value every recent build ran with is offered too")
 
 	data, err := os.ReadFile(provFile(h))
 	require.NoError(t, err)
@@ -82,6 +84,37 @@ func TestPresetAddFormSecretWritesOnlyAnEnvReference(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, string(data), `deploy_token: "${QA_TOKEN}"`)
 	assert.NotContains(t, string(data), "********")
+}
+
+// typeInForm runs the real form on keys. The closing ctrl-c only matters when
+// the keys leave the form open: it cancels, so the command exits 130.
+func typeInForm(h *harness, keys string) {
+	h.env.EditPreset = func(ctx context.Context, _ io.Reader, _ io.Writer, f app.PresetForm, _ func(context.Context) []app.RecentVar) (app.PresetForm, error) {
+		return tui.EditPresetForm(ctx, strings.NewReader(keys+"\x03"), io.Discard, f, nil)
+	}
+}
+
+// Source: issue 272, "a secret typed into the form never reaches the file".
+// The secret is spelt like a variable name, so only the shell tells them
+// apart; bam preset edit opens the same form and writes the same file.
+func TestPresetFormsWriteNoSecretTypedAsAVariableName(t *testing.T) {
+	h := newHarness(t)
+	h.tty = true
+	h.vars["QA_TOKEN"] = "set"
+	h.vars["PROD_TOKEN"] = "set"
+	h.fake.Variables["PROJ-PROV"] = []provider.Variable{{Name: "deploy_token", Value: "********", Masked: true}}
+
+	typeInForm(h, "\r\x15hunter2Secret\rQA_TOKEN\r\x13")
+	require.Equal(t, 0, h.run("preset", "add", "mine", "--plan", "PROJ-PROV"), h.stderr.String())
+	added := readFile(t, provFile(h))
+	assert.Contains(t, added, `deploy_token: "${QA_TOKEN}"`)
+	assert.NotContains(t, added, "hunter2Secret")
+
+	typeInForm(h, "\r\x15hunter2Secret\rPROD_TOKEN\r\x13")
+	require.Equal(t, 0, h.run("preset", "edit", "mine"), h.stderr.String())
+	edited := readFile(t, provFile(h))
+	assert.Contains(t, edited, `deploy_token: "${PROD_TOKEN}"`)
+	assert.NotContains(t, edited, "hunter2Secret")
 }
 
 // No terminal, --no-tui, --print, --json: the form never opens and the file

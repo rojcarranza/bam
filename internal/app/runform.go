@@ -69,7 +69,7 @@ func (s *Service) RunRecent(ctx context.Context, ref PlanRef, f PresetForm) []Re
 			d.Vars = append(d.Vars, config.DraftVar{Name: r.Name, Value: r.Value})
 		}
 	}
-	return s.RecentValues(ctx, d)
+	return s.RecentChoices(ctx, d)
 }
 
 // ShareCommand is the bam run line that starts the build the form describes

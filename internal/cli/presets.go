@@ -388,8 +388,9 @@ func newTargetAddCmd(r *runtime) *cobra.Command {
 			"secret keeps the plan's own treatment. Variables only the source has are left out and listed.\n" +
 			"On a terminal, add first opens a form with one row per variable: type a value, step through\n" +
 			"the plan default and up to three values the last 10 builds ran with with the left and right\n" +
-			"arrows, ctrl-s writes the file, esc writes nothing. With no name, or no --plan, it asks for\n" +
-			"them first. With a pipe, --no-tui, --json or --print there is no form: add writes the plan's\n" +
+			"arrows, ctrl-s writes the file, esc writes nothing. A secret's row takes no value, only the name\n" +
+			"of an environment variable your shell sets. With no name, or no --plan, it asks for them\n" +
+			"first. With a pipe, --no-tui, --json or --print there is no form: add writes the plan's\n" +
 			"values and prints a box, in the terminal only, with those recent values for each variable that varied.",
 		Example: "  bam preset add deploy-qa --plan PROJ-DEPLOY\n" +
 			"  bam preset add deploy-qa --plan PROJ-DEPLOY --branch main --from last\n" +

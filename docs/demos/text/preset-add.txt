@@ -1,7 +1,7 @@
 ────────────────────────────────────────────────────────────────────────────────
 $
 $ bam preset add deploy --plan SETLIST-DEPLOY
-new preset deploy · SETLIST-DEPLOY → /home/jdoe/bam/presets/setlist.yaml
+new preset deploy · SETLIST-DEPLOY → /home/jdoe/.config/bam/presets/setlist.yaml
 > db_password  plan's stored value  secret · written as a commented line
   environment  dev  plan default
   region       eu  plan default
@@ -16,12 +16,13 @@ new preset deploy · SETLIST-DEPLOY → /home/jdoe/bam/presets/setlist.yaml
   1 of 5 differ from the plan: environment
   environment  staging  changed
 > version      ____  no plan default
+  ←→ "" · "1.0.1"
 > version         no plan default
   enter accept · esc keep the old value
 > version      1.2.0   no plan default
 > version      1.2.0  changed
   2 of 5 differ from the plan: environment, version
-added preset deploy to /home/jdoe/bam/presets/setlist.yaml
+added preset deploy to /home/jdoe/.config/bam/presets/setlist.yaml
 review before commit: values copied from Bamboo
 $ bam preset show deploy
 deploy
@@ -29,7 +30,7 @@ Plan        SETLIST-DEPLOY
 Branch      –
 Server      work
 Watch       yes
-Defined in  /home/jdoe/bam/presets/setlist.yaml
+Defined in  /home/jdoe/.config/bam/presets/setlist.yaml
 Variables
   environment  staging
   region       eu

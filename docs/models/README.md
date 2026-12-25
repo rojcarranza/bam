@@ -13,4 +13,3 @@ A spec check covers every order of events up to the sizes `check.sh` sets, in th
 The orders that matter are also tests of the code: `internal/app/send_test.go`, `internal/app/lost_test.go`, `internal/view/tui/stop_test.go`, `internal/filelock/filelock_test.go` and the `onelock_test.go` files.
 
 Outside the specs: whether Bamboo's result list holds a build that was just queued, clocks more than five minutes apart and a user naming the wrong build, and a preset timeout, which has no step in the spec. `FileLock.tla` takes it that the operating system unlocks a dead process's files; it leaves out network file systems, the shared probe that `set status` takes, and older releases, which lock by writing a file.
->>>>>>> 2e7acdf (fix: hold one operating-system lock from read to write)

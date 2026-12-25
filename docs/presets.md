@@ -302,7 +302,12 @@ Only variables that differ from the plan are sent, and secrets print as `*******
     bam run --plan --from PROJ-DEPLOY-41          # that build's values; its plan and branch are implied
     bam run --from PROJ-DEPLOY-41 --edit          # no plan name: run on that build's plan, edit its values in $EDITOR
 
-Arrows step through the plan's value and up to three values from the last 10 builds; `enter` types a value. A secret opens as the plan's stored value; an arrow key switches it to an environment variable. Then:
+Arrows step through the plan's value and up to three values from the last 10 builds; `enter` types a value. A secret opens as the plan's stored value; an arrow key switches it to an environment variable.
+`enter` edits only the variable name, which ends up in the line you share.
+The name must be the one the row shows, the one bam suggests (`DB_PASSWORD` for `db_password`) or a variable your shell sets.
+bam refuses and clears anything else, so a secret typed there by mistake is never printed or copied.
+To name a variable that only your colleague's shell sets, export it first with any placeholder value, then press `ctrl-s`.
+Then:
 
 | Key | What happens |
 | --- | --- |

@@ -165,15 +165,16 @@ var envNameRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 func ValidEnvName(name string) bool { return envNameRe.MatchString(name) }
 
 // CheckSecretName refuses name for secret row r. A secret of letters and
-// digits is spelt like a name, so in a form that writes a file the shell must
-// set the name, or the row must already read it or bam suggest it. The run
-// form writes no file, and its line may run in another shell, so there the
-// spelling is enough. The error never repeats what was typed.
+// digits is spelt like a name, and the name goes into a presets file or into
+// the line bam run --plan prints to be shared, so the shell must set it, or
+// the row must already read it or bam suggest it. That holds for the run form
+// too, although its line may run in another shell that sets other names. The
+// error never repeats what was typed.
 func (f PresetForm) CheckSecretName(r FormRow, name string) error {
 	if !ValidEnvName(name) {
 		return errors.New("an environment variable name is letters, digits and _, not starting with a digit")
 	}
-	if f.RunMode || r.Value == "${"+name+"}" || name == config.EnvNameFor(r.Name) || (f.EnvSet != nil && f.EnvSet(name)) {
+	if r.Value == "${"+name+"}" || name == config.EnvNameFor(r.Name) || (f.EnvSet != nil && f.EnvSet(name)) {
 		return nil
 	}
 	return errors.New("your shell does not set that variable: export it first, never type a secret")

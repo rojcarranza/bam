@@ -129,6 +129,19 @@ func TestRunPlanSecretIsAShellReference(t *testing.T) {
 	assert.NotContains(t, h.stdout.String(), "********")
 }
 
+// Intent: a secret typed into the run form never reaches the shared line, so
+// the form is told which variables the shell sets and takes no other new name.
+func TestRunPlanSecretRowKnowsTheShell(t *testing.T) {
+	h, offered := runFormHarness(t, false, nil)
+	h.fake.Variables["PROJ-PROV"] = []provider.Variable{{Name: "deploy_token", Value: "********", Masked: true}}
+	h.vars["QA_TOKEN"] = "s3cret"
+	require.Equal(t, 0, h.run("run", "PROJ-PROV", "--plan"), h.stderr.String())
+
+	f := (*offered)[0]
+	assert.NoError(t, f.CheckSecretName(f.Rows[0], "QA_TOKEN"))
+	assert.Error(t, f.CheckSecretName(f.Rows[0], "hunter2Secret"))
+}
+
 // Intent: ctrl-r reads a secret from the shell and refuses before starting when it is unset.
 func TestRunPlanRunNeedsTheSecretsEnvironmentVariable(t *testing.T) {
 	h, _ := runFormHarness(t, true, func(f *app.PresetForm) {

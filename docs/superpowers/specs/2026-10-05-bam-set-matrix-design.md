@@ -152,7 +152,7 @@ Test first. No test sleeps or touches the network.
 - **`app`**: `PlanSet` resolves each expanded run with plan < defaults < vars < matrix < `--var`; a matrix stage triggers every run and fails if one fails; the record carries names; resume of an interrupted matrix stage watches and triggers per run; `rerun --failed` restarts only the failed matrix run; an old record without names resumes; a changed matrix is a config error on resume.
 - **`view`**: run names in the live block, plain lines, status, summary, `set show` and dry run; JSON `run` and `name`.
 - **`cli`** (harness): a matrix set runs, prints its names and exits by result; `set show --json` has `matrix` and `runs`.
-- **e2e** (`//go:build e2e`): `TestSetSmoke` gains a matrix stage over the first `-set-plans` plan with two variable sets of a dummy variable, and checks two runs in the record.
+- **e2e** (`//go:build e2e`): `TestSetSmoke` gains matrix runs of the first `-set-plans` plan with two values of a dummy variable, one in each of two stages since a plan may allow one build at a time, and checks them in the record.
 
 ## 8. Documentation
 

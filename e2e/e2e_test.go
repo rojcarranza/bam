@@ -9,7 +9,7 @@
 //	make e2e ARGS='-lab LAB'
 //	make e2e ARGS='-target smoke'
 //	make e2e ARGS='-server lab -plan LAB-SMOKE -revision abc1234'
-//	make e2e ARGS='-test.run TestSetSmoke -set-plans LAB-SPEC,LAB-SMOKE'
+//	make e2e ARGS='-test.run TestSetSmoke -set-plans LAB-LEAF,LAB-VARS'
 //
 // The flags go to the test binary, so go test's own need the test. prefix, as
 // in -test.run TestLab/tree.
@@ -19,6 +19,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -28,7 +29,7 @@ var (
 	targetName   = flag.String("target", "", "configured target to take the plan key from")
 	planKey      = flag.String("plan", "", "plan key that is safe to run (wins over -target)")
 	revision     = flag.String("revision", "", "an older commit of the plan's repository; runs the plan at it and checks the build used it")
-	setPlans     = flag.String("set-plans", "", "comma-separated plan keys that are safe to run; TestSetSmoke runs them as a set, one stage each")
+	setPlans     = flag.String("set-plans", "", "two or more comma-separated plan keys that succeed and are safe to run; TestSetSmoke runs them as a set")
 	labProject   = flag.String("lab", "", "project key of the lab plans (internal/toolcfg.LabPlans); TestLab runs them and checks each one's fixed outcome")
 	setRerunPlan = flag.String("set-rerun-plan", "", "plan key whose build fails, safe to run; TestSetRerunSmoke runs it as a set and reruns it")
 )
@@ -85,24 +86,35 @@ func TestSmoke(t *testing.T) {
 	}
 }
 
-// TestSetSmoke runs the -set-plans plans as a set, one plan per stage, and
-// checks the record, status and NDJSON output. It triggers one build per plan.
+// TestSetSmoke runs the -set-plans plans as a set and requires every run of it
+// to succeed. Each plan is one stage, except that the first two share the first
+// stage and the first one runs again in the second, with another value of a
+// variable it ignores. No stage starts a plan twice: a Bamboo plan allows one
+// build at a time unless it is set otherwise, and refuses the second.
 func TestSetSmoke(t *testing.T) {
 	if *setPlans == "" {
-		t.Skip("pass -set-plans KEY1,KEY2, e.g. make e2e ARGS='-test.run TestSetSmoke -set-plans LAB-SPEC,LAB-SMOKE'")
+		t.Skip("pass -set-plans KEY1,KEY2, e.g. make e2e ARGS='-test.run TestSetSmoke -set-plans LAB-LEAF,LAB-VARS'")
+	}
+	plans := strings.Split(*setPlans, ",")
+	for i := range plans {
+		plans[i] = strings.TrimSpace(plans[i])
+	}
+	if len(plans) < 2 || plans[0] == plans[1] {
+		t.Fatalf("-set-plans %s: name at least two plans, the first two different", *setPlans)
 	}
 	e := labEnv(t, "", "")
 	run := e.bam(t)
 	var yaml strings.Builder
 	yaml.WriteString("version: 1\ntargets:\n")
-	var stages []string
-	for i, plan := range strings.Split(*setPlans, ",") {
-		fmt.Fprintf(&yaml, "  run%d: {plan: %s}\n", i+1, strings.TrimSpace(plan))
-		stages = append(stages, fmt.Sprintf("[run%d]", i+1))
+	for i, plan := range plans {
+		fmt.Fprintf(&yaml, "  run%d: {plan: %s}\n", i+1, plan)
 	}
-	// The first stage is a matrix: two runs of the first plan with a
-	// variable it ignores, so the set exercises named matrix runs.
-	stages[0] = "[{target: run1, matrix: [{bam_e2e: a}, {bam_e2e: b}]}]"
+	stages := []string{"[{target: run1, matrix: [{bam_e2e: a}]}, run2]", "[{target: run1, matrix: [{bam_e2e: b}]}]"}
+	want := [][]string{{"run1[bam_e2e=a]", "run2"}, {"run1[bam_e2e=b]"}}
+	for i := 3; i <= len(plans); i++ {
+		stages = append(stages, fmt.Sprintf("[run%d]", i))
+		want = append(want, []string{fmt.Sprintf("run%d", i)})
+	}
 	fmt.Fprintf(&yaml, "sets:\n  e2e-train:\n    timeout: 40m\n    stages: [%s]\n", strings.Join(stages, ", "))
 	e.config(t, yaml.String())
 
@@ -110,8 +122,8 @@ func TestSetSmoke(t *testing.T) {
 		t.Fatalf("set run --dry-run failed")
 	}
 	setCode, out, _ := run("set", "run", "e2e-train", "--json")
-	if setCode != 0 && setCode != 1 {
-		t.Fatalf("set run exited %d; want 0 or 1 (the set result)", setCode)
+	if setCode != 0 {
+		t.Fatalf("set run exited %d; want 0, every build successful", setCode)
 	}
 	lines := strings.Split(strings.TrimSpace(out), "\n")
 	var last map[string]any
@@ -128,19 +140,26 @@ func TestSetSmoke(t *testing.T) {
 			Runs []struct {
 				Name     string `json:"name"`
 				BuildKey string `json:"build_key"`
+				State    string `json:"state"`
 			} `json:"runs"`
 		} `json:"stages"`
 	}
 	if err := json.Unmarshal([]byte(out), &rec); err != nil {
 		t.Fatalf("set status --json: %v", err)
 	}
-	if len(rec.Stages) == 0 || len(rec.Stages[0].Runs) != 2 ||
-		rec.Stages[0].Runs[0].Name != "run1[bam_e2e=a]" || rec.Stages[0].Runs[1].Name != "run1[bam_e2e=b]" {
-		t.Fatalf("stage 1 is not the two matrix runs: %+v", rec.Stages)
+	var got [][]string
+	for _, stage := range rec.Stages {
+		var names []string
+		for _, r := range stage.Runs {
+			names = append(names, r.Name)
+			if r.State != "success" || r.BuildKey == "" {
+				t.Errorf("run %s is %q with build %q; want success and a build", r.Name, r.State, r.BuildKey)
+			}
+		}
+		got = append(got, names)
 	}
-	want := map[int]string{0: "successful", 1: "failed"}[setCode]
-	if rec.Status != want || len(rec.Stages) == 0 || rec.Stages[0].Runs[0].BuildKey == "" {
-		t.Fatalf("record %+v; want status %s and a first build key", rec, want)
+	if rec.Status != "successful" || !slices.EqualFunc(got, want, slices.Equal) {
+		t.Fatalf("set %s with runs %v; want successful with %v", rec.Status, got, want)
 	}
 }
 

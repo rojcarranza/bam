@@ -25,7 +25,7 @@ token=$(gh auth token) || die "gh is not logged in; run gh auth login"
 command -v goreleaser >/dev/null || die "goreleaser v2 is not installed"
 go test ./...
 git tag -a "v$v" -m "v$v"
-# The pre-push hook only lets pushes through the no-mistakes gate; a release tag
-# of an already-validated main commit goes straight to origin.
+# The pre-push hook refuses every ref that is not a branch, tags included; this
+# tag is on origin/main's commit, so skip the hook.
 git push --no-verify origin "v$v" || { git tag -d "v$v"; die "push of v$v failed"; }
 GITHUB_TOKEN="$token" goreleaser release --clean --release-notes="$notes"

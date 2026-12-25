@@ -10,6 +10,7 @@
 //	make e2e ARGS='-target smoke'
 //	make e2e ARGS='-server lab -plan LAB-SMOKE -revision abc1234'
 //	make e2e ARGS='-test.run TestSetSmoke -set-plans LAB-LEAF,LAB-VARS'
+//	make e2e ARGS='-test.run TestSetRerunSmoke -set-rerun-plan LAB-FLAKY'
 //
 // The flags go to the test binary, so go test's own need the test. prefix, as
 // in -test.run TestLab/tree.
@@ -31,7 +32,7 @@ var (
 	revision     = flag.String("revision", "", "an older commit of the plan's repository; runs the plan at it and checks the build used it")
 	setPlans     = flag.String("set-plans", "", "two or more comma-separated plan keys that succeed and are safe to run; TestSetSmoke runs them as a set")
 	labProject   = flag.String("lab", "", "project key of the lab plans (internal/toolcfg.LabPlans); TestLab runs them and checks each one's fixed outcome")
-	setRerunPlan = flag.String("set-rerun-plan", "", "plan key whose build fails, safe to run; TestSetRerunSmoke runs it as a set and reruns it")
+	setRerunPlan = flag.String("set-rerun-plan", "", "plan key, safe to run, whose builds fail and pass when restarted; TestSetRerunSmoke runs it as a set and reruns it")
 )
 
 func TestSmoke(t *testing.T) {
@@ -130,23 +131,7 @@ func TestSetSmoke(t *testing.T) {
 	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &last); err != nil || last["type"] != "set_done" {
 		t.Fatalf("last NDJSON line is not set_done: %s", lines[len(lines)-1])
 	}
-	code, out, _ := run("set", "status", "--json")
-	if code != 0 {
-		t.Fatalf("set status failed")
-	}
-	var rec struct {
-		Status string `json:"status"`
-		Stages []struct {
-			Runs []struct {
-				Name     string `json:"name"`
-				BuildKey string `json:"build_key"`
-				State    string `json:"state"`
-			} `json:"runs"`
-		} `json:"stages"`
-	}
-	if err := json.Unmarshal([]byte(out), &rec); err != nil {
-		t.Fatalf("set status --json: %v", err)
-	}
+	rec := setStatus(t, run)
 	var got [][]string
 	for _, stage := range rec.Stages {
 		var names []string
@@ -163,9 +148,12 @@ func TestSetSmoke(t *testing.T) {
 	}
 }
 
+// TestSetRerunSmoke runs the -set-rerun-plan plan as a set, which must fail,
+// then reruns it, which must restart that build and succeed. LAB-FLAKY does
+// both: each of its builds fails the first attempt and passes when restarted.
 func TestSetRerunSmoke(t *testing.T) {
 	if *setRerunPlan == "" {
-		t.Skip("pass -set-rerun-plan KEY (a plan whose build fails), e.g. make e2e ARGS='-test.run TestSetRerunSmoke -set-rerun-plan LAB-FLAKY'")
+		t.Skip("pass -set-rerun-plan KEY, e.g. make e2e ARGS='-test.run TestSetRerunSmoke -set-rerun-plan LAB-FLAKY'")
 	}
 	e := labEnv(t, "", "")
 	run := e.bam(t)
@@ -173,26 +161,46 @@ func TestSetRerunSmoke(t *testing.T) {
 	e.config(t, yaml)
 
 	if code, _, _ := run("set", "run", "e2e-rerun"); code != 1 {
-		t.Skipf("set run exited %d; the plan did not fail, so there is nothing to rerun", code)
+		t.Fatalf("set run exited %d; want 1, a failed build", code)
 	}
-	_, before, _ := run("set", "status", "--json")
-	code, _, _ := run("set", "rerun", "--failed", "--json")
-	if code != 0 && code != 1 {
-		t.Fatalf("set rerun --failed exited %d; want 0 or 1 (the set result)", code)
+	before := setStatus(t, run)
+	first := before.Stages[0].Runs[0]
+	// A refused trigger exits 1 too, and leaves no build to restart.
+	if before.Status != "failed" || first.State != "failed" || first.BuildKey == "" {
+		t.Fatalf("set %s with run %+v; want a failed set with a failed build", before.Status, first)
 	}
-	_, after, _ := run("set", "status", "--json")
-	var b, a struct {
-		Stages []struct {
-			Runs []struct {
-				BuildKey string `json:"build_key"`
-				Reruns   int    `json:"reruns"`
-			} `json:"runs"`
-		} `json:"stages"`
+	if code, _, _ := run("set", "rerun", "--failed", "--json"); code != 0 {
+		t.Fatalf("set rerun --failed exited %d; want 0, the restarted build successful", code)
 	}
-	if json.Unmarshal([]byte(before), &b) != nil || json.Unmarshal([]byte(after), &a) != nil {
-		t.Fatalf("set status --json is not JSON")
+	after := setStatus(t, run)
+	again := after.Stages[0].Runs[0]
+	if after.Status != "successful" || again.State != "success" || again.Reruns != 1 || again.BuildKey != first.BuildKey {
+		t.Fatalf("set %s with run %+v; want successful, with build %s rerun once", after.Status, again, first.BuildKey)
 	}
-	if a.Stages[0].Runs[0].Reruns != 1 || a.Stages[0].Runs[0].BuildKey != b.Stages[0].Runs[0].BuildKey {
-		t.Fatalf("want the same build rerun once: before %+v, after %+v", b.Stages[0].Runs[0], a.Stages[0].Runs[0])
+}
+
+// setRecord is what the set tests read from set status --json.
+type setRecord struct {
+	Status string `json:"status"`
+	Stages []struct {
+		Runs []struct {
+			Name     string `json:"name"`
+			BuildKey string `json:"build_key"`
+			State    string `json:"state"`
+			Reruns   int    `json:"reruns"`
+		} `json:"runs"`
+	} `json:"stages"`
+}
+
+func setStatus(t *testing.T, run func(args ...string) (int, string, string)) setRecord {
+	t.Helper()
+	code, out, _ := run("set", "status", "--json")
+	if code != 0 {
+		t.Fatalf("set status exited %d", code)
 	}
+	var rec setRecord
+	if err := json.Unmarshal([]byte(out), &rec); err != nil {
+		t.Fatalf("set status --json: %v", err)
+	}
+	return rec
 }

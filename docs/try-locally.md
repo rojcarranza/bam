@@ -205,8 +205,16 @@ succeeds. Name two or more plans that pass, the first two different, and none
 that triggers another of them: Bamboo refuses a second build of a plan that
 allows one at a time.
 
-Pass `-server ALIAS` to either one when the lab is not on the server bam would
-use in this directory.
+Rerun a failed set on the lab:
+
+    make e2e ARGS='-test.run TestSetRerunSmoke -set-rerun-plan LAB-FLAKY'
+
+It runs the plan as a set, reruns it with `bam set rerun --failed`, and fails
+unless the first run ends with a failed build and the rerun restarts that build
+to success. Name a plan whose builds do both, as `LAB-FLAKY` does.
+
+Pass `-server ALIAS` to any of these commands when the lab is not on the
+server bam would use in this directory.
 
 ## If something does not work
 

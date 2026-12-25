@@ -1,26 +1,26 @@
 {
-  "currentStage": "Validate",
+  "currentStage": "Stage 1",
   "expand": "stages",
   "finished": false,
-  "key": "LAB-PROV-11",
+  "key": "LAB-SLOW-4",
   "progress": {
-    "averageBuildDuration": 16327,
-    "buildTime": 1375,
+    "averageBuildDuration": 211263,
+    "buildTime": 1637,
     "isUnderAverageTime": true,
     "isValid": true,
-    "percentageCompleted": 0.08421632878054756,
-    "percentageCompletedPretty": "8%",
-    "prettyAverageBuildDuration": "16 secs",
+    "percentageCompleted": 0.007748635586922461,
+    "percentageCompletedPretty": "0%",
+    "prettyAverageBuildDuration": "3 mins",
     "prettyBuildTime": "1 sec",
     "prettyStartedTime": "1 second ago",
-    "prettyTimeRemaining": "14 secs remaining",
-    "prettyTimeRemainingLong": "Approximately 14 seconds remaining",
-    "startedTime": "22 Sep 2026, 4:20:38 PM",
-    "startedTimeFormatted": "2026-09-22T16:20:38"
+    "prettyTimeRemaining": "3 mins remaining",
+    "prettyTimeRemainingLong": "Approximately 3 minutes remaining",
+    "startedTime": "25 Dec 2026, 3:09:35 PM",
+    "startedTimeFormatted": "2026-12-25T15:09:35"
   },
   "stages": {
-    "max-result": 2,
-    "size": 2,
+    "max-result": 3,
+    "size": 3,
     "start-index": 0
   }
 }

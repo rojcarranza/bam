@@ -3,27 +3,24 @@
 // Package e2e runs bam against a real Bamboo. The server and its token come
 // from your bam configuration (the alias in ~/.config/bam/config.yaml and
 // the token stored by "bam login"); the plan comes from a flag or from a
-// configured target. The suite triggers one build, so name a plan that is
-// safe to run (a smoke plan).
+// configured target. Each test triggers builds only when its flag is given,
+// so name plans that are safe to run.
 //
+//	make e2e ARGS='-lab LAB'
 //	make e2e ARGS='-target smoke'
 //	make e2e ARGS='-server lab -plan LAB-SMOKE -revision abc1234'
-//	make e2e ARGS='-run TestSetSmoke -set-plans LAB-SPEC,LAB-SMOKE'
+//	make e2e ARGS='-test.run TestSetSmoke -set-plans LAB-SPEC,LAB-SMOKE'
+//
+// The flags go to the test binary, so go test's own need the test. prefix, as
+// in -test.run TestLab/tree.
 package e2e
 
 import (
-	"bytes"
-	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/rojcarranza/bam/internal/cli"
-	"github.com/rojcarranza/bam/internal/toolcfg"
 )
 
 var (
@@ -32,6 +29,7 @@ var (
 	planKey      = flag.String("plan", "", "plan key that is safe to run (wins over -target)")
 	revision     = flag.String("revision", "", "an older commit of the plan's repository; runs the plan at it and checks the build used it")
 	setPlans     = flag.String("set-plans", "", "comma-separated plan keys that are safe to run; TestSetSmoke runs them as a set, one stage each")
+	labProject   = flag.String("lab", "", "project key of the lab plans (internal/toolcfg.LabPlans); TestLab runs them and checks each one's fixed outcome")
 	setRerunPlan = flag.String("set-rerun-plan", "", "plan key whose build fails, safe to run; TestSetRerunSmoke runs it as a set and reruns it")
 )
 
@@ -39,27 +37,8 @@ func TestSmoke(t *testing.T) {
 	if *planKey == "" && *targetName == "" {
 		t.Skip("pass -plan KEY or -target NAME, e.g. make e2e ARGS='-target smoke'")
 	}
-	opts, err := toolcfg.SystemOptions()
-	if err != nil {
-		t.Fatalf("resolve paths: %v", err)
-	}
-	cfg, err := toolcfg.Load(opts)
-	if err != nil {
-		t.Fatalf("read bam config: %v", err)
-	}
-	plan, targetServer := *planKey, ""
-	if plan == "" {
-		plan, targetServer, err = cfg.PlanFor(*targetName)
-		if err != nil {
-			t.Fatalf("target %s: %v", *targetName, err)
-		}
-	}
-	server, err := cfg.ServerFor(*serverAlias, targetServer)
-	if err != nil {
-		t.Fatalf("server: %v", err)
-	}
-	t.Logf("e2e against %s (%s), plan %s", server.Alias, server.URL, plan)
-	run := bam(t, server.URL, server.Token, t.TempDir())
+	e := labEnv(t, *planKey, *targetName)
+	run, plan := e.bam(t), e.plan
 
 	if code, out, _ := run("whoami"); code != 0 || !strings.Contains(out, "env") {
 		t.Fatalf("whoami failed")
@@ -106,57 +85,14 @@ func TestSmoke(t *testing.T) {
 	}
 }
 
-// bam returns a runner for bam in a throwaway home dir. The suite never uses
-// the developer's own config files: the resolved server is handed over as
-// the ad-hoc BAM_URL server.
-func bam(t *testing.T, url, token, dir string) func(args ...string) (int, string, string) {
-	return func(args ...string) (int, string, string) {
-		t.Helper()
-		env := cli.SystemEnv()
-		var out, errOut bytes.Buffer
-		env.Stdout, env.Stderr, env.StdoutTTY, env.StdinTTY = &out, &errOut, false, false
-		env.WorkDir, env.Home = dir, dir
-		env.Paths = cli.Paths{
-			MachineConfig: filepath.Join(dir, "config.yaml"),
-			Credentials:   filepath.Join(dir, "credentials.yaml"),
-			Capabilities:  filepath.Join(dir, "capabilities.json"),
-			State:         filepath.Join(dir, "state.json"),
-			Sets:          filepath.Join(dir, "sets"),
-		}
-		env.Getenv = func(k string) string {
-			switch k {
-			case "BAM_URL":
-				return url
-			case "BAM_TOKEN":
-				return token
-			}
-			return ""
-		}
-		code := cli.Execute(context.Background(), args, env)
-		t.Logf("bam %s → %d\n%s%s", strings.Join(args, " "), code, out.String(), errOut.String())
-		return code, out.String(), errOut.String()
-	}
-}
-
 // TestSetSmoke runs the -set-plans plans as a set, one plan per stage, and
 // checks the record, status and NDJSON output. It triggers one build per plan.
 func TestSetSmoke(t *testing.T) {
 	if *setPlans == "" {
-		t.Skip("pass -set-plans KEY1,KEY2, e.g. make e2e ARGS='-run TestSetSmoke -set-plans LAB-SPEC,LAB-SMOKE'")
+		t.Skip("pass -set-plans KEY1,KEY2, e.g. make e2e ARGS='-test.run TestSetSmoke -set-plans LAB-SPEC,LAB-SMOKE'")
 	}
-	opts, err := toolcfg.SystemOptions()
-	if err != nil {
-		t.Fatalf("resolve paths: %v", err)
-	}
-	cfg, err := toolcfg.Load(opts)
-	if err != nil {
-		t.Fatalf("read bam config: %v", err)
-	}
-	server, err := cfg.ServerFor(*serverAlias, "")
-	if err != nil {
-		t.Fatalf("server: %v", err)
-	}
-	dir := t.TempDir()
+	e := labEnv(t, "", "")
+	run := e.bam(t)
 	var yaml strings.Builder
 	yaml.WriteString("version: 1\ntargets:\n")
 	var stages []string
@@ -168,11 +104,7 @@ func TestSetSmoke(t *testing.T) {
 	// variable it ignores, so the set exercises named matrix runs.
 	stages[0] = "[{target: run1, matrix: [{bam_e2e: a}, {bam_e2e: b}]}]"
 	fmt.Fprintf(&yaml, "sets:\n  e2e-train:\n    timeout: 40m\n    stages: [%s]\n", strings.Join(stages, ", "))
-	if err := os.WriteFile(filepath.Join(dir, ".bam.yaml"), []byte(yaml.String()), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	t.Logf("e2e set against %s (%s), stages %s", server.Alias, server.URL, strings.Join(stages, " "))
-	run := bam(t, server.URL, server.Token, dir)
+	e.config(t, yaml.String())
 
 	if code, out, _ := run("set", "run", "e2e-train", "--dry-run"); code != 0 || !strings.Contains(out, "dry run") {
 		t.Fatalf("set run --dry-run failed")
@@ -214,26 +146,12 @@ func TestSetSmoke(t *testing.T) {
 
 func TestSetRerunSmoke(t *testing.T) {
 	if *setRerunPlan == "" {
-		t.Skip("pass -set-rerun-plan KEY (a plan whose build fails), e.g. make e2e ARGS='-run TestSetRerunSmoke -set-rerun-plan LAB-FLAKY'")
+		t.Skip("pass -set-rerun-plan KEY (a plan whose build fails), e.g. make e2e ARGS='-test.run TestSetRerunSmoke -set-rerun-plan LAB-FLAKY'")
 	}
-	opts, err := toolcfg.SystemOptions()
-	if err != nil {
-		t.Fatalf("resolve paths: %v", err)
-	}
-	cfg, err := toolcfg.Load(opts)
-	if err != nil {
-		t.Fatalf("read bam config: %v", err)
-	}
-	server, err := cfg.ServerFor(*serverAlias, "")
-	if err != nil {
-		t.Fatalf("server: %v", err)
-	}
-	dir := t.TempDir()
+	e := labEnv(t, "", "")
+	run := e.bam(t)
 	yaml := fmt.Sprintf("version: 1\ntargets:\n  flaky: {plan: %s}\nsets:\n  e2e-rerun:\n    timeout: 40m\n    stages: [[flaky]]\n", *setRerunPlan)
-	if err := os.WriteFile(filepath.Join(dir, ".bam.yaml"), []byte(yaml), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	run := bam(t, server.URL, server.Token, dir)
+	e.config(t, yaml)
 
 	if code, _, _ := run("set", "run", "e2e-rerun"); code != 1 {
 		t.Skipf("set run exited %d; the plan did not fail, so there is nothing to rerun", code)

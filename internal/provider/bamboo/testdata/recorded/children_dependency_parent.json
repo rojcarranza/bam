@@ -1,31 +1,127 @@
 {
   "dependencies": {
     "expand": "plan",
-    "max-result": 1,
+    "max-result": 7,
     "plan": [
       {
         "enabled": true,
-        "id": 5472259,
-        "key": "LAB-CHILD",
+        "id": 884753,
+        "key": "LAB-FAIL",
         "link": {
-          "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-CHILD",
+          "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-FAIL",
           "rel": "self"
         },
-        "name": "lab - LAB Child",
+        "name": "lab - Fail",
         "planKey": {
-          "key": "LAB-CHILD"
+          "key": "LAB-FAIL"
         },
-        "shortKey": "CHILD",
-        "shortName": "LAB Child",
+        "shortKey": "FAIL",
+        "shortName": "Fail",
+        "type": "chain"
+      },
+      {
+        "enabled": true,
+        "id": 884742,
+        "key": "LAB-FLAKY",
+        "link": {
+          "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-FLAKY",
+          "rel": "self"
+        },
+        "name": "lab - Flaky",
+        "planKey": {
+          "key": "LAB-FLAKY"
+        },
+        "shortKey": "FLAKY",
+        "shortName": "Flaky",
+        "type": "chain"
+      },
+      {
+        "enabled": true,
+        "id": 884737,
+        "key": "LAB-LEAF",
+        "link": {
+          "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-LEAF",
+          "rel": "self"
+        },
+        "name": "lab - Leaf",
+        "planKey": {
+          "key": "LAB-LEAF"
+        },
+        "shortKey": "LEAF",
+        "shortName": "Leaf",
+        "type": "chain"
+      },
+      {
+        "enabled": true,
+        "id": 884739,
+        "key": "LAB-OK",
+        "link": {
+          "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-OK",
+          "rel": "self"
+        },
+        "name": "lab - OK",
+        "planKey": {
+          "key": "LAB-OK"
+        },
+        "shortKey": "OK",
+        "shortName": "OK",
+        "type": "chain"
+      },
+      {
+        "enabled": true,
+        "id": 884749,
+        "key": "LAB-ORPHAN",
+        "link": {
+          "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-ORPHAN",
+          "rel": "self"
+        },
+        "name": "lab - Orphan",
+        "planKey": {
+          "key": "LAB-ORPHAN"
+        },
+        "shortKey": "ORPHAN",
+        "shortName": "Orphan",
+        "type": "chain"
+      },
+      {
+        "enabled": true,
+        "id": 884745,
+        "key": "LAB-SLOW",
+        "link": {
+          "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-SLOW",
+          "rel": "self"
+        },
+        "name": "lab - Slow",
+        "planKey": {
+          "key": "LAB-SLOW"
+        },
+        "shortKey": "SLOW",
+        "shortName": "Slow",
+        "type": "chain"
+      },
+      {
+        "enabled": true,
+        "id": 884751,
+        "key": "LAB-VARS",
+        "link": {
+          "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-VARS",
+          "rel": "self"
+        },
+        "name": "lab - Vars",
+        "planKey": {
+          "key": "LAB-VARS"
+        },
+        "shortKey": "VARS",
+        "shortName": "Vars",
         "type": "chain"
       }
     ],
-    "size": 1,
+    "size": 7,
     "start-index": 0
   },
   "expand": "dependencies",
   "link": {
-    "href": "http://bamboo.example.com/rest/api/latest/dependency/search/LAB-PARENT/parent",
+    "href": "http://bamboo.example.com/rest/api/latest/dependency/search/LAB-TREE/parent",
     "rel": "self"
   }
 }

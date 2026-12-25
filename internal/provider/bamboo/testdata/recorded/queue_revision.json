@@ -1,10 +1,10 @@
 {
-  "buildNumber": 17,
-  "buildResultKey": "LAB-SPECS-17",
+  "buildNumber": 3,
+  "buildResultKey": "LAB-LEAF-3",
   "link": {
-    "href": "http://bamboo.example.com/rest/api/latest/result/LAB-SPECS-17",
+    "href": "http://bamboo.example.com/rest/api/latest/result/LAB-LEAF-3",
     "rel": "self"
   },
-  "planKey": "LAB-SPECS",
+  "planKey": "LAB-LEAF",
   "triggerReason": "Custom revision build"
 }

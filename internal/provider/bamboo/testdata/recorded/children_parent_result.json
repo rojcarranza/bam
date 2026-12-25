@@ -4,16 +4,16 @@
     "size": 0,
     "start-index": 0
   },
-  "buildCompletedDate": "2026-10-07T11:13:21.035Z",
-  "buildCompletedTime": "2026-10-07T11:13:21.035Z",
-  "buildDuration": 182,
-  "buildDurationDescription": "< 1 second",
-  "buildDurationInSeconds": 0,
+  "buildCompletedDate": "2026-12-25T15:05:37.501Z",
+  "buildCompletedTime": "2026-12-25T15:05:37.501Z",
+  "buildDuration": 18094,
+  "buildDurationDescription": "18 seconds",
+  "buildDurationInSeconds": 18,
   "buildNumber": 2,
   "buildReason": "Manual run by <a href=\"http://bamboo.example.com/browse/user/jdoe\">jdoe</a>",
-  "buildRelativeTime": "4 hours ago",
-  "buildResultKey": "LAB-PARENT-2",
-  "buildStartedTime": "2026-10-07T11:13:20.742Z",
+  "buildRelativeTime": "3 minutes ago",
+  "buildResultKey": "LAB-TREE-2",
+  "buildStartedTime": "2026-12-25T15:05:19.283Z",
   "buildState": "Successful",
   "buildTestSummary": "No tests found",
   "changes": {
@@ -27,16 +27,16 @@
     "start-index": 0
   },
   "continuable": false,
-  "expand": "changes,metadata,plan,artifacts,comments,labels,jiraIssues,variables,stages",
+  "expand": "changes,metadata,plan,vcsRevisions,artifacts,comments,labels,jiraIssues,variables,stages",
   "failedTestCount": 0,
   "finished": true,
-  "id": 5734403,
+  "id": 1409057,
   "jiraIssues": {
     "max-result": 0,
     "size": 0,
     "start-index": 0
   },
-  "key": "LAB-PARENT-2",
+  "key": "LAB-TREE-2",
   "labels": {
     "label": [],
     "max-result": 0,
@@ -45,7 +45,7 @@
   },
   "lifeCycleState": "Finished",
   "link": {
-    "href": "http://bamboo.example.com/rest/api/latest/result/LAB-PARENT-2",
+    "href": "http://bamboo.example.com/rest/api/latest/result/LAB-TREE-2",
     "rel": "self"
   },
   "metadata": {
@@ -58,30 +58,30 @@
   "onceOff": false,
   "plan": {
     "enabled": true,
-    "id": 5472257,
-    "key": "LAB-PARENT",
+    "id": 884755,
+    "key": "LAB-TREE",
     "link": {
-      "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-PARENT",
+      "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-TREE",
       "rel": "self"
     },
-    "name": "lab - LAB Parent",
+    "name": "lab - Tree",
     "planKey": {
-      "key": "LAB-PARENT"
+      "key": "LAB-TREE"
     },
-    "shortKey": "PARENT",
-    "shortName": "LAB Parent",
+    "shortKey": "TREE",
+    "shortName": "Tree",
     "type": "chain"
   },
-  "planName": "LAB Parent",
+  "planName": "Tree",
   "planResultKey": {
     "entityKey": {
-      "key": "LAB-PARENT"
+      "key": "LAB-TREE"
     },
-    "key": "LAB-PARENT-2",
+    "key": "LAB-TREE-2",
     "resultNumber": 2
   },
-  "prettyBuildCompletedTime": "Wed, 7 Oct, 11:13 AM",
-  "prettyBuildStartedTime": "Wed, 7 Oct, 11:13 AM",
+  "prettyBuildCompletedTime": "Fri, 25 Dec, 03:05 PM",
+  "prettyBuildStartedTime": "Fri, 25 Dec, 03:05 PM",
   "projectName": "lab",
   "quarantinedTestCount": 0,
   "reasonSummary": "Manual run by <a href=\"http://bamboo.example.com/browse/user/jdoe\">jdoe</a>",
@@ -90,19 +90,19 @@
   "specsResult": false,
   "stages": {
     "expand": "stage",
-    "max-result": 1,
-    "size": 1,
+    "max-result": 2,
+    "size": 2,
     "stage": [
       {
-        "collapsedByDefault": false,
+        "collapsedByDefault": true,
         "description": "",
         "displayClass": "Successful",
         "displayMessage": "1 job passed",
         "expand": "results",
-        "id": 5767170,
+        "id": 1474580,
         "lifeCycleState": "Finished",
         "manual": false,
-        "name": "Default Stage",
+        "name": "Prepare",
         "restartable": false,
         "results": {
           "expand": "result",
@@ -114,16 +114,16 @@
                 "size": 1,
                 "start-index": 0
               },
-              "buildCompletedDate": "2026-10-07T11:13:20.866Z",
-              "buildCompletedTime": "2026-10-07T11:13:20.866Z",
-              "buildDuration": 131,
-              "buildDurationDescription": "< 1 second",
-              "buildDurationInSeconds": 0,
+              "buildCompletedDate": "2026-12-25T15:05:24.210Z",
+              "buildCompletedTime": "2026-12-25T15:05:24.210Z",
+              "buildDuration": 4931,
+              "buildDurationDescription": "4 seconds",
+              "buildDurationInSeconds": 4,
               "buildNumber": 2,
               "buildReason": "Manual build",
-              "buildRelativeTime": "4 hours ago",
-              "buildResultKey": "LAB-PARENT-JOB1-2",
-              "buildStartedTime": "2026-10-07T11:13:20.735Z",
+              "buildRelativeTime": "3 minutes ago",
+              "buildResultKey": "LAB-TREE-PREP-2",
+              "buildStartedTime": "2026-12-25T15:05:19.279Z",
               "buildState": "Successful",
               "buildTestSummary": "No tests found",
               "changes": {
@@ -136,15 +136,15 @@
                 "size": 0,
                 "start-index": 0
               },
-              "expand": "changes,testResults,metadata,plan,artifacts,comments,labels,jiraIssues,variables,logFiles",
+              "expand": "changes,testResults,metadata,plan,vcsRevisions,artifacts,comments,labels,jiraIssues,variables,logFiles",
               "failedTestCount": 0,
-              "id": 5734404,
+              "id": 1409058,
               "jiraIssues": {
                 "max-result": 0,
                 "size": 0,
                 "start-index": 0
               },
-              "key": "LAB-PARENT-JOB1-2",
+              "key": "LAB-TREE-PREP-2",
               "labels": {
                 "max-result": 0,
                 "size": 0,
@@ -152,62 +152,62 @@
               },
               "lifeCycleState": "Finished",
               "link": {
-                "href": "http://bamboo.example.com/rest/api/latest/result/LAB-PARENT-JOB1-2",
+                "href": "http://bamboo.example.com/rest/api/latest/result/LAB-TREE-PREP-2",
                 "rel": "self"
               },
               "logFiles": [
-                "http://bamboo.example.com/download/LAB-PARENT-JOB1/build_logs/plan-5472257-JOB1-2.log"
+                "http://bamboo.example.com/download/LAB-TREE-PREP/build_logs/plan-884755-PREP-2.log"
               ],
               "metadata": {
-                "max-result": 11,
-                "size": 11,
+                "max-result": 43,
+                "size": 43,
                 "start-index": 0
               },
               "number": 2,
               "onceOff": false,
               "parent": {
-                "href": "http://bamboo.example.com/rest/api/latest/result/LAB-PARENT-2",
+                "href": "http://bamboo.example.com/rest/api/latest/result/LAB-TREE-2",
                 "rel": "parent"
               },
               "plan": {
                 "enabled": true,
-                "id": 5472258,
-                "key": "LAB-PARENT-JOB1",
+                "id": 884756,
+                "key": "LAB-TREE-PREP",
                 "link": {
-                  "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-PARENT-JOB1",
+                  "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-TREE-PREP",
                   "rel": "self"
                 },
-                "name": "lab - LAB Parent - Default Job",
+                "name": "lab - Tree - Prepare",
                 "planKey": {
-                  "key": "LAB-PARENT-JOB1"
+                  "key": "LAB-TREE-PREP"
                 },
-                "shortKey": "PARENT-JOB1",
-                "shortName": "Default Job",
+                "shortKey": "TREE-PREP",
+                "shortName": "Prepare",
                 "type": "job"
               },
-              "planName": "Default Job",
+              "planName": "Prepare",
               "planResultKey": {
                 "entityKey": {
-                  "key": "LAB-PARENT-JOB1"
+                  "key": "LAB-TREE-PREP"
                 },
-                "key": "LAB-PARENT-JOB1-2",
+                "key": "LAB-TREE-PREP-2",
                 "resultNumber": 2
               },
-              "prettyBuildCompletedTime": "Wed, 7 Oct, 11:13 AM",
-              "prettyBuildStartedTime": "Wed, 7 Oct, 11:13 AM",
+              "prettyBuildCompletedTime": "Fri, 25 Dec, 03:05 PM",
+              "prettyBuildStartedTime": "Fri, 25 Dec, 03:05 PM",
               "prettyQueueDuration": "< 1 sec",
-              "prettyQueueStartedTime": "Wed, 7 Oct, 11:13 AM",
-              "prettyVcsUpdateDuration": "---",
-              "prettyVcsUpdateStartedTime": "Wed, 7 Oct, 11:13 AM",
+              "prettyQueueStartedTime": "Fri, 25 Dec, 03:05 PM",
+              "prettyVcsUpdateDuration": "< 1 sec",
+              "prettyVcsUpdateStartedTime": "Fri, 25 Dec, 03:05 PM",
               "projectName": "lab",
               "quarantinedTestCount": 0,
-              "queueDuration": 52,
-              "queueStartedTime": "2026-10-07T11:13:20.684Z",
+              "queueDuration": 12,
+              "queueStartedTime": "2026-12-25T15:05:19.267Z",
               "queueTimeInSeconds": 0,
               "reasonSummary": "Manual run by <a href=\"http://bamboo.example.com/browse/user/jdoe\">jdoe</a>",
               "skippedTestCount": 0,
               "specsResult": false,
-              "stage": "Default Stage",
+              "stage": "Prepare",
               "state": "Successful",
               "successfulTestCount": 0,
               "testResults": {
@@ -225,12 +225,294 @@
                 "size": 0,
                 "start-index": 0
               },
-              "vcsUpdateDuration": -1,
+              "vcsRevisionKey": "ae503917f11639a10fbbb7d68128fc571c8a143f",
+              "vcsRevisions": {
+                "max-result": 1,
+                "size": 1,
+                "start-index": 0
+              },
+              "vcsUpdateDuration": 0,
               "vcsUpdateInSeconds": 0,
-              "vcsUpdateStartedTime": "2026-10-07T11:13:20.736Z"
+              "vcsUpdateStartedTime": "2026-12-25T15:05:19.279Z"
             }
           ],
           "size": 1,
+          "start-index": 0
+        },
+        "runnable": false,
+        "state": "Successful"
+      },
+      {
+        "collapsedByDefault": true,
+        "description": "",
+        "displayClass": "Successful",
+        "displayMessage": "2 jobs passed",
+        "expand": "results",
+        "id": 1474581,
+        "lifeCycleState": "Finished",
+        "manual": false,
+        "name": "Fan-out",
+        "restartable": false,
+        "results": {
+          "expand": "result",
+          "max-result": 2,
+          "result": [
+            {
+              "artifacts": {
+                "max-result": 1,
+                "size": 1,
+                "start-index": 0
+              },
+              "buildCompletedDate": "2026-12-25T15:05:37.429Z",
+              "buildCompletedTime": "2026-12-25T15:05:37.429Z",
+              "buildDuration": 6573,
+              "buildDurationDescription": "6 seconds",
+              "buildDurationInSeconds": 6,
+              "buildNumber": 2,
+              "buildReason": "Manual build",
+              "buildRelativeTime": "3 minutes ago",
+              "buildResultKey": "LAB-TREE-RIGHT-2",
+              "buildStartedTime": "2026-12-25T15:05:30.856Z",
+              "buildState": "Successful",
+              "buildTestSummary": "No tests found",
+              "changes": {
+                "max-result": 0,
+                "size": 0,
+                "start-index": 0
+              },
+              "comments": {
+                "max-result": 0,
+                "size": 0,
+                "start-index": 0
+              },
+              "expand": "changes,testResults,metadata,plan,vcsRevisions,artifacts,comments,labels,jiraIssues,variables,logFiles",
+              "failedTestCount": 0,
+              "id": 1409059,
+              "jiraIssues": {
+                "max-result": 0,
+                "size": 0,
+                "start-index": 0
+              },
+              "key": "LAB-TREE-RIGHT-2",
+              "labels": {
+                "max-result": 0,
+                "size": 0,
+                "start-index": 0
+              },
+              "lifeCycleState": "Finished",
+              "link": {
+                "href": "http://bamboo.example.com/rest/api/latest/result/LAB-TREE-RIGHT-2",
+                "rel": "self"
+              },
+              "logFiles": [
+                "http://bamboo.example.com/download/LAB-TREE-RIGHT/build_logs/plan-884755-RIGHT-2.log"
+              ],
+              "metadata": {
+                "max-result": 43,
+                "size": 43,
+                "start-index": 0
+              },
+              "number": 2,
+              "onceOff": false,
+              "parent": {
+                "href": "http://bamboo.example.com/rest/api/latest/result/LAB-TREE-2",
+                "rel": "parent"
+              },
+              "plan": {
+                "enabled": true,
+                "id": 884758,
+                "key": "LAB-TREE-RIGHT",
+                "link": {
+                  "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-TREE-RIGHT",
+                  "rel": "self"
+                },
+                "name": "lab - Tree - Right",
+                "planKey": {
+                  "key": "LAB-TREE-RIGHT"
+                },
+                "shortKey": "TREE-RIGHT",
+                "shortName": "Right",
+                "type": "job"
+              },
+              "planName": "Right",
+              "planResultKey": {
+                "entityKey": {
+                  "key": "LAB-TREE-RIGHT"
+                },
+                "key": "LAB-TREE-RIGHT-2",
+                "resultNumber": 2
+              },
+              "prettyBuildCompletedTime": "Fri, 25 Dec, 03:05 PM",
+              "prettyBuildStartedTime": "Fri, 25 Dec, 03:05 PM",
+              "prettyQueueDuration": "6 secs",
+              "prettyQueueStartedTime": "Fri, 25 Dec, 03:05 PM",
+              "prettyVcsUpdateDuration": "---",
+              "prettyVcsUpdateStartedTime": "Fri, 25 Dec, 03:05 PM",
+              "projectName": "lab",
+              "quarantinedTestCount": 0,
+              "queueDuration": 6579,
+              "queueStartedTime": "2026-12-25T15:05:24.278Z",
+              "queueTimeInSeconds": 6,
+              "reasonSummary": "Manual run by <a href=\"http://bamboo.example.com/browse/user/jdoe\">jdoe</a>",
+              "skippedTestCount": 0,
+              "specsResult": false,
+              "stage": "Fan-out",
+              "state": "Successful",
+              "successfulTestCount": 0,
+              "testResults": {
+                "all": 0,
+                "existingFailed": 0,
+                "failed": 0,
+                "fixed": 0,
+                "newFailed": 0,
+                "quarantined": 0,
+                "skipped": 0,
+                "successful": 0
+              },
+              "variables": {
+                "max-result": 0,
+                "size": 0,
+                "start-index": 0
+              },
+              "vcsRevisionKey": "ae503917f11639a10fbbb7d68128fc571c8a143f",
+              "vcsRevisions": {
+                "max-result": 1,
+                "size": 1,
+                "start-index": 0
+              },
+              "vcsUpdateDuration": -1,
+              "vcsUpdateInSeconds": 0,
+              "vcsUpdateStartedTime": "2026-12-25T15:05:30.857Z"
+            },
+            {
+              "artifacts": {
+                "max-result": 1,
+                "size": 1,
+                "start-index": 0
+              },
+              "buildCompletedDate": "2026-12-25T15:05:30.825Z",
+              "buildCompletedTime": "2026-12-25T15:05:30.825Z",
+              "buildDuration": 6541,
+              "buildDurationDescription": "6 seconds",
+              "buildDurationInSeconds": 6,
+              "buildNumber": 2,
+              "buildReason": "Manual build",
+              "buildRelativeTime": "3 minutes ago",
+              "buildResultKey": "LAB-TREE-LEFT-2",
+              "buildStartedTime": "2026-12-25T15:05:24.284Z",
+              "buildState": "Successful",
+              "buildTestSummary": "No tests found",
+              "changes": {
+                "max-result": 0,
+                "size": 0,
+                "start-index": 0
+              },
+              "comments": {
+                "max-result": 0,
+                "size": 0,
+                "start-index": 0
+              },
+              "expand": "changes,testResults,metadata,plan,vcsRevisions,artifacts,comments,labels,jiraIssues,variables,logFiles",
+              "failedTestCount": 0,
+              "id": 1409060,
+              "jiraIssues": {
+                "max-result": 0,
+                "size": 0,
+                "start-index": 0
+              },
+              "key": "LAB-TREE-LEFT-2",
+              "labels": {
+                "max-result": 0,
+                "size": 0,
+                "start-index": 0
+              },
+              "lifeCycleState": "Finished",
+              "link": {
+                "href": "http://bamboo.example.com/rest/api/latest/result/LAB-TREE-LEFT-2",
+                "rel": "self"
+              },
+              "logFiles": [
+                "http://bamboo.example.com/download/LAB-TREE-LEFT/build_logs/plan-884755-LEFT-2.log"
+              ],
+              "metadata": {
+                "max-result": 43,
+                "size": 43,
+                "start-index": 0
+              },
+              "number": 2,
+              "onceOff": false,
+              "parent": {
+                "href": "http://bamboo.example.com/rest/api/latest/result/LAB-TREE-2",
+                "rel": "parent"
+              },
+              "plan": {
+                "enabled": true,
+                "id": 884757,
+                "key": "LAB-TREE-LEFT",
+                "link": {
+                  "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-TREE-LEFT",
+                  "rel": "self"
+                },
+                "name": "lab - Tree - Left",
+                "planKey": {
+                  "key": "LAB-TREE-LEFT"
+                },
+                "shortKey": "TREE-LEFT",
+                "shortName": "Left",
+                "type": "job"
+              },
+              "planName": "Left",
+              "planResultKey": {
+                "entityKey": {
+                  "key": "LAB-TREE-LEFT"
+                },
+                "key": "LAB-TREE-LEFT-2",
+                "resultNumber": 2
+              },
+              "prettyBuildCompletedTime": "Fri, 25 Dec, 03:05 PM",
+              "prettyBuildStartedTime": "Fri, 25 Dec, 03:05 PM",
+              "prettyQueueDuration": "< 1 sec",
+              "prettyQueueStartedTime": "Fri, 25 Dec, 03:05 PM",
+              "prettyVcsUpdateDuration": "< 1 sec",
+              "prettyVcsUpdateStartedTime": "Fri, 25 Dec, 03:05 PM",
+              "projectName": "lab",
+              "quarantinedTestCount": 0,
+              "queueDuration": 14,
+              "queueStartedTime": "2026-12-25T15:05:24.270Z",
+              "queueTimeInSeconds": 0,
+              "reasonSummary": "Manual run by <a href=\"http://bamboo.example.com/browse/user/jdoe\">jdoe</a>",
+              "skippedTestCount": 0,
+              "specsResult": false,
+              "stage": "Fan-out",
+              "state": "Successful",
+              "successfulTestCount": 0,
+              "testResults": {
+                "all": 0,
+                "existingFailed": 0,
+                "failed": 0,
+                "fixed": 0,
+                "newFailed": 0,
+                "quarantined": 0,
+                "skipped": 0,
+                "successful": 0
+              },
+              "variables": {
+                "max-result": 0,
+                "size": 0,
+                "start-index": 0
+              },
+              "vcsRevisionKey": "ae503917f11639a10fbbb7d68128fc571c8a143f",
+              "vcsRevisions": {
+                "max-result": 1,
+                "size": 1,
+                "start-index": 0
+              },
+              "vcsUpdateDuration": 0,
+              "vcsUpdateInSeconds": 0,
+              "vcsUpdateStartedTime": "2026-12-25T15:05:24.284Z"
+            }
+          ],
+          "size": 2,
           "start-index": 0
         },
         "runnable": false,
@@ -246,5 +528,19 @@
     "max-result": 0,
     "size": 0,
     "start-index": 0
+  },
+  "vcsRevisionKey": "ae503917f11639a10fbbb7d68128fc571c8a143f",
+  "vcsRevisions": {
+    "expand": "vcsRevision",
+    "max-result": 1,
+    "size": 1,
+    "start-index": 0,
+    "vcsRevision": [
+      {
+        "repositoryId": 720905,
+        "repositoryName": "lab-repo-1",
+        "vcsRevisionKey": "ae503917f11639a10fbbb7d68128fc571c8a143f"
+      }
+    ]
   }
 }

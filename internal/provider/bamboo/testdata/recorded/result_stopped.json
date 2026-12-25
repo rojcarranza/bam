@@ -4,16 +4,16 @@
     "size": 0,
     "start-index": 0
   },
-  "buildCompletedDate": "2026-09-22T16:20:40.621Z",
-  "buildCompletedTime": "2026-09-22T16:20:40.621Z",
-  "buildDuration": 1602,
+  "buildCompletedDate": "2026-12-25T15:09:37.649Z",
+  "buildCompletedTime": "2026-12-25T15:09:37.649Z",
+  "buildDuration": 1736,
   "buildDurationDescription": "1 second",
   "buildDurationInSeconds": 1,
-  "buildNumber": 11,
-  "buildReason": "Manual run by \u003ca href=\"http://bamboo.example.com/browse/user/jdoe\"\u003ejdoe\u003c/a\u003e",
+  "buildNumber": 4,
+  "buildReason": "Manual run by <a href=\"http://bamboo.example.com/browse/user/jdoe\">jdoe</a>",
   "buildRelativeTime": "1 second ago",
-  "buildResultKey": "LAB-PROV-11",
-  "buildStartedTime": "2026-09-22T16:20:38.696Z",
+  "buildResultKey": "LAB-SLOW-4",
+  "buildStartedTime": "2026-12-25T15:09:35.861Z",
   "buildState": "Unknown",
   "changes": {
     "max-result": 0,
@@ -28,13 +28,13 @@
   "continuable": false,
   "expand": "changes,metadata,plan,vcsRevisions,artifacts,comments,labels,jiraIssues,variables,stages",
   "finished": false,
-  "id": 1638401,
+  "id": 1409075,
   "jiraIssues": {
     "max-result": 0,
     "size": 0,
     "start-index": 0
   },
-  "key": "LAB-PROV-11",
+  "key": "LAB-SLOW-4",
   "labels": {
     "max-result": 0,
     "size": 0,
@@ -42,7 +42,7 @@
   },
   "lifeCycleState": "NotBuilt",
   "link": {
-    "href": "http://bamboo.example.com/rest/api/latest/result/LAB-PROV-11",
+    "href": "http://bamboo.example.com/rest/api/latest/result/LAB-SLOW-4",
     "rel": "self"
   },
   "metadata": {
@@ -51,42 +51,42 @@
     "start-index": 0
   },
   "notRunYet": false,
-  "number": 11,
+  "number": 4,
   "onceOff": false,
   "plan": {
     "enabled": true,
-    "id": 786438,
-    "key": "LAB-PROV",
+    "id": 884745,
+    "key": "LAB-SLOW",
     "link": {
-      "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-PROV",
+      "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-SLOW",
       "rel": "self"
     },
-    "name": "lab - Provision Cluster",
+    "name": "lab - Slow",
     "planKey": {
-      "key": "LAB-PROV"
+      "key": "LAB-SLOW"
     },
-    "shortKey": "PROV",
-    "shortName": "Provision Cluster",
+    "shortKey": "SLOW",
+    "shortName": "Slow",
     "type": "chain"
   },
-  "planName": "Provision Cluster",
+  "planName": "Slow",
   "planResultKey": {
     "entityKey": {
-      "key": "LAB-PROV"
+      "key": "LAB-SLOW"
     },
-    "key": "LAB-PROV-11",
-    "resultNumber": 11
+    "key": "LAB-SLOW-4",
+    "resultNumber": 4
   },
-  "prettyBuildCompletedTime": "Tue, 22 Sep, 04:20 PM",
-  "prettyBuildStartedTime": "Tue, 22 Sep, 04:20 PM",
+  "prettyBuildCompletedTime": "Fri, 25 Dec, 03:09 PM",
+  "prettyBuildStartedTime": "Fri, 25 Dec, 03:09 PM",
   "projectName": "lab",
-  "reasonSummary": "Manual run by \u003ca href=\"http://bamboo.example.com/browse/user/jdoe\"\u003ejdoe\u003c/a\u003e",
+  "reasonSummary": "Manual run by <a href=\"http://bamboo.example.com/browse/user/jdoe\">jdoe</a>",
   "restartable": true,
   "specsResult": false,
   "stages": {
     "expand": "stage",
-    "max-result": 2,
-    "size": 2,
+    "max-result": 3,
+    "size": 3,
     "stage": [
       {
         "collapsedByDefault": true,
@@ -94,26 +94,26 @@
         "displayClass": "NotBuilt",
         "displayMessage": "1 of 1 job not executed",
         "expand": "results",
-        "id": 1671169,
+        "id": 1474591,
         "lifeCycleState": "NotBuilt",
         "manual": false,
-        "name": "Validate",
+        "name": "Stage 1",
         "restartable": true,
         "results": {
           "expand": "result",
           "max-result": 1,
           "result": [
             {
-              "buildCompletedDate": "2026-09-22T16:20:40.178Z",
-              "buildCompletedTime": "2026-09-22T16:20:40.178Z",
-              "buildDuration": 1490,
+              "buildCompletedDate": "2026-12-25T15:09:37.586Z",
+              "buildCompletedTime": "2026-12-25T15:09:37.586Z",
+              "buildDuration": 1727,
               "buildDurationDescription": "1 second",
               "buildDurationInSeconds": 1,
-              "buildNumber": 11,
+              "buildNumber": 4,
               "buildReason": "Manual build",
               "buildRelativeTime": "2 seconds ago",
-              "buildResultKey": "LAB-PROV-JOB0-11",
-              "buildStartedTime": "2026-09-22T16:20:38.688Z",
+              "buildResultKey": "LAB-SLOW-ONE-4",
+              "buildStartedTime": "2026-12-25T15:09:35.859Z",
               "buildState": "Unknown",
               "changes": {
                 "max-result": 0,
@@ -122,84 +122,84 @@
               },
               "expand": "changes,metadata,plan,vcsRevisions,jiraIssues,variables,logFiles",
               "hasExecutableAgents": true,
-              "id": 1638402,
+              "id": 1409076,
               "jiraIssues": {
                 "max-result": 0,
                 "size": 0,
                 "start-index": 0
               },
-              "key": "LAB-PROV-JOB0-11",
+              "key": "LAB-SLOW-ONE-4",
               "lifeCycleState": "NotBuilt",
               "link": {
-                "href": "http://bamboo.example.com/rest/api/latest/result/LAB-PROV-JOB0-11",
+                "href": "http://bamboo.example.com/rest/api/latest/result/LAB-SLOW-ONE-4",
                 "rel": "self"
               },
               "logFiles": [
-                "http://bamboo.example.com/download/LAB-PROV-JOB0/build_logs/plan-786438-JOB0-11.log"
+                "http://bamboo.example.com/download/LAB-SLOW-ONE/build_logs/plan-884745-ONE-4.log"
               ],
               "metadata": {
                 "max-result": 43,
                 "size": 43,
                 "start-index": 0
               },
-              "number": 11,
+              "number": 4,
               "onceOff": false,
               "parent": {
-                "href": "http://bamboo.example.com/rest/api/latest/result/LAB-PROV-11",
+                "href": "http://bamboo.example.com/rest/api/latest/result/LAB-SLOW-4",
                 "rel": "parent"
               },
               "plan": {
                 "enabled": true,
-                "id": 786439,
-                "key": "LAB-PROV-JOB0",
+                "id": 884746,
+                "key": "LAB-SLOW-ONE",
                 "link": {
-                  "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-PROV-JOB0",
+                  "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-SLOW-ONE",
                   "rel": "self"
                 },
-                "name": "lab - Provision Cluster - Validate",
+                "name": "lab - Slow - Stage 1",
                 "planKey": {
-                  "key": "LAB-PROV-JOB0"
+                  "key": "LAB-SLOW-ONE"
                 },
-                "shortKey": "PROV-JOB0",
-                "shortName": "Validate",
+                "shortKey": "SLOW-ONE",
+                "shortName": "Stage 1",
                 "type": "job"
               },
-              "planName": "Validate",
+              "planName": "Stage 1",
               "planResultKey": {
                 "entityKey": {
-                  "key": "LAB-PROV-JOB0"
+                  "key": "LAB-SLOW-ONE"
                 },
-                "key": "LAB-PROV-JOB0-11",
-                "resultNumber": 11
+                "key": "LAB-SLOW-ONE-4",
+                "resultNumber": 4
               },
-              "prettyBuildCompletedTime": "Tue, 22 Sep, 04:20 PM",
-              "prettyBuildStartedTime": "Tue, 22 Sep, 04:20 PM",
-              "prettyQueueDuration": "\u003c 1 sec",
-              "prettyQueueStartedTime": "Tue, 22 Sep, 04:20 PM",
-              "prettyVcsUpdateDuration": "\u003c 1 sec",
-              "prettyVcsUpdateStartedTime": "Tue, 22 Sep, 04:20 PM",
+              "prettyBuildCompletedTime": "Fri, 25 Dec, 03:09 PM",
+              "prettyBuildStartedTime": "Fri, 25 Dec, 03:09 PM",
+              "prettyQueueDuration": "< 1 sec",
+              "prettyQueueStartedTime": "Fri, 25 Dec, 03:09 PM",
+              "prettyVcsUpdateDuration": "< 1 sec",
+              "prettyVcsUpdateStartedTime": "Fri, 25 Dec, 03:09 PM",
               "projectName": "lab",
-              "queueDuration": 115,
-              "queueStartedTime": "2026-09-22T16:20:38.576Z",
+              "queueDuration": 9,
+              "queueStartedTime": "2026-12-25T15:09:35.850Z",
               "queueTimeInSeconds": 0,
-              "reasonSummary": "Manual run by \u003ca href=\"http://bamboo.example.com/browse/user/jdoe\"\u003ejdoe\u003c/a\u003e",
+              "reasonSummary": "Manual run by <a href=\"http://bamboo.example.com/browse/user/jdoe\">jdoe</a>",
               "specsResult": false,
-              "stage": "Validate",
+              "stage": "Stage 1",
               "state": "Unknown",
               "variables": {
-                "max-result": 2,
-                "size": 2,
+                "max-result": 0,
+                "size": 0,
                 "start-index": 0
               },
-              "vcsRevisionKey": "781aec3a4ff6dee4f4b45423e6f77179b791ba1d",
+              "vcsRevisionKey": "ae503917f11639a10fbbb7d68128fc571c8a143f",
               "vcsRevisions": {
                 "max-result": 1,
                 "size": 1,
                 "start-index": 0
               },
-              "vcsUpdateDuration": -3,
+              "vcsUpdateDuration": 0,
               "vcsUpdateInSeconds": 0,
-              "vcsUpdateStartedTime": "2026-09-22T16:20:38.691Z"
+              "vcsUpdateStartedTime": "2026-12-25T15:09:35.859Z"
             }
           ],
           "size": 1,
@@ -214,10 +214,10 @@
         "displayClass": "NotBuilt",
         "displayMessage": "1 of 1 job not executed",
         "expand": "results",
-        "id": 1671170,
+        "id": 1474592,
         "lifeCycleState": "NotBuilt",
         "manual": false,
-        "name": "Provision",
+        "name": "Stage 2",
         "restartable": false,
         "results": {
           "expand": "result",
@@ -227,10 +227,10 @@
               "buildDuration": 0,
               "buildDurationDescription": "global.unknown",
               "buildDurationInSeconds": 0,
-              "buildNumber": 11,
+              "buildNumber": 4,
               "buildReason": "Manual build",
               "buildRelativeTime": "",
-              "buildResultKey": "LAB-PROV-JOB1-11",
+              "buildResultKey": "LAB-SLOW-TWO-4",
               "buildState": "Unknown",
               "changes": {
                 "max-result": 0,
@@ -239,16 +239,16 @@
               },
               "expand": "changes,metadata,plan,vcsRevisions,jiraIssues,variables",
               "hasExecutableAgents": true,
-              "id": 1638403,
+              "id": 1409077,
               "jiraIssues": {
                 "max-result": 0,
                 "size": 0,
                 "start-index": 0
               },
-              "key": "LAB-PROV-JOB1-11",
+              "key": "LAB-SLOW-TWO-4",
               "lifeCycleState": "NotBuilt",
               "link": {
-                "href": "http://bamboo.example.com/rest/api/latest/result/LAB-PROV-JOB1-11",
+                "href": "http://bamboo.example.com/rest/api/latest/result/LAB-SLOW-TWO-4",
                 "rel": "self"
               },
               "metadata": {
@@ -256,51 +256,159 @@
                 "size": 2,
                 "start-index": 0
               },
-              "number": 11,
+              "number": 4,
               "onceOff": false,
               "parent": {
-                "href": "http://bamboo.example.com/rest/api/latest/result/LAB-PROV-11",
+                "href": "http://bamboo.example.com/rest/api/latest/result/LAB-SLOW-4",
                 "rel": "parent"
               },
               "plan": {
                 "enabled": true,
-                "id": 786440,
-                "key": "LAB-PROV-JOB1",
+                "id": 884747,
+                "key": "LAB-SLOW-TWO",
                 "link": {
-                  "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-PROV-JOB1",
+                  "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-SLOW-TWO",
                   "rel": "self"
                 },
-                "name": "lab - Provision Cluster - Provision",
+                "name": "lab - Slow - Stage 2",
                 "planKey": {
-                  "key": "LAB-PROV-JOB1"
+                  "key": "LAB-SLOW-TWO"
                 },
-                "shortKey": "PROV-JOB1",
-                "shortName": "Provision",
+                "shortKey": "SLOW-TWO",
+                "shortName": "Stage 2",
                 "type": "job"
               },
-              "planName": "Provision",
+              "planName": "Stage 2",
               "planResultKey": {
                 "entityKey": {
-                  "key": "LAB-PROV-JOB1"
+                  "key": "LAB-SLOW-TWO"
                 },
-                "key": "LAB-PROV-JOB1-11",
-                "resultNumber": 11
+                "key": "LAB-SLOW-TWO-4",
+                "resultNumber": 4
               },
-              "prettyQueueDuration": "\u003c 1 sec",
-              "prettyVcsUpdateDuration": "\u003c 1 sec",
+              "prettyQueueDuration": "< 1 sec",
+              "prettyVcsUpdateDuration": "< 1 sec",
               "projectName": "lab",
               "queueDuration": 0,
               "queueTimeInSeconds": 0,
-              "reasonSummary": "Manual run by \u003ca href=\"http://bamboo.example.com/browse/user/jdoe\"\u003ejdoe\u003c/a\u003e",
+              "reasonSummary": "Manual run by <a href=\"http://bamboo.example.com/browse/user/jdoe\">jdoe</a>",
               "specsResult": false,
-              "stage": "Provision",
+              "stage": "Stage 2",
               "state": "Unknown",
               "variables": {
+                "max-result": 0,
+                "size": 0,
+                "start-index": 0
+              },
+              "vcsRevisionKey": "ae503917f11639a10fbbb7d68128fc571c8a143f",
+              "vcsRevisions": {
+                "max-result": 1,
+                "size": 1,
+                "start-index": 0
+              },
+              "vcsUpdateDuration": 0,
+              "vcsUpdateInSeconds": 0
+            }
+          ],
+          "size": 1,
+          "start-index": 0
+        },
+        "runnable": false,
+        "state": "Unknown"
+      },
+      {
+        "collapsedByDefault": true,
+        "description": "",
+        "displayClass": "NotBuilt",
+        "displayMessage": "1 of 1 job not executed",
+        "expand": "results",
+        "id": 1474593,
+        "lifeCycleState": "NotBuilt",
+        "manual": false,
+        "name": "Stage 3",
+        "restartable": false,
+        "results": {
+          "expand": "result",
+          "max-result": 1,
+          "result": [
+            {
+              "buildDuration": 0,
+              "buildDurationDescription": "global.unknown",
+              "buildDurationInSeconds": 0,
+              "buildNumber": 4,
+              "buildReason": "Manual build",
+              "buildRelativeTime": "",
+              "buildResultKey": "LAB-SLOW-THREE-4",
+              "buildState": "Unknown",
+              "changes": {
+                "max-result": 0,
+                "size": 0,
+                "start-index": 0
+              },
+              "expand": "changes,metadata,plan,vcsRevisions,jiraIssues,variables",
+              "hasExecutableAgents": true,
+              "id": 1409078,
+              "jiraIssues": {
+                "max-result": 0,
+                "size": 0,
+                "start-index": 0
+              },
+              "key": "LAB-SLOW-THREE-4",
+              "lifeCycleState": "NotBuilt",
+              "link": {
+                "href": "http://bamboo.example.com/rest/api/latest/result/LAB-SLOW-THREE-4",
+                "rel": "self"
+              },
+              "metadata": {
                 "max-result": 2,
                 "size": 2,
                 "start-index": 0
               },
-              "vcsRevisionKey": "781aec3a4ff6dee4f4b45423e6f77179b791ba1d",
+              "number": 4,
+              "onceOff": false,
+              "parent": {
+                "href": "http://bamboo.example.com/rest/api/latest/result/LAB-SLOW-4",
+                "rel": "parent"
+              },
+              "plan": {
+                "enabled": true,
+                "id": 884748,
+                "key": "LAB-SLOW-THREE",
+                "link": {
+                  "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-SLOW-THREE",
+                  "rel": "self"
+                },
+                "name": "lab - Slow - Stage 3",
+                "planKey": {
+                  "key": "LAB-SLOW-THREE"
+                },
+                "shortKey": "SLOW-THREE",
+                "shortName": "Stage 3",
+                "type": "job"
+              },
+              "planName": "Stage 3",
+              "planResultKey": {
+                "entityKey": {
+                  "key": "LAB-SLOW-THREE"
+                },
+                "key": "LAB-SLOW-THREE-4",
+                "resultNumber": 4
+              },
+              "prettyQueueDuration": "< 1 sec",
+              "prettyVcsUpdateDuration": "< 1 sec",
+              "projectName": "lab",
+              "queueDuration": 0,
+              "queueTimeInSeconds": 0,
+              "reasonSummary": "Manual run by <a href=\"http://bamboo.example.com/browse/user/jdoe\">jdoe</a>",
+              "specsResult": false,
+              "stage": "Stage 3",
+              "state": "Unknown",
+              "variables": {
+                "max-result": 0,
+                "size": 0,
+                "start-index": 0
+              },
+              "vcsRevisionKey": "ae503917f11639a10fbbb7d68128fc571c8a143f",
               "vcsRevisions": {
                 "max-result": 1,
                 "size": 1,
@@ -322,11 +430,11 @@
   "state": "Unknown",
   "successful": false,
   "variables": {
-    "max-result": 2,
-    "size": 2,
+    "max-result": 0,
+    "size": 0,
     "start-index": 0
   },
-  "vcsRevisionKey": "781aec3a4ff6dee4f4b45423e6f77179b791ba1d",
+  "vcsRevisionKey": "ae503917f11639a10fbbb7d68128fc571c8a143f",
   "vcsRevisions": {
     "max-result": 1,
     "size": 1,

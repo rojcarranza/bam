@@ -35,12 +35,20 @@ func TestRecordedRunningBuildsListMainAndBranchBuilds(t *testing.T) {
 		assert.Equal(t, provider.StateRunning, b.State)
 		keys = append(keys, b.Key)
 	}
-	assert.ElementsMatch(t, []string{"OPS-HOLD-7", "LAB-CI0-12"}, keys)
+	raw := recording[struct {
+		Results struct {
+			Result []recordedBuild `json:"result"`
+		} `json:"results"`
+	}](t, "results_inprogress.json").Results.Result
+	require.Len(t, raw, 1)
+	assert.ElementsMatch(t, []string{raw[0].Key, "LAB-CI0-12"}, keys)
 	for _, b := range got.Builds {
-		if b.Key == "OPS-HOLD-7" {
+		if b.Key == raw[0].Key {
 			require.NotEmpty(t, b.Stages)
 			require.NotEmpty(t, b.Stages[0].Jobs)
-			assert.Equal(t, "OPS-HOLD-SL-7", b.Stages[0].Jobs[0].Key, "the running job of a main build comes with the list")
+			job := raw[0].Stages.Stage[0].Results.Result[0]
+			require.Equal(t, "InProgress", job.State)
+			assert.Equal(t, job.Key, b.Stages[0].Jobs[0].Key, "the running job of a main build comes with the list")
 		}
 	}
 }

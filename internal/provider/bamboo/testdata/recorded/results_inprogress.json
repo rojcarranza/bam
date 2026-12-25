@@ -1,213 +1,439 @@
 {
-    "expand": "results",
-    "link": {
-        "href": "http://bamboo.example.com/rest/api/latest/result",
-        "rel": "self"
-    },
-    "results": {
-        "size": 1,
-        "expand": "result",
-        "start-index": 0,
-        "max-result": 1,
-        "result": [
+  "expand": "results",
+  "link": {
+    "href": "http://bamboo.example.com/rest/api/latest/result",
+    "rel": "self"
+  },
+  "results": {
+    "expand": "result",
+    "max-result": 1,
+    "result": [
+      {
+        "artifacts": {
+          "max-result": 0,
+          "size": 0,
+          "start-index": 0
+        },
+        "buildDuration": 0,
+        "buildDurationDescription": "global.unknown",
+        "buildDurationInSeconds": 0,
+        "buildNumber": 4,
+        "buildReason": "Manual run by <a href=\"http://bamboo.example.com/browse/user/jdoe\">jdoe</a>",
+        "buildRelativeTime": "",
+        "buildResultKey": "LAB-SLOW-4",
+        "buildStartedTime": "2026-12-25T15:09:35.861Z",
+        "buildState": "Unknown",
+        "comments": {
+          "max-result": 0,
+          "size": 0,
+          "start-index": 0
+        },
+        "continuable": false,
+        "expand": "plan,vcsRevisions,artifacts,comments,labels,jiraIssues,variables,stages",
+        "finished": false,
+        "id": 1409075,
+        "jiraIssues": {
+          "max-result": 0,
+          "size": 0,
+          "start-index": 0
+        },
+        "key": "LAB-SLOW-4",
+        "labels": {
+          "max-result": 0,
+          "size": 0,
+          "start-index": 0
+        },
+        "lifeCycleState": "InProgress",
+        "link": {
+          "href": "http://bamboo.example.com/rest/api/latest/result/LAB-SLOW-4",
+          "rel": "self"
+        },
+        "notRunYet": false,
+        "number": 4,
+        "onceOff": false,
+        "plan": {
+          "enabled": true,
+          "id": 884745,
+          "key": "LAB-SLOW",
+          "link": {
+            "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-SLOW",
+            "rel": "self"
+          },
+          "name": "lab - Slow",
+          "planKey": {
+            "key": "LAB-SLOW"
+          },
+          "shortKey": "SLOW",
+          "shortName": "Slow",
+          "type": "chain"
+        },
+        "planName": "Slow",
+        "planResultKey": {
+          "entityKey": {
+            "key": "LAB-SLOW"
+          },
+          "key": "LAB-SLOW-4",
+          "resultNumber": 4
+        },
+        "prettyBuildStartedTime": "Fri, 25 Dec, 03:09 PM",
+        "projectName": "lab",
+        "reasonSummary": "Manual run by <a href=\"http://bamboo.example.com/browse/user/jdoe\">jdoe</a>",
+        "restartable": false,
+        "specsResult": false,
+        "stages": {
+          "expand": "stage",
+          "max-result": 3,
+          "size": 3,
+          "stage": [
             {
-                "expand": "plan,artifacts,comments,labels,jiraIssues,variables,stages",
-                "link": {
-                    "href": "http://bamboo.example.com/rest/api/latest/result/OPS-HOLD-7",
-                    "rel": "self"
-                },
-                "plan": {
-                    "id": 786435,
-                    "shortName": "Hold",
-                    "shortKey": "HOLD",
-                    "type": "chain",
-                    "enabled": true,
+              "collapsedByDefault": false,
+              "description": "",
+              "displayClass": "InProgress",
+              "displayMessage": "1 job currently building",
+              "expand": "results",
+              "id": 1474591,
+              "lifeCycleState": "InProgress",
+              "manual": false,
+              "name": "Stage 1",
+              "restartable": false,
+              "results": {
+                "expand": "result",
+                "max-result": 1,
+                "result": [
+                  {
+                    "artifacts": {
+                      "max-result": 1,
+                      "size": 1,
+                      "start-index": 0
+                    },
+                    "buildDuration": 0,
+                    "buildDurationDescription": "global.unknown",
+                    "buildDurationInSeconds": 0,
+                    "buildNumber": 4,
+                    "buildReason": "Manual run by <a href=\"http://bamboo.example.com/browse/user/jdoe\">jdoe</a>",
+                    "buildRelativeTime": "",
+                    "buildResultKey": "LAB-SLOW-ONE-4",
+                    "buildStartedTime": "2026-12-25T15:09:35.859Z",
+                    "buildState": "Unknown",
+                    "comments": {
+                      "max-result": 0,
+                      "size": 0,
+                      "start-index": 0
+                    },
+                    "expand": "plan,vcsRevisions,artifacts,comments,labels,jiraIssues,variables,logFiles",
+                    "id": 1409076,
+                    "jiraIssues": {
+                      "max-result": 0,
+                      "size": 0,
+                      "start-index": 0
+                    },
+                    "key": "LAB-SLOW-ONE-4",
+                    "labels": {
+                      "max-result": 0,
+                      "size": 0,
+                      "start-index": 0
+                    },
+                    "lifeCycleState": "InProgress",
                     "link": {
-                        "href": "http://bamboo.example.com/rest/api/latest/plan/OPS-HOLD",
+                      "href": "http://bamboo.example.com/rest/api/latest/result/LAB-SLOW-ONE-4",
+                      "rel": "self"
+                    },
+                    "logFiles": [
+                      "http://bamboo.example.com/download/LAB-SLOW-ONE/build_logs/plan-884745-ONE-4.log"
+                    ],
+                    "number": 4,
+                    "onceOff": false,
+                    "plan": {
+                      "enabled": true,
+                      "id": 884746,
+                      "key": "LAB-SLOW-ONE",
+                      "link": {
+                        "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-SLOW-ONE",
                         "rel": "self"
+                      },
+                      "name": "lab - Slow - Stage 1",
+                      "planKey": {
+                        "key": "LAB-SLOW-ONE"
+                      },
+                      "shortKey": "SLOW-ONE",
+                      "shortName": "Stage 1",
+                      "type": "job"
                     },
-                    "key": "OPS-HOLD",
-                    "name": "wait demo - Hold",
-                    "planKey": {
-                        "key": "OPS-HOLD"
-                    }
-                },
-                "planName": "Hold",
-                "projectName": "wait demo",
-                "buildResultKey": "OPS-HOLD-7",
-                "id": 2752521,
-                "buildStartedTime": "2026-11-16T19:10:58.651Z",
-                "prettyBuildStartedTime": "Mon, 16 Nov, 07:10 PM",
-                "buildDurationInSeconds": 0,
-                "buildDuration": 0,
-                "buildDurationDescription": "global.unknown",
-                "buildRelativeTime": "",
-                "continuable": false,
-                "onceOff": false,
-                "restartable": false,
-                "notRunYet": false,
-                "finished": false,
-                "successful": false,
-                "buildReason": "Manual run by <a href=\"http://bamboo.example.com/browse/user/jdoe\">jdoe</a>",
-                "reasonSummary": "Manual run by <a href=\"http://bamboo.example.com/browse/user/jdoe\">jdoe</a>",
-                "specsResult": false,
-                "comments": {
-                    "size": 0,
-                    "start-index": 0,
-                    "max-result": 0
-                },
-                "labels": {
-                    "size": 0,
-                    "start-index": 0,
-                    "max-result": 0
-                },
-                "jiraIssues": {
-                    "size": 0,
-                    "start-index": 0,
-                    "max-result": 0
-                },
-                "variables": {
-                    "size": 0,
-                    "start-index": 0,
-                    "max-result": 0
-                },
-                "stages": {
-                    "size": 1,
-                    "expand": "stage",
-                    "start-index": 0,
-                    "max-result": 1,
-                    "stage": [
-                        {
-                            "expand": "results",
-                            "name": "Hold",
-                            "description": "",
-                            "id": 2785285,
-                            "lifeCycleState": "InProgress",
-                            "state": "Unknown",
-                            "displayClass": "InProgress",
-                            "displayMessage": "1 job currently building",
-                            "collapsedByDefault": false,
-                            "manual": false,
-                            "restartable": false,
-                            "runnable": false,
-                            "results": {
-                                "size": 1,
-                                "expand": "result",
-                                "start-index": 0,
-                                "max-result": 1,
-                                "result": [
-                                    {
-                                        "expand": "plan,artifacts,comments,labels,jiraIssues,variables,logFiles",
-                                        "link": {
-                                            "href": "http://bamboo.example.com/rest/api/latest/result/OPS-HOLD-SL-7",
-                                            "rel": "self"
-                                        },
-                                        "plan": {
-                                            "id": 786436,
-                                            "shortName": "Sleep",
-                                            "shortKey": "HOLD-SL",
-                                            "type": "job",
-                                            "enabled": true,
-                                            "link": {
-                                                "href": "http://bamboo.example.com/rest/api/latest/plan/OPS-HOLD-SL",
-                                                "rel": "self"
-                                            },
-                                            "key": "OPS-HOLD-SL",
-                                            "name": "wait demo - Hold - Sleep",
-                                            "planKey": {
-                                                "key": "OPS-HOLD-SL"
-                                            }
-                                        },
-                                        "planName": "Sleep",
-                                        "projectName": "wait demo",
-                                        "buildResultKey": "OPS-HOLD-SL-7",
-                                        "id": 2752522,
-                                        "buildStartedTime": "2026-11-16T19:10:58.649Z",
-                                        "prettyBuildStartedTime": "Mon, 16 Nov, 07:10 PM",
-                                        "buildDurationInSeconds": 0,
-                                        "buildDuration": 0,
-                                        "buildDurationDescription": "global.unknown",
-                                        "buildRelativeTime": "",
-                                        "queueStartedTime": "2026-11-16T19:10:58.635Z",
-                                        "prettyQueueStartedTime": "Mon, 16 Nov, 07:10 PM",
-                                        "queueTimeInSeconds": 0,
-                                        "queueDuration": 14,
-                                        "prettyQueueDuration": "< 1 sec",
-                                        "vcsUpdateStartedTime": "2026-11-16T19:10:58.649Z",
-                                        "prettyVcsUpdateStartedTime": "Mon, 16 Nov, 07:10 PM",
-                                        "vcsUpdateInSeconds": 0,
-                                        "vcsUpdateDuration": 0,
-                                        "prettyVcsUpdateDuration": "< 1 sec",
-                                        "onceOff": false,
-                                        "buildReason": "Manual run by <a href=\"http://bamboo.example.com/browse/user/jdoe\">jdoe</a>",
-                                        "reasonSummary": "Manual run by <a href=\"http://bamboo.example.com/browse/user/jdoe\">jdoe</a>",
-                                        "specsResult": false,
-                                        "comments": {
-                                            "size": 0,
-                                            "start-index": 0,
-                                            "max-result": 0
-                                        },
-                                        "labels": {
-                                            "size": 0,
-                                            "start-index": 0,
-                                            "max-result": 0
-                                        },
-                                        "jiraIssues": {
-                                            "size": 0,
-                                            "start-index": 0,
-                                            "max-result": 0
-                                        },
-                                        "variables": {
-                                            "size": 0,
-                                            "start-index": 0,
-                                            "max-result": 0
-                                        },
-                                        "logFiles": [
-                                            "http://bamboo.example.com/download/OPS-HOLD-SL/build_logs/plan-786435-SL-7.log"
-                                        ],
-                                        "key": "OPS-HOLD-SL-7",
-                                        "planResultKey": {
-                                            "key": "OPS-HOLD-SL-7",
-                                            "entityKey": {
-                                                "key": "OPS-HOLD-SL"
-                                            },
-                                            "resultNumber": 7
-                                        },
-                                        "state": "Unknown",
-                                        "buildState": "Unknown",
-                                        "lifeCycleState": "InProgress",
-                                        "number": 7,
-                                        "buildNumber": 7,
-                                        "artifacts": {
-                                            "size": 1,
-                                            "start-index": 0,
-                                            "max-result": 1
-                                        }
-                                    }
-                                ]
-                            }
-                        }
-                    ]
-                },
-                "key": "OPS-HOLD-7",
-                "planResultKey": {
-                    "key": "OPS-HOLD-7",
-                    "entityKey": {
-                        "key": "OPS-HOLD"
+                    "planName": "Stage 1",
+                    "planResultKey": {
+                      "entityKey": {
+                        "key": "LAB-SLOW-ONE"
+                      },
+                      "key": "LAB-SLOW-ONE-4",
+                      "resultNumber": 4
                     },
-                    "resultNumber": 7
-                },
-                "state": "Unknown",
-                "buildState": "Unknown",
-                "lifeCycleState": "InProgress",
-                "number": 7,
-                "buildNumber": 7,
-                "artifacts": {
-                    "size": 0,
-                    "start-index": 0,
-                    "max-result": 0
-                }
+                    "prettyBuildStartedTime": "Fri, 25 Dec, 03:09 PM",
+                    "prettyQueueDuration": "< 1 sec",
+                    "prettyQueueStartedTime": "Fri, 25 Dec, 03:09 PM",
+                    "prettyVcsUpdateDuration": "< 1 sec",
+                    "prettyVcsUpdateStartedTime": "Fri, 25 Dec, 03:09 PM",
+                    "projectName": "lab",
+                    "queueDuration": 9,
+                    "queueStartedTime": "2026-12-25T15:09:35.850Z",
+                    "queueTimeInSeconds": 0,
+                    "reasonSummary": "Manual run by <a href=\"http://bamboo.example.com/browse/user/jdoe\">jdoe</a>",
+                    "specsResult": false,
+                    "state": "Unknown",
+                    "variables": {
+                      "max-result": 0,
+                      "size": 0,
+                      "start-index": 0
+                    },
+                    "vcsRevisionKey": "ae503917f11639a10fbbb7d68128fc571c8a143f",
+                    "vcsRevisions": {
+                      "max-result": 1,
+                      "size": 1,
+                      "start-index": 0
+                    },
+                    "vcsUpdateDuration": 0,
+                    "vcsUpdateInSeconds": 0,
+                    "vcsUpdateStartedTime": "2026-12-25T15:09:35.859Z"
+                  }
+                ],
+                "size": 1,
+                "start-index": 0
+              },
+              "runnable": false,
+              "state": "Unknown"
+            },
+            {
+              "collapsedByDefault": true,
+              "description": "",
+              "displayClass": "Pending",
+              "displayMessage": "1 job pending",
+              "expand": "results",
+              "id": 1474592,
+              "lifeCycleState": "Pending",
+              "manual": false,
+              "name": "Stage 2",
+              "restartable": false,
+              "results": {
+                "expand": "result",
+                "max-result": 1,
+                "result": [
+                  {
+                    "artifacts": {
+                      "max-result": 1,
+                      "size": 1,
+                      "start-index": 0
+                    },
+                    "buildDuration": 0,
+                    "buildDurationDescription": "global.unknown",
+                    "buildDurationInSeconds": 0,
+                    "buildNumber": 4,
+                    "buildReason": "Manual run by <a href=\"http://bamboo.example.com/browse/user/jdoe\">jdoe</a>",
+                    "buildRelativeTime": "",
+                    "buildResultKey": "LAB-SLOW-TWO-4",
+                    "buildState": "Unknown",
+                    "comments": {
+                      "max-result": 0,
+                      "size": 0,
+                      "start-index": 0
+                    },
+                    "expand": "plan,vcsRevisions,artifacts,comments,labels,jiraIssues,variables",
+                    "id": 1409077,
+                    "jiraIssues": {
+                      "max-result": 0,
+                      "size": 0,
+                      "start-index": 0
+                    },
+                    "key": "LAB-SLOW-TWO-4",
+                    "labels": {
+                      "max-result": 0,
+                      "size": 0,
+                      "start-index": 0
+                    },
+                    "lifeCycleState": "Pending",
+                    "link": {
+                      "href": "http://bamboo.example.com/rest/api/latest/result/LAB-SLOW-TWO-4",
+                      "rel": "self"
+                    },
+                    "number": 4,
+                    "onceOff": false,
+                    "plan": {
+                      "enabled": true,
+                      "id": 884747,
+                      "key": "LAB-SLOW-TWO",
+                      "link": {
+                        "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-SLOW-TWO",
+                        "rel": "self"
+                      },
+                      "name": "lab - Slow - Stage 2",
+                      "planKey": {
+                        "key": "LAB-SLOW-TWO"
+                      },
+                      "shortKey": "SLOW-TWO",
+                      "shortName": "Stage 2",
+                      "type": "job"
+                    },
+                    "planName": "Stage 2",
+                    "planResultKey": {
+                      "entityKey": {
+                        "key": "LAB-SLOW-TWO"
+                      },
+                      "key": "LAB-SLOW-TWO-4",
+                      "resultNumber": 4
+                    },
+                    "prettyQueueDuration": "< 1 sec",
+                    "prettyVcsUpdateDuration": "< 1 sec",
+                    "projectName": "lab",
+                    "queueDuration": 0,
+                    "queueTimeInSeconds": 0,
+                    "reasonSummary": "Manual run by <a href=\"http://bamboo.example.com/browse/user/jdoe\">jdoe</a>",
+                    "specsResult": false,
+                    "state": "Unknown",
+                    "variables": {
+                      "max-result": 0,
+                      "size": 0,
+                      "start-index": 0
+                    },
+                    "vcsRevisionKey": "ae503917f11639a10fbbb7d68128fc571c8a143f",
+                    "vcsRevisions": {
+                      "max-result": 1,
+                      "size": 1,
+                      "start-index": 0
+                    },
+                    "vcsUpdateDuration": 0,
+                    "vcsUpdateInSeconds": 0
+                  }
+                ],
+                "size": 1,
+                "start-index": 0
+              },
+              "runnable": false,
+              "state": "Unknown"
+            },
+            {
+              "collapsedByDefault": true,
+              "description": "",
+              "displayClass": "Pending",
+              "displayMessage": "1 job pending",
+              "expand": "results",
+              "id": 1474593,
+              "lifeCycleState": "Pending",
+              "manual": false,
+              "name": "Stage 3",
+              "restartable": false,
+              "results": {
+                "expand": "result",
+                "max-result": 1,
+                "result": [
+                  {
+                    "artifacts": {
+                      "max-result": 1,
+                      "size": 1,
+                      "start-index": 0
+                    },
+                    "buildDuration": 0,
+                    "buildDurationDescription": "global.unknown",
+                    "buildDurationInSeconds": 0,
+                    "buildNumber": 4,
+                    "buildReason": "Manual run by <a href=\"http://bamboo.example.com/browse/user/jdoe\">jdoe</a>",
+                    "buildRelativeTime": "",
+                    "buildResultKey": "LAB-SLOW-THREE-4",
+                    "buildState": "Unknown",
+                    "comments": {
+                      "max-result": 0,
+                      "size": 0,
+                      "start-index": 0
+                    },
+                    "expand": "plan,vcsRevisions,artifacts,comments,labels,jiraIssues,variables",
+                    "id": 1409078,
+                    "jiraIssues": {
+                      "max-result": 0,
+                      "size": 0,
+                      "start-index": 0
+                    },
+                    "key": "LAB-SLOW-THREE-4",
+                    "labels": {
+                      "max-result": 0,
+                      "size": 0,
+                      "start-index": 0
+                    },
+                    "lifeCycleState": "Pending",
+                    "link": {
+                      "href": "http://bamboo.example.com/rest/api/latest/result/LAB-SLOW-THREE-4",
+                      "rel": "self"
+                    },
+                    "number": 4,
+                    "onceOff": false,
+                    "plan": {
+                      "enabled": true,
+                      "id": 884748,
+                      "key": "LAB-SLOW-THREE",
+                      "link": {
+                        "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-SLOW-THREE",
+                        "rel": "self"
+                      },
+                      "name": "lab - Slow - Stage 3",
+                      "planKey": {
+                        "key": "LAB-SLOW-THREE"
+                      },
+                      "shortKey": "SLOW-THREE",
+                      "shortName": "Stage 3",
+                      "type": "job"
+                    },
+                    "planName": "Stage 3",
+                    "planResultKey": {
+                      "entityKey": {
+                        "key": "LAB-SLOW-THREE"
+                      },
+                      "key": "LAB-SLOW-THREE-4",
+                      "resultNumber": 4
+                    },
+                    "prettyQueueDuration": "< 1 sec",
+                    "prettyVcsUpdateDuration": "< 1 sec",
+                    "projectName": "lab",
+                    "queueDuration": 0,
+                    "queueTimeInSeconds": 0,
+                    "reasonSummary": "Manual run by <a href=\"http://bamboo.example.com/browse/user/jdoe\">jdoe</a>",
+                    "specsResult": false,
+                    "state": "Unknown",
+                    "variables": {
+                      "max-result": 0,
+                      "size": 0,
+                      "start-index": 0
+                    },
+                    "vcsRevisionKey": "ae503917f11639a10fbbb7d68128fc571c8a143f",
+                    "vcsRevisions": {
+                      "max-result": 1,
+                      "size": 1,
+                      "start-index": 0
+                    },
+                    "vcsUpdateDuration": 0,
+                    "vcsUpdateInSeconds": 0
+                  }
+                ],
+                "size": 1,
+                "start-index": 0
+              },
+              "runnable": false,
+              "state": "Unknown"
             }
-        ]
-    }
+          ],
+          "start-index": 0
+        },
+        "state": "Unknown",
+        "successful": false,
+        "variables": {
+          "max-result": 0,
+          "size": 0,
+          "start-index": 0
+        },
+        "vcsRevisionKey": "ae503917f11639a10fbbb7d68128fc571c8a143f",
+        "vcsRevisions": {
+          "max-result": 1,
+          "size": 1,
+          "start-index": 0
+        }
+      }
+    ],
+    "size": 1,
+    "start-index": 0
+  }
 }

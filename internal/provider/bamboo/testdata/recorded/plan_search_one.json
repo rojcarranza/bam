@@ -1,21 +1,21 @@
 {
- "mayHaveMore": false,
- "start-index": 0,
- "max-result": 1,
- "searchResults": [
-  {
-   "id": "DEMO-BUILD",
-   "type": "chain",
-   "searchEntity": {
-    "id": "DEMO-BUILD",
-    "databaseId": 786433,
-    "key": "DEMO-BUILD",
-    "projectName": "Demo project",
-    "planName": "Build Demo Image",
-    "branchName": "main",
-    "description": "Builds the demo image",
-    "type": "chain"
-   }
-  }
- ]
+  "max-result": 1,
+  "mayHaveMore": false,
+  "searchResults": [
+    {
+      "id": "LAB-ORPHAN",
+      "searchEntity": {
+        "branchName": "main",
+        "databaseId": 884749,
+        "description": "Never triggered; listed under TREE in the bam children config to show as not run",
+        "id": "LAB-ORPHAN",
+        "key": "LAB-ORPHAN",
+        "planName": "Orphan",
+        "projectName": "lab",
+        "type": "chain"
+      },
+      "type": "chain"
+    }
+  ],
+  "start-index": 0
 }

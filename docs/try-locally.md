@@ -143,6 +143,62 @@ want the environment back as it was:
     rm /tmp/bam-local.yaml
     rm -r /tmp/bam-try                               # only if you tried presets
 
+## Check bam against lab plans on a real Bamboo
+
+The stub answers from recordings. To check bam against real builds, and to
+make those recordings again, both the end-to-end suite and the recorder can
+run a lab: one project on your own Bamboo whose plans have fixed keys and
+outcomes. The plans are not defined in this repository, so create them once on
+your server. `LAB` below stands for your project's key. Name each plan after the
+end of its key: `Tree`, `OK`, `Leaf` and so on.
+
+| Plan | What it does | Must end |
+| --- | --- | --- |
+| `LAB-TREE` | on success triggers `OK`, `FLAKY` and `SLOW` | successful, in seconds |
+| `LAB-OK` | two stages of one job each, `Build` and `Test`; on success triggers `LEAF` | successful, with green tests |
+| `LAB-LEAF` | one job | successful |
+| `LAB-FLAKY` | three tests: `compiles`, `parses_config` and `talks_to_bamboo` | on the first attempt of each build, failed: the last two fail with "`<test>` failed on purpose". Successful when that build is restarted |
+| `LAB-SLOW` | three stages of one minute, the first with the job key `ONE`, each printing `tick 1/30` to `tick 30/30` and then `<plan key> passed` | successful |
+| `LAB-ORPHAN` | one job that no plan and no test triggers | never runs |
+| `LAB-VARS` | prints its variables as `bamboo_<name>=<value>`: `env` (`dev`), `release` (empty), `db_password` (`changeme`), `outcome` (`pass`) | failed when `outcome` is `fail`, else successful |
+| `LAB-FAIL` | prints `tick 1/3` to `tick 3/3`, then `deliberate failure (<plan key>)`; no tests | failed |
+
+Tell bam about the server and log in once, as in
+[SETUP.md](../SETUP.md#your-bamboo-for-development); both tools read bam's own
+configuration. The token must be an administrator's, because Bamboo shows its
+agents to nobody else, and at least one agent must be online. Both tools first
+check the plans and the agents, and stop before triggering anything if one is
+missing.
+Run one of them at a time: Bamboo starts no triggered child build while an
+older build of that plan is still running, so two runs spoil each other's tree.
+
+Run the scenario:
+
+    make e2e ARGS='-lab LAB'                         # about nine minutes on one agent
+    make e2e ARGS='-lab LAB -test.run TestLab/tree'  # one part
+
+It runs the plans with bam, prints every bam command with its output, and
+checks what bam shows: the build tree, a failed child restarted to green, the
+failed tests, whole logs, following and cancelling a running build, the
+variable rules and the masking.
+
+Record the fixtures again:
+
+    make record ARGS='-lab LAB'                      # about five minutes on one agent
+    make check-fixtures
+    go test ./internal/provider/bamboo
+
+This rewrites `internal/provider/bamboo/testdata/recorded/` from the plans
+above, with the project recorded as `LAB` and the server as
+`bamboo.example.com`. The run ends with a list of the recordings it left alone
+because no lab plan can produce them, and what each one needs instead. Read
+every changed file before committing, and see
+[SETUP.md](../SETUP.md#your-bamboo-for-development) for what the recorder
+replaces.
+
+Pass `-server ALIAS` to either one when the lab is not on the server bam would
+use in this directory.
+
 ## If something does not work
 
 | Symptom | Cause and fix |

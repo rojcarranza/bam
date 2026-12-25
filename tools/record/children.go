@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -48,6 +49,14 @@ func childResults(body []byte, parent string) ([]string, error) {
 // the server's recent results, and the result of each child build found by
 // its build reason. It triggers nothing.
 func (r *recorder) probeChildren(plan string) error {
+	parent, err := r.latestBuild(plan)
+	if err != nil {
+		return err
+	}
+	return r.recordChildren(plan, parent)
+}
+
+func (r *recorder) recordChildren(plan, parent string) error {
 	wadl, status, err := r.callAccept(http.MethodGet, "/rest/api/latest/application.wadl", nil, "")
 	switch {
 	case err != nil || status != 200:
@@ -63,29 +72,19 @@ func (r *recorder) probeChildren(plan string) error {
 			return err
 		}
 	}
-	parent, err := r.latestBuild(plan)
-	if err != nil {
-		return err
-	}
 	resultsQuery := url.Values{"expand": {"results.result"}, "max-result": {"100"}, "includeAllStates": {"true"}}
 	// The dependency search is the plan picker of the UI; it wants a term.
 	search := url.Values{"searchTerm": {strings.SplitN(plan, "-", 2)[0]}}
 	detail := url.Values{"expand": {"stages.stage.results.result,vcsRevisions,labels"}}
-	steps := []struct {
-		file, path string
-		query      url.Values
-	}{
+	if err := r.recordSteps([]step{
 		{"children_plan.json", "/rest/api/latest/plan/" + plan, url.Values{"expand": {"stages,branches,variableContext"}}},
 		{"children_plan_dependencies.json", "/rest/api/latest/plan/" + plan + "/dependencies", nil},
 		{"children_dependency_child.json", "/rest/api/latest/dependency/search/" + plan + "/child", search},
 		{"children_dependency_parent.json", "/rest/api/latest/dependency/search/" + plan + "/parent", search},
 		{"children_parent_result.json", "/rest/api/latest/result/" + parent, detail},
 		{"children_results.json", "/rest/api/latest/result", resultsQuery},
-	}
-	for _, s := range steps {
-		if err := r.record(s.file, http.MethodGet, s.path, s.query); err != nil {
-			return err
-		}
+	}); err != nil {
+		return err
 	}
 	// The server-wide result list holds each plan's newest build only, so
 	// each plan's own recent builds are searched for the parent's key.
@@ -96,6 +95,9 @@ func (r *recorder) probeChildren(plan string) error {
 	// A term naming another project tells whether the dependency search
 	// lists the plan's dependencies or every plan matching the term.
 	own := strings.SplitN(plan, "-", 2)[0]
+	if r.only != "" {
+		plans = slices.DeleteFunc(plans, func(p string) bool { return !strings.HasPrefix(p, r.only+"-") })
+	}
 	for _, p := range plans {
 		if other := strings.SplitN(p, "-", 2)[0]; other != own {
 			if err := r.record("children_dependency_child_other.json", http.MethodGet,

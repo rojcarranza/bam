@@ -4,32 +4,32 @@
     "size": 9,
     "start-index": 0
   },
-  "averageBuildTimeInSeconds": 16,
+  "averageBuildTimeInSeconds": 87,
   "branches": {
     "max-result": 0,
     "size": 0,
     "start-index": 0
   },
-  "buildName": "Provision Cluster",
-  "description": "Terraform+Ansible: provision named multipass cluster",
+  "buildName": "OK",
+  "description": "Child of TREE; passes with green tests and triggers LEAF",
   "enabled": true,
   "expand": "actions,stages,branches,variableContext",
-  "id": 786438,
+  "id": 884739,
   "isActive": false,
   "isBuilding": false,
   "isFavourite": false,
-  "key": "LAB-PROV",
+  "key": "LAB-OK",
   "link": {
-    "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-PROV",
+    "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-OK",
     "rel": "self"
   },
-  "name": "lab - Provision Cluster",
+  "name": "lab - OK",
   "planKey": {
-    "key": "LAB-PROV"
+    "key": "LAB-OK"
   },
   "project": {
     "description": "",
-    "id": 720898,
+    "id": 819201,
     "key": "LAB",
     "link": {
       "href": "http://bamboo.example.com/rest/api/latest/project/LAB",
@@ -39,8 +39,8 @@
   },
   "projectKey": "LAB",
   "projectName": "lab",
-  "shortKey": "PROV",
-  "shortName": "Provision Cluster",
+  "shortKey": "OK",
+  "shortName": "OK",
   "stages": {
     "max-result": 2,
     "size": 2,
@@ -48,7 +48,7 @@
   },
   "type": "chain",
   "variableContext": {
-    "max-results": 2,
-    "size": 2
+    "max-results": 0,
+    "size": 0
   }
 }

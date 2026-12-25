@@ -1,6 +1,6 @@
 {
- "mayHaveMore": false,
- "start-index": 0,
- "max-result": 0,
- "searchResults": []
+  "max-result": 0,
+  "mayHaveMore": false,
+  "searchResults": [],
+  "start-index": 0
 }

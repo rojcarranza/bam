@@ -1,63 +1,119 @@
 {
- "mayHaveMore": false,
- "start-index": 0,
- "max-result": 4,
- "searchResults": [
-  {
-   "id": "WAIT-HOLD",
-   "type": "chain",
-   "searchEntity": {
-    "id": "WAIT-HOLD",
-    "databaseId": 786435,
-    "key": "WAIT-HOLD",
-    "projectName": "wait demo",
-    "planName": "Hold",
-    "branchName": "Default",
-    "description": "",
-    "type": "chain"
-   }
-  },
-  {
-   "id": "WAIT-NOCAP",
-   "type": "chain",
-   "searchEntity": {
-    "id": "WAIT-NOCAP",
-    "databaseId": 786437,
-    "key": "WAIT-NOCAP",
-    "projectName": "wait demo",
-    "planName": "Needs a capability",
-    "branchName": "Default",
-    "description": "",
-    "type": "chain"
-   }
-  },
-  {
-   "id": "WAIT-HOLD2",
-   "type": "chain",
-   "searchEntity": {
-    "id": "WAIT-HOLD2",
-    "databaseId": 786439,
-    "key": "WAIT-HOLD2",
-    "projectName": "wait demo",
-    "planName": "wait demo - Hold(dvcsci-cloned)",
-    "branchName": "Default",
-    "description": "(dvcsci-cloned)",
-    "type": "chain"
-   }
-  },
-  {
-   "id": "WAIT-NOCAP2",
-   "type": "chain",
-   "searchEntity": {
-    "id": "WAIT-NOCAP2",
-    "databaseId": 786441,
-    "key": "WAIT-NOCAP2",
-    "projectName": "wait demo",
-    "planName": "wait demo - Needs a capability(dvcsci-cloned)",
-    "branchName": "Default",
-    "description": "(dvcsci-cloned)",
-    "type": "chain"
-   }
-  }
- ]
+  "max-result": 8,
+  "mayHaveMore": false,
+  "searchResults": [
+    {
+      "id": "LAB-FAIL",
+      "searchEntity": {
+        "branchName": "main",
+        "databaseId": 884753,
+        "description": "Always fails with an error tail and no tests",
+        "id": "LAB-FAIL",
+        "key": "LAB-FAIL",
+        "planName": "Fail",
+        "projectName": "lab",
+        "type": "chain"
+      },
+      "type": "chain"
+    },
+    {
+      "id": "LAB-FLAKY",
+      "searchEntity": {
+        "branchName": "main",
+        "databaseId": 884742,
+        "description": "Child of TREE; each build fails its first attempt and passes when restarted",
+        "id": "LAB-FLAKY",
+        "key": "LAB-FLAKY",
+        "planName": "Flaky",
+        "projectName": "lab",
+        "type": "chain"
+      },
+      "type": "chain"
+    },
+    {
+      "id": "LAB-LEAF",
+      "searchEntity": {
+        "branchName": "main",
+        "databaseId": 884737,
+        "description": "Grandchild of TREE through OK; passes in ~5s",
+        "id": "LAB-LEAF",
+        "key": "LAB-LEAF",
+        "planName": "Leaf",
+        "projectName": "lab",
+        "type": "chain"
+      },
+      "type": "chain"
+    },
+    {
+      "id": "LAB-OK",
+      "searchEntity": {
+        "branchName": "main",
+        "databaseId": 884739,
+        "description": "Child of TREE; passes with green tests and triggers LEAF",
+        "id": "LAB-OK",
+        "key": "LAB-OK",
+        "planName": "OK",
+        "projectName": "lab",
+        "type": "chain"
+      },
+      "type": "chain"
+    },
+    {
+      "id": "LAB-ORPHAN",
+      "searchEntity": {
+        "branchName": "main",
+        "databaseId": 884749,
+        "description": "Never triggered; listed under TREE in the bam children config to show as not run",
+        "id": "LAB-ORPHAN",
+        "key": "LAB-ORPHAN",
+        "planName": "Orphan",
+        "projectName": "lab",
+        "type": "chain"
+      },
+      "type": "chain"
+    },
+    {
+      "id": "LAB-SLOW",
+      "searchEntity": {
+        "branchName": "main",
+        "databaseId": 884745,
+        "description": "Child of TREE; three one-minute stages with a live log",
+        "id": "LAB-SLOW",
+        "key": "LAB-SLOW",
+        "planName": "Slow",
+        "projectName": "lab",
+        "type": "chain"
+      },
+      "type": "chain"
+    },
+    {
+      "id": "LAB-TREE",
+      "searchEntity": {
+        "branchName": "main",
+        "databaseId": 884755,
+        "description": "Parent: on success triggers OK, FLAKY and SLOW",
+        "id": "LAB-TREE",
+        "key": "LAB-TREE",
+        "planName": "Tree",
+        "projectName": "lab",
+        "type": "chain"
+      },
+      "type": "chain"
+    },
+    {
+      "id": "LAB-VARS",
+      "searchEntity": {
+        "branchName": "main",
+        "databaseId": 884751,
+        "description": "Prints the variables it received; the outcome variable decides pass or fail",
+        "id": "LAB-VARS",
+        "key": "LAB-VARS",
+        "planName": "Vars",
+        "projectName": "lab",
+        "type": "chain"
+      },
+      "type": "chain"
+    }
+  ],
+  "start-index": 0
 }

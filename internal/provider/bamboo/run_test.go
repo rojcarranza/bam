@@ -2,9 +2,11 @@ package bamboo
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -101,31 +103,28 @@ func TestFetchLogUnknownJob(t *testing.T) {
 	assert.Contains(t, err.Error(), "job PROJ-BUILD12-NOPE-44 not found")
 }
 
-// TestRecordedLogEntriesDecode runs a recording of the log entries endpoint
-// through FetchLog. It skips when nothing is recorded.
+// TestRecordedLogEntriesDecode checks which lines of a recorded log bam takes
+// for the job's error output (issue #59): every line of a job that failed on
+// its error output, and none of a lab job, which prints to its output only.
 func TestRecordedLogEntriesDecode(t *testing.T) {
-	const f = "recorded/log_entries.json"
-	if _, err := os.Stat(filepath.Join("testdata", f)); err != nil {
-		t.Skipf("%s not recorded", f)
+	for f, stderr := range map[string]bool{"recorded/log_entries.json": false, "recorded/log_entries_stderr.json": true} {
+		t.Run(f, func(t *testing.T) {
+			c, _ := newTestServer(t, map[string]*route{
+				"GET /rest/api/latest/result/REC-PLAN-JOB1-1?expand=logEntries": {fixture: f},
+			})
+			knownCaps(c, Capabilities{})
+			chunk, err := c.FetchLog(ctx, "REC-PLAN-JOB1-1", provider.LogOptions{})
+			require.NoError(t, err)
+			assert.Equal(t, []string{"log line 1", "log line 2", "log line 3", "log line 4", "log line 5"}, chunk.Lines, "the recorder keeps five lines")
+			assert.Equal(t, slices.Repeat([]bool{stderr}, 5), chunk.Stderr)
+		})
 	}
-	c, _ := newTestServer(t, map[string]*route{
-		"GET /rest/api/latest/result/REC-PLAN-JOB1-1?expand=logEntries": {fixture: f},
-	})
-	knownCaps(c, Capabilities{})
-	chunk, err := c.FetchLog(ctx, "REC-PLAN-JOB1-1", provider.LogOptions{})
-	require.NoError(t, err)
-	assert.NotEmpty(t, chunk.Lines)
-	assert.Equal(t, []bool{true, true, true, true, true}, chunk.Stderr, "issue #59: Bamboo recorded all five lines as error output")
 }
 
 // TestRecordedLogDownloadDecode runs a recording of the raw log download
-// through FetchLog. It skips when nothing is recorded.
+// through FetchLog.
 func TestRecordedLogDownloadDecode(t *testing.T) {
-	const f = "recorded/log_download.log"
-	if _, err := os.Stat(filepath.Join("testdata", f)); err != nil {
-		t.Skipf("%s not recorded", f)
-	}
-	raw, err := os.ReadFile(filepath.Join("testdata", f))
+	raw, err := os.ReadFile(filepath.Join("testdata", "recorded", "log_download.log"))
 	require.NoError(t, err)
 	c, _ := newTestServer(t, map[string]*route{
 		"GET /rest/api/latest/result/REC-PLAN-JOB1-1":                {status: 400, body: `{"message":"bad expand"}`},
@@ -134,16 +133,13 @@ func TestRecordedLogDownloadDecode(t *testing.T) {
 	knownCaps(c, Capabilities{})
 	chunk, err := c.FetchLog(ctx, "REC-PLAN-JOB1-1", provider.LogOptions{})
 	require.NoError(t, err)
-	assert.NotEmpty(t, chunk.Lines)
+	assert.Equal(t, []string{"log line 1", "log line 2", "log line 3", "log line 4", "log line 5"}, chunk.Lines, "the recorder keeps five lines")
 }
 
 // TestRecordedStoppedState checks that a recorded stopped build maps to
-// provider.StateStopped. It skips when nothing is recorded.
+// provider.StateStopped.
 func TestRecordedStoppedState(t *testing.T) {
 	const f = "recorded/result_stopped.json"
-	if _, err := os.Stat(filepath.Join("testdata", f)); err != nil {
-		t.Skipf("%s not recorded", f)
-	}
 	c, _ := newTestServer(t, map[string]*route{
 		"GET /rest/api/latest/result/REC-PLAN-1?expand=" + buildExpand: {fixture: f},
 	})
@@ -232,9 +228,6 @@ func TestTriggerReportsAnIgnoredRevision(t *testing.T) {
 func TestRecordedRevisionQueueAnswer(t *testing.T) {
 	for _, f := range []string{"recorded/queue_revision.json", "recorded/queue_revision_short.json", "recorded/queue_revision_invalid.json"} {
 		t.Run(f, func(t *testing.T) {
-			if _, err := os.Stat(filepath.Join("testdata", f)); err != nil {
-				t.Skipf("%s not recorded", f)
-			}
 			c, _ := newTestServer(t, map[string]*route{"POST /rest/api/latest/queue/REC-PLAN": {fixture: f}})
 			b, err := c.Trigger(ctx, provider.TriggerRequest{PlanKey: "REC-PLAN", Revision: "abc1234"})
 			require.NoError(t, err, "%s: Bamboo 12.1.8 took the revision", f)
@@ -246,9 +239,6 @@ func TestRecordedRevisionQueueAnswer(t *testing.T) {
 func TestRecordedInvalidRevisionIsNotBuilt(t *testing.T) {
 	for _, f := range []string{"result_revision_not_built.json", "recorded/result_revision_invalid.json"} {
 		t.Run(f, func(t *testing.T) {
-			if _, err := os.Stat(filepath.Join("testdata", f)); err != nil {
-				t.Skipf("%s not recorded", f)
-			}
 			c, _ := newTestServer(t, map[string]*route{
 				"GET /rest/api/latest/result/REC-PLAN-1?expand=" + buildExpand: {fixture: f},
 			})
@@ -300,9 +290,6 @@ func TestBuildWithoutARevisionHasNone(t *testing.T) {
 func TestRecordedBuildRevision(t *testing.T) {
 	for _, f := range []string{"result_revision.json", "recorded/result_revision.json", "recorded/result_revision_short.json", "recorded/result_detail.json"} {
 		t.Run(f, func(t *testing.T) {
-			if _, err := os.Stat(filepath.Join("testdata", f)); err != nil {
-				t.Skipf("%s not recorded", f)
-			}
 			c, _ := newTestServer(t, map[string]*route{
 				"GET /rest/api/latest/result/REC-PLAN-1?expand=" + buildExpand: {fixture: f},
 			})
@@ -392,31 +379,33 @@ func TestRestartBuildOfAMissingBuild(t *testing.T) {
 	assert.True(t, errors.Is(err, errs.ErrNotFound))
 }
 
-// TestRecordedRestart checks the hand-written shapes against what the
-// recorder's -probe-rerun recorded. It skips until that probe has run.
+// TestRecordedRestart reads the recorded restart of a build that failed its
+// first attempt: Bamboo answers with that same build, which passes in the end.
 func TestRecordedRestart(t *testing.T) {
-	const answer = "recorded/queue_restart.json"
-	if _, err := os.Stat(filepath.Join("testdata", answer)); err != nil {
-		t.Skipf("%s not recorded", answer)
-	}
-	c, _ := newTestServer(t, map[string]*route{"PUT /rest/api/latest/queue/REC-PLAN-1": {fixture: answer}})
+	failed := recording[recordedBuild](t, "failed_detail.json")
+	c, _ := newTestServer(t, map[string]*route{"PUT /rest/api/latest/queue/REC-PLAN-1": {fixture: "recorded/queue_restart.json"}})
 	knownCaps(c, Capabilities{})
 	b, err := c.RestartBuild(ctx, "REC-PLAN-1")
 	require.NoError(t, err)
-	assert.NotEmpty(t, b.Key)
+	assert.Equal(t, failed.Key, b.Key)
 
-	results, _ := filepath.Glob(filepath.Join("testdata", "recorded", "result_restart_*.json"))
-	for _, f := range results {
-		rel, _ := filepath.Rel("testdata", f)
-		c, _ := newTestServer(t, map[string]*route{"GET /rest/api/latest/result/REC-PLAN-1?expand=" + buildExpand: {fixture: rel}})
+	results, err := filepath.Glob(filepath.Join("testdata", "recorded", "result_restart_*.json"))
+	require.NoError(t, err)
+	require.NotEmpty(t, results)
+	var states []provider.State
+	for n := range results {
+		f := fmt.Sprintf("recorded/result_restart_%d.json", n)
+		c, _ := newTestServer(t, map[string]*route{"GET /rest/api/latest/result/REC-PLAN-1?expand=" + buildExpand: {fixture: f}})
 		b, err := c.GetBuild(ctx, "REC-PLAN-1")
-		require.NoError(t, err, rel)
-		assert.NotEmpty(t, b.State, rel)
+		require.NoError(t, err, f)
+		assert.Equal(t, failed.Key, b.Key, f)
+		states = append(states, b.State)
 	}
+	assert.Equal(t, provider.StateSuccess, states[len(states)-1], "states of the restarted build: %v", states)
 }
 
-// Bamboo's restart answer is not recorded yet: any 2xx means the restart
-// was accepted, whatever its body, and Service.Restart's poll confirms it.
+// Any 2xx means the restart was accepted, whatever its body, and
+// Service.Restart's poll confirms it.
 func TestRestartBuildAcceptsAnAnswerWithoutABuild(t *testing.T) {
 	for name, rt := range map[string]*route{
 		"no content":   {status: 204},

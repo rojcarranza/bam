@@ -1,7 +1,7 @@
 {
   "description": "",
   "expand": "plans",
-  "id": 720898,
+  "id": 819201,
   "key": "LAB",
   "link": {
     "href": "http://bamboo.example.com/rest/api/latest/project/LAB",
@@ -10,8 +10,208 @@
   "name": "lab",
   "plans": {
     "expand": "plan",
-    "max-result": 3,
+    "max-result": 8,
     "plan": [
+      {
+        "actions": {
+          "max-result": 9,
+          "size": 9,
+          "start-index": 0
+        },
+        "averageBuildTimeInSeconds": 4,
+        "branches": {
+          "max-result": 0,
+          "size": 0,
+          "start-index": 0
+        },
+        "buildName": "Fail",
+        "description": "Always fails with an error tail and no tests",
+        "enabled": true,
+        "expand": "actions,stages,branches",
+        "id": 884753,
+        "isActive": false,
+        "isBuilding": false,
+        "isFavourite": false,
+        "key": "LAB-FAIL",
+        "link": {
+          "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-FAIL",
+          "rel": "self"
+        },
+        "name": "lab - Fail",
+        "planKey": {
+          "key": "LAB-FAIL"
+        },
+        "project": {
+          "description": "",
+          "id": 819201,
+          "key": "LAB",
+          "link": {
+            "href": "http://bamboo.example.com/rest/api/latest/project/LAB",
+            "rel": "self"
+          },
+          "name": "lab"
+        },
+        "projectKey": "LAB",
+        "projectName": "lab",
+        "shortKey": "FAIL",
+        "shortName": "Fail",
+        "stages": {
+          "max-result": 1,
+          "size": 1,
+          "start-index": 0
+        },
+        "type": "chain"
+      },
+      {
+        "actions": {
+          "max-result": 9,
+          "size": 9,
+          "start-index": 0
+        },
+        "averageBuildTimeInSeconds": 82,
+        "branches": {
+          "max-result": 0,
+          "size": 0,
+          "start-index": 0
+        },
+        "buildName": "Flaky",
+        "description": "Child of TREE; each build fails its first attempt and passes when restarted",
+        "enabled": true,
+        "expand": "actions,stages,branches",
+        "id": 884742,
+        "isActive": false,
+        "isBuilding": false,
+        "isFavourite": false,
+        "key": "LAB-FLAKY",
+        "link": {
+          "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-FLAKY",
+          "rel": "self"
+        },
+        "name": "lab - Flaky",
+        "planKey": {
+          "key": "LAB-FLAKY"
+        },
+        "project": {
+          "description": "",
+          "id": 819201,
+          "key": "LAB",
+          "link": {
+            "href": "http://bamboo.example.com/rest/api/latest/project/LAB",
+            "rel": "self"
+          },
+          "name": "lab"
+        },
+        "projectKey": "LAB",
+        "projectName": "lab",
+        "shortKey": "FLAKY",
+        "shortName": "Flaky",
+        "stages": {
+          "max-result": 2,
+          "size": 2,
+          "start-index": 0
+        },
+        "type": "chain"
+      },
+      {
+        "actions": {
+          "max-result": 9,
+          "size": 9,
+          "start-index": 0
+        },
+        "averageBuildTimeInSeconds": 41,
+        "branches": {
+          "max-result": 0,
+          "size": 0,
+          "start-index": 0
+        },
+        "buildName": "Leaf",
+        "description": "Grandchild of TREE through OK; passes in ~5s",
+        "enabled": true,
+        "expand": "actions,stages,branches",
+        "id": 884737,
+        "isActive": false,
+        "isBuilding": false,
+        "isFavourite": false,
+        "key": "LAB-LEAF",
+        "link": {
+          "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-LEAF",
+          "rel": "self"
+        },
+        "name": "lab - Leaf",
+        "planKey": {
+          "key": "LAB-LEAF"
+        },
+        "project": {
+          "description": "",
+          "id": 819201,
+          "key": "LAB",
+          "link": {
+            "href": "http://bamboo.example.com/rest/api/latest/project/LAB",
+            "rel": "self"
+          },
+          "name": "lab"
+        },
+        "projectKey": "LAB",
+        "projectName": "lab",
+        "shortKey": "LEAF",
+        "shortName": "Leaf",
+        "stages": {
+          "max-result": 1,
+          "size": 1,
+          "start-index": 0
+        },
+        "type": "chain"
+      },
+      {
+        "actions": {
+          "max-result": 9,
+          "size": 9,
+          "start-index": 0
+        },
+        "averageBuildTimeInSeconds": 87,
+        "branches": {
+          "max-result": 0,
+          "size": 0,
+          "start-index": 0
+        },
+        "buildName": "OK",
+        "description": "Child of TREE; passes with green tests and triggers LEAF",
+        "enabled": true,
+        "expand": "actions,stages,branches",
+        "id": 884739,
+        "isActive": false,
+        "isBuilding": false,
+        "isFavourite": false,
+        "key": "LAB-OK",
+        "link": {
+          "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-OK",
+          "rel": "self"
+        },
+        "name": "lab - OK",
+        "planKey": {
+          "key": "LAB-OK"
+        },
+        "project": {
+          "description": "",
+          "id": 819201,
+          "key": "LAB",
+          "link": {
+            "href": "http://bamboo.example.com/rest/api/latest/project/LAB",
+            "rel": "self"
+          },
+          "name": "lab"
+        },
+        "projectKey": "LAB",
+        "projectName": "lab",
+        "shortKey": "OK",
+        "shortName": "OK",
+        "stages": {
+          "max-result": 2,
+          "size": 2,
+          "start-index": 0
+        },
+        "type": "chain"
+      },
       {
         "actions": {
           "max-result": 9,
@@ -24,26 +224,26 @@
           "size": 0,
           "start-index": 0
         },
-        "buildName": "Deprovision Cluster",
-        "description": "Destroy named cluster + sweep leftovers",
+        "buildName": "Orphan",
+        "description": "Never triggered; listed under TREE in the bam children config to show as not run",
         "enabled": true,
         "expand": "actions,stages,branches",
-        "id": 786435,
+        "id": 884749,
         "isActive": false,
         "isBuilding": false,
         "isFavourite": false,
-        "key": "LAB-DEPROV",
+        "key": "LAB-ORPHAN",
         "link": {
-          "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-DEPROV",
+          "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-ORPHAN",
           "rel": "self"
         },
-        "name": "lab - Deprovision Cluster",
+        "name": "lab - Orphan",
         "planKey": {
-          "key": "LAB-DEPROV"
+          "key": "LAB-ORPHAN"
         },
         "project": {
           "description": "",
-          "id": 720898,
+          "id": 819201,
           "key": "LAB",
           "link": {
             "href": "http://bamboo.example.com/rest/api/latest/project/LAB",
@@ -53,8 +253,108 @@
         },
         "projectKey": "LAB",
         "projectName": "lab",
-        "shortKey": "DEPROV",
-        "shortName": "Deprovision Cluster",
+        "shortKey": "ORPHAN",
+        "shortName": "Orphan",
+        "stages": {
+          "max-result": 1,
+          "size": 1,
+          "start-index": 0
+        },
+        "type": "chain"
+      },
+      {
+        "actions": {
+          "max-result": 9,
+          "size": 9,
+          "start-index": 0
+        },
+        "averageBuildTimeInSeconds": 211,
+        "branches": {
+          "max-result": 0,
+          "size": 0,
+          "start-index": 0
+        },
+        "buildName": "Slow",
+        "description": "Child of TREE; three one-minute stages with a live log",
+        "enabled": true,
+        "expand": "actions,stages,branches",
+        "id": 884745,
+        "isActive": false,
+        "isBuilding": false,
+        "isFavourite": false,
+        "key": "LAB-SLOW",
+        "link": {
+          "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-SLOW",
+          "rel": "self"
+        },
+        "name": "lab - Slow",
+        "planKey": {
+          "key": "LAB-SLOW"
+        },
+        "project": {
+          "description": "",
+          "id": 819201,
+          "key": "LAB",
+          "link": {
+            "href": "http://bamboo.example.com/rest/api/latest/project/LAB",
+            "rel": "self"
+          },
+          "name": "lab"
+        },
+        "projectKey": "LAB",
+        "projectName": "lab",
+        "shortKey": "SLOW",
+        "shortName": "Slow",
+        "stages": {
+          "max-result": 3,
+          "size": 3,
+          "start-index": 0
+        },
+        "type": "chain"
+      },
+      {
+        "actions": {
+          "max-result": 9,
+          "size": 9,
+          "start-index": 0
+        },
+        "averageBuildTimeInSeconds": 74,
+        "branches": {
+          "max-result": 0,
+          "size": 0,
+          "start-index": 0
+        },
+        "buildName": "Tree",
+        "description": "Parent: on success triggers OK, FLAKY and SLOW",
+        "enabled": true,
+        "expand": "actions,stages,branches",
+        "id": 884755,
+        "isActive": false,
+        "isBuilding": false,
+        "isFavourite": false,
+        "key": "LAB-TREE",
+        "link": {
+          "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-TREE",
+          "rel": "self"
+        },
+        "name": "lab - Tree",
+        "planKey": {
+          "key": "LAB-TREE"
+        },
+        "project": {
+          "description": "",
+          "id": 819201,
+          "key": "LAB",
+          "link": {
+            "href": "http://bamboo.example.com/rest/api/latest/project/LAB",
+            "rel": "self"
+          },
+          "name": "lab"
+        },
+        "projectKey": "LAB",
+        "projectName": "lab",
+        "shortKey": "TREE",
+        "shortName": "Tree",
         "stages": {
           "max-result": 2,
           "size": 2,
@@ -68,32 +368,32 @@
           "size": 9,
           "start-index": 0
         },
-        "averageBuildTimeInSeconds": 16,
+        "averageBuildTimeInSeconds": 2,
         "branches": {
           "max-result": 0,
           "size": 0,
           "start-index": 0
         },
-        "buildName": "Provision Cluster",
-        "description": "Terraform+Ansible: provision named multipass cluster",
+        "buildName": "Vars",
+        "description": "Prints the variables it received; the outcome variable decides pass or fail",
         "enabled": true,
         "expand": "actions,stages,branches",
-        "id": 786438,
+        "id": 884751,
         "isActive": false,
         "isBuilding": false,
         "isFavourite": false,
-        "key": "LAB-PROV",
+        "key": "LAB-VARS",
         "link": {
-          "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-PROV",
+          "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-VARS",
           "rel": "self"
         },
-        "name": "lab - Provision Cluster",
+        "name": "lab - Vars",
         "planKey": {
-          "key": "LAB-PROV"
+          "key": "LAB-VARS"
         },
         "project": {
           "description": "",
-          "id": 720898,
+          "id": 819201,
           "key": "LAB",
           "link": {
             "href": "http://bamboo.example.com/rest/api/latest/project/LAB",
@@ -103,58 +403,8 @@
         },
         "projectKey": "LAB",
         "projectName": "lab",
-        "shortKey": "PROV",
-        "shortName": "Provision Cluster",
-        "stages": {
-          "max-result": 2,
-          "size": 2,
-          "start-index": 0
-        },
-        "type": "chain"
-      },
-      {
-        "actions": {
-          "max-result": 9,
-          "size": 9,
-          "start-index": 0
-        },
-        "averageBuildTimeInSeconds": 9,
-        "branches": {
-          "max-result": 0,
-          "size": 0,
-          "start-index": 0
-        },
-        "buildName": "Publish Specs",
-        "description": "Republish every Bamboo Specs plan from main",
-        "enabled": true,
-        "expand": "actions,stages,branches",
-        "id": 786441,
-        "isActive": false,
-        "isBuilding": false,
-        "isFavourite": false,
-        "key": "LAB-SPECS",
-        "link": {
-          "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-SPECS",
-          "rel": "self"
-        },
-        "name": "lab - Publish Specs",
-        "planKey": {
-          "key": "LAB-SPECS"
-        },
-        "project": {
-          "description": "",
-          "id": 720898,
-          "key": "LAB",
-          "link": {
-            "href": "http://bamboo.example.com/rest/api/latest/project/LAB",
-            "rel": "self"
-          },
-          "name": "lab"
-        },
-        "projectKey": "LAB",
-        "projectName": "lab",
-        "shortKey": "SPECS",
-        "shortName": "Publish Specs",
+        "shortKey": "VARS",
+        "shortName": "Vars",
         "stages": {
           "max-result": 1,
           "size": 1,
@@ -163,7 +413,7 @@
         "type": "chain"
       }
     ],
-    "size": 3,
+    "size": 8,
     "start-index": 0
   }
 }

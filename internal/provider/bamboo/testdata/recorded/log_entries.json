@@ -4,18 +4,18 @@
     "size": 1,
     "start-index": 0
   },
-  "buildCompletedDate": "2026-09-17T15:29:12.222Z",
-  "buildCompletedTime": "2026-09-17T15:29:12.222Z",
-  "buildDuration": 14250,
-  "buildDurationDescription": "14 seconds",
-  "buildDurationInSeconds": 14,
-  "buildNumber": 10,
-  "buildReason": "Manual build",
-  "buildRelativeTime": "5 days ago",
-  "buildResultKey": "LAB-PROV-JOB1-10",
-  "buildStartedTime": "2026-09-17T15:28:57.972Z",
+  "buildCompletedDate": "2026-12-25T15:08:13.286Z",
+  "buildCompletedTime": "2026-12-25T15:08:13.286Z",
+  "buildDuration": 6151,
+  "buildDurationDescription": "6 seconds",
+  "buildDurationInSeconds": 6,
+  "buildNumber": 2,
+  "buildReason": "Dependency build",
+  "buildRelativeTime": "1 minute ago",
+  "buildResultKey": "LAB-FLAKY-TEST-2",
+  "buildStartedTime": "2026-12-25T15:08:07.135Z",
   "buildState": "Failed",
-  "buildTestSummary": "No tests found",
+  "buildTestSummary": "2 of 3 failed",
   "changes": {
     "max-result": 0,
     "size": 0,
@@ -27,14 +27,14 @@
     "start-index": 0
   },
   "expand": "changes,testResults,metadata,logEntries,plan,vcsRevisions,artifacts,comments,labels,jiraIssues,variables,logFiles",
-  "failedTestCount": 0,
-  "id": 1474569,
+  "failedTestCount": 2,
+  "id": 1409070,
   "jiraIssues": {
     "max-result": 0,
     "size": 0,
     "start-index": 0
   },
-  "key": "LAB-PROV-JOB1-10",
+  "key": "LAB-FLAKY-TEST-2",
   "labels": {
     "max-result": 0,
     "size": 0,
@@ -42,128 +42,128 @@
   },
   "lifeCycleState": "Finished",
   "link": {
-    "href": "http://bamboo.example.com/rest/api/latest/result/LAB-PROV-JOB1-10",
+    "href": "http://bamboo.example.com/rest/api/latest/result/LAB-FLAKY-TEST-2",
     "rel": "self"
   },
   "logEntries": {
     "logEntry": [
       {
-        "cssStyle": "errorOutputLog",
-        "date": 1789666152000,
-        "formattedDate": "17-Sep-2026 17:29:12",
+        "cssStyle": "buildOutputLog",
+        "date": 1798211288000,
+        "formattedDate": "25-Dec-2026 15:08:08",
         "log": "log line 1",
         "unstyledLog": "log line 1"
       },
       {
-        "cssStyle": "errorOutputLog",
-        "date": 1789666152000,
-        "formattedDate": "17-Sep-2026 17:29:12",
+        "cssStyle": "buildOutputLog",
+        "date": 1798211289000,
+        "formattedDate": "25-Dec-2026 15:08:09",
         "log": "log line 2",
         "unstyledLog": "log line 2"
       },
       {
-        "cssStyle": "errorOutputLog",
-        "date": 1789666152000,
-        "formattedDate": "17-Sep-2026 17:29:12",
+        "cssStyle": "buildOutputLog",
+        "date": 1798211290000,
+        "formattedDate": "25-Dec-2026 15:08:10",
         "log": "log line 3",
         "unstyledLog": "log line 3"
       },
       {
-        "cssStyle": "errorOutputLog",
-        "date": 1789666152000,
-        "formattedDate": "17-Sep-2026 17:29:12",
+        "cssStyle": "buildOutputLog",
+        "date": 1798211291000,
+        "formattedDate": "25-Dec-2026 15:08:11",
         "log": "log line 4",
         "unstyledLog": "log line 4"
       },
       {
-        "cssStyle": "errorOutputLog",
-        "date": 1789666152000,
-        "formattedDate": "17-Sep-2026 17:29:12",
+        "cssStyle": "buildOutputLog",
+        "date": 1798211292000,
+        "formattedDate": "25-Dec-2026 15:08:12",
         "log": "log line 5",
         "unstyledLog": "log line 5"
       }
     ],
-    "max-result": 25,
+    "max-result": 6,
     "size": 5,
     "start-index": 0
   },
   "logFiles": [
-    "http://bamboo.example.com/download/LAB-PROV-JOB1/build_logs/plan-786438-JOB1-10.log"
+    "http://bamboo.example.com/download/LAB-FLAKY-TEST/build_logs/plan-884742-TEST-2.log"
   ],
   "metadata": {
     "max-result": 43,
     "size": 43,
     "start-index": 0
   },
-  "number": 10,
+  "number": 2,
   "onceOff": false,
   "parent": {
-    "href": "http://bamboo.example.com/rest/api/latest/result/LAB-PROV-10",
+    "href": "http://bamboo.example.com/rest/api/latest/result/LAB-FLAKY-2",
     "rel": "parent"
   },
   "plan": {
     "enabled": true,
-    "id": 786440,
-    "key": "LAB-PROV-JOB1",
+    "id": 884744,
+    "key": "LAB-FLAKY-TEST",
     "link": {
-      "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-PROV-JOB1",
+      "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-FLAKY-TEST",
       "rel": "self"
     },
-    "name": "lab - Provision Cluster - Provision",
+    "name": "lab - Flaky - Test",
     "planKey": {
-      "key": "LAB-PROV-JOB1"
+      "key": "LAB-FLAKY-TEST"
     },
-    "shortKey": "PROV-JOB1",
-    "shortName": "Provision",
+    "shortKey": "FLAKY-TEST",
+    "shortName": "Test",
     "type": "job"
   },
-  "planName": "Provision",
+  "planName": "Test",
   "planResultKey": {
     "entityKey": {
-      "key": "LAB-PROV-JOB1"
+      "key": "LAB-FLAKY-TEST"
     },
-    "key": "LAB-PROV-JOB1-10",
-    "resultNumber": 10
+    "key": "LAB-FLAKY-TEST-2",
+    "resultNumber": 2
   },
-  "prettyBuildCompletedTime": "Thu, 17 Sep, 03:29 PM",
-  "prettyBuildStartedTime": "Thu, 17 Sep, 03:28 PM",
-  "prettyQueueDuration": "\u003c 1 sec",
-  "prettyQueueStartedTime": "Thu, 17 Sep, 03:28 PM",
-  "prettyVcsUpdateDuration": "\u003c 1 sec",
-  "prettyVcsUpdateStartedTime": "Thu, 17 Sep, 03:28 PM",
+  "prettyBuildCompletedTime": "Fri, 25 Dec, 03:08 PM",
+  "prettyBuildStartedTime": "Fri, 25 Dec, 03:08 PM",
+  "prettyQueueDuration": "1 min",
+  "prettyQueueStartedTime": "Fri, 25 Dec, 03:06 PM",
+  "prettyVcsUpdateDuration": "---",
+  "prettyVcsUpdateStartedTime": "Fri, 25 Dec, 03:08 PM",
   "projectName": "lab",
   "quarantinedTestCount": 0,
-  "queueDuration": 59,
-  "queueStartedTime": "2026-09-17T15:28:57.913Z",
-  "queueTimeInSeconds": 0,
-  "reasonSummary": "Manual run by \u003ca href=\"http://bamboo.example.com/browse/user/jdoe\"\u003ejdoe\u003c/a\u003e",
+  "queueDuration": 71613,
+  "queueStartedTime": "2026-12-25T15:06:55.523Z",
+  "queueTimeInSeconds": 71,
+  "reasonSummary": "Child of <a href=\"http://bamboo.example.com/browse/LAB-TREE-2\">LAB-TREE-2</a>",
   "skippedTestCount": 0,
   "specsResult": false,
-  "stage": "Provision",
+  "stage": "Test",
   "state": "Failed",
-  "successfulTestCount": 0,
+  "successfulTestCount": 1,
   "testResults": {
-    "all": 0,
+    "all": 3,
     "existingFailed": 0,
-    "failed": 0,
+    "failed": 2,
     "fixed": 0,
-    "newFailed": 0,
+    "newFailed": 2,
     "quarantined": 0,
     "skipped": 0,
-    "successful": 0
+    "successful": 1
   },
   "variables": {
-    "max-result": 2,
-    "size": 2,
+    "max-result": 0,
+    "size": 0,
     "start-index": 0
   },
-  "vcsRevisionKey": "781aec3a4ff6dee4f4b45423e6f77179b791ba1d",
+  "vcsRevisionKey": "ae503917f11639a10fbbb7d68128fc571c8a143f",
   "vcsRevisions": {
     "max-result": 1,
     "size": 1,
     "start-index": 0
   },
-  "vcsUpdateDuration": 0,
+  "vcsUpdateDuration": -1,
   "vcsUpdateInSeconds": 0,
-  "vcsUpdateStartedTime": "2026-09-17T15:28:57.972Z"
+  "vcsUpdateStartedTime": "2026-12-25T15:08:07.136Z"
 }

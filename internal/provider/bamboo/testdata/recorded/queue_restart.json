@@ -1,0 +1,10 @@
+{
+  "buildNumber": 2,
+  "buildResultKey": "LAB-FLAKY-2",
+  "link": {
+    "href": "http://bamboo.example.com/rest/api/latest/result/LAB-FLAKY-2",
+    "rel": "self"
+  },
+  "planKey": "LAB-FLAKY",
+  "triggerReason": "Rerun build"
+}

@@ -19,26 +19,27 @@ const searchPath = "GET /rest/api/latest/search/plans"
 func TestSearchPlansReadsARecordedAnswer(t *testing.T) {
 	c, rec := newTestServer(t, map[string]*route{searchPath: {fixture: "recorded/plan_search_two.json"}})
 	saved := knownCaps(c, Capabilities{})
-	plans, complete, err := c.SearchPlans(ctx, "wait demo")
+	plans, complete, err := c.SearchPlans(ctx, "lab")
 	assert.True(t, complete, "the recording says mayHaveMore false")
 	require.NoError(t, err)
-	require.Len(t, plans, 4, "a plan whose branchName is its default branch is still a plan")
-	assert.Equal(t, "WAIT-HOLD", plans[0].Key)
-	assert.Equal(t, "Hold", plans[0].Name)
-	assert.Equal(t, "WAIT", plans[0].ProjectKey)
-	assert.Equal(t, "WAIT-NOCAP", plans[1].Key)
-	assert.Equal(t, "wait demo", rec.all()[0].URL.Query().Get("searchTerm"))
+	var keys []string
+	for _, p := range plans {
+		assert.Equal(t, "LAB", p.ProjectKey, p.Key)
+		keys = append(keys, p.Key)
+	}
+	assert.ElementsMatch(t, []string{"LAB-TREE", "LAB-OK", "LAB-LEAF", "LAB-FLAKY", "LAB-SLOW", "LAB-ORPHAN", "LAB-VARS", "LAB-FAIL"}, keys, "every lab plan")
+	assert.Equal(t, "lab", rec.all()[0].URL.Query().Get("searchTerm"))
 	assert.Equal(t, "yes", (*saved)[len(*saved)-1].PlanSearch)
 }
 
 func TestSearchPlansReadsAPlanWhoseDefaultBranchIsMain(t *testing.T) {
 	c, _ := newTestServer(t, map[string]*route{searchPath: {fixture: "recorded/plan_search_one.json"}})
 	knownCaps(c, Capabilities{})
-	plans, _, err := c.SearchPlans(ctx, "Build Demo Image")
+	plans, _, err := c.SearchPlans(ctx, "Orphan")
 	require.NoError(t, err)
 	require.Len(t, plans, 1)
-	assert.Equal(t, "DEMO-BUILD", plans[0].Key)
-	assert.Equal(t, "Build Demo Image", plans[0].Name)
+	assert.Equal(t, "LAB-ORPHAN", plans[0].Key)
+	assert.Equal(t, "Orphan", plans[0].Name)
 }
 
 func TestSearchPlansNoMatchIsEmptyNotRefused(t *testing.T) {

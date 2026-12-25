@@ -871,17 +871,18 @@ func TestPresetEditRefusesOptionsOfASecretAndMasksOldOnes(t *testing.T) {
 func TestPresetEditSharedRenameRefusesANameAnotherRepositoryDefines(t *testing.T) {
 	h := newHarness(t)
 	twoFilePreset(t, h)
+	elsewhere := filepath.Join(h.home, "somewhere-else")
 	require.NoError(t, os.MkdirAll(filepath.Dir(h.env.Paths.MachineConfig), 0o755))
-	require.NoError(t, os.WriteFile(h.env.Paths.MachineConfig, []byte("version: 1\nrepos:\n  /somewhere/else:\n    targets:\n      lab-two:\n        plan: PROJ-PROV\n"), 0o644))
+	require.NoError(t, os.WriteFile(h.env.Paths.MachineConfig, []byte("version: 1\nrepos:\n  "+elsewhere+":\n    targets:\n      lab-two:\n        plan: PROJ-PROV\n"), 0o644))
 	before := readFile(t, sharedFile(h))
 	assert.Equal(t, 2, h.run("preset", "edit", "provision-lab", "--rename", "lab-two"), h.stderr.String())
-	assert.Contains(t, h.stderr.String(), `preset "lab-two" already exists in the repository /somewhere/else`)
+	assert.Contains(t, h.stderr.String(), `preset "lab-two" already exists in the repository `+elsewhere)
 	assert.Equal(t, before, readFile(t, sharedFile(h)))
 
 	h.tty = true
 	offered := editScript(h, func(*app.PresetForm) {}, nil)
 	require.Equal(t, 0, h.run("preset", "edit", "provision-lab"), h.stderr.String())
-	assert.Equal(t, "/somewhere/else", (*offered)[0].TakenElsewhere["lab-two"], "the form refuses it while open")
+	assert.Equal(t, elsewhere, (*offered)[0].TakenElsewhere["lab-two"], "the form refuses it while open")
 }
 
 // Emptying a plan variable in the form saves it empty, as --var NAME= does.

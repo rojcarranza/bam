@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"slices"
 	"strings"
 
@@ -101,6 +102,17 @@ func (r redactor) block(e ErrorBlock) ErrorBlock {
 		e.Context[i] = r.text(l)
 	}
 	return e
+}
+
+// getBuild reads a build with the secrets in its test messages hidden. Every
+// read whose failed tests can be printed goes through it, never P.GetBuild: the
+// views only know a secret by the name before it.
+func (s *Service) getBuild(ctx context.Context, key string) (provider.Build, error) {
+	b, err := s.P.GetBuild(ctx, key)
+	if len(b.FailedTestDetails) > 0 {
+		b = s.redactor().build(b)
+	}
+	return b, err
 }
 
 // build is b with the secrets in its test messages hidden.

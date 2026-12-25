@@ -778,7 +778,7 @@ func (s *Service) SetStatus(ctx context.Context, id string) (SetRecord, map[stri
 			if r.BuildKey == "" {
 				continue
 			}
-			if b, err := s.P.GetBuild(ctx, r.BuildKey); err == nil {
+			if b, err := s.getBuild(ctx, r.BuildKey); err == nil {
 				builds[r.BuildKey] = b
 			}
 		}

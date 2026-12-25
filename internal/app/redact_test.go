@@ -1,10 +1,13 @@
 package app
 
 import (
+	"context"
 	"strings"
 	"testing"
 
 	"github.com/rojcarranza/bam/internal/config"
+	"github.com/rojcarranza/bam/internal/provider"
+	"github.com/rojcarranza/bam/internal/provider/fake"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -37,19 +40,24 @@ func TestRedactorHidesEverySecretAndNothingElse(t *testing.T) {
 			r.add(v)
 			r.add(w)
 			for _, text := range wordsUpTo(7) {
-				got := r.text(text)
-				var shown strings.Builder
-				for i := range len(text) {
-					if !inside(text, i, v) && !inside(text, i, w) {
-						shown.WriteByte(text[i])
-					}
-				}
-				if strings.Contains(got, v) || strings.Contains(got, w) || strings.ReplaceAll(got, "********", "") != shown.String() {
-					t.Fatalf("secrets %q and %q in %q gave %q; only %q may show", v, w, text, got, shown.String())
+				if got := r.text(text); !hidesOnly(got, text, v, w) {
+					t.Fatalf("secrets %q and %q in %q gave %q", v, w, text, got)
 				}
 			}
 		}
 	}
+}
+
+// hidesOnly reports whether got is text with every byte of every occurrence of
+// v and w masked, and every other byte kept.
+func hidesOnly(got, text, v, w string) bool {
+	var shown strings.Builder
+	for i := range len(text) {
+		if !inside(text, i, v) && !inside(text, i, w) {
+			shown.WriteByte(text[i])
+		}
+	}
+	return !strings.Contains(got, v) && !strings.Contains(got, w) && strings.ReplaceAll(got, "********", "") == shown.String()
 }
 
 // inside reports whether byte i of text belongs to an occurrence of v.
@@ -60,6 +68,36 @@ func inside(text string, i int, v string) bool {
 		}
 	}
 	return false
+}
+
+// The rule (BAM's secret rules, "******** everywhere"): no message of a failed
+// test that bam reads shows a character of a value a preset reads from ${ENV},
+// wherever it stands, and nothing else is hidden. Checked through the read the
+// commands use, for every message up to 6 letters and every two values up to 2
+// letters of the same alphabet.
+func TestBuildHidesEnvironmentValuesAnywhereInATestMessage(t *testing.T) {
+	messages, secrets := wordsUpTo(6), wordsUpTo(2)
+	b := provider.Build{Key: "PROJ-BUILD-1", PlanKey: "PROJ-BUILD"}
+	for _, m := range messages {
+		b.FailedTestDetails = append(b.FailedTestDetails, provider.FailedTest{Name: "app.ApiTest.deploys", Message: m})
+	}
+	for _, v := range secrets {
+		for _, w := range secrets {
+			s := newService(t, &fake.Provider{History: map[string][]provider.Build{"PROJ-BUILD": {b}}})
+			s.Config().Project.Targets["deploy"] = config.Target{Plan: "PROJ-BUILD", Defaults: config.StringMap{
+				"hook": "${HOOK}", "endpoint": "${ENDPOINT}",
+			}}
+			s.Getenv = func(name string) string { return map[string]string{"HOOK": v, "ENDPOINT": w}[name] }
+			got, err := s.Build(context.Background(), b.Key)
+			require.NoError(t, err)
+			require.Len(t, got.FailedTestDetails, len(messages))
+			for i, m := range messages {
+				if msg := got.FailedTestDetails[i].Message; !hidesOnly(msg, m, v, w) {
+					t.Fatalf("values %q and %q in message %q gave %q", v, w, m, msg)
+				}
+			}
+		}
+	}
 }
 
 // Issue #59: a secret does not always stand in a log the way it stands in the

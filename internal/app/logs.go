@@ -24,7 +24,10 @@ type JobLog struct {
 	Job   provider.Job
 	Stage string
 	Lines []string
-	Next  int // offset for FollowLog
+	// Stderr marks the Lines the job wrote to its error output; nil when the
+	// server does not say.
+	Stderr []bool
+	Next   int // offset for FollowLog
 }
 
 type stagedJob struct {
@@ -130,11 +133,15 @@ func (s *Service) Logs(ctx context.Context, b provider.Build, o LogsOptions) ([]
 			}
 			chunk = provider.LogChunk{}
 		}
-		lines := chunk.Lines
+		lines, stderr := chunk.Lines, chunk.Stderr
 		if o.Tail > 0 && len(lines) > o.Tail {
-			lines = lines[len(lines)-o.Tail:]
+			cut := len(lines) - o.Tail
+			lines = lines[cut:]
+			if stderr != nil {
+				stderr = stderr[cut:]
+			}
 		}
-		out = append(out, JobLog{Job: sj.job, Stage: sj.stage, Lines: lines, Next: chunk.Next})
+		out = append(out, JobLog{Job: sj.job, Stage: sj.stage, Lines: lines, Stderr: stderr, Next: chunk.Next})
 	}
 	return out, nil
 }

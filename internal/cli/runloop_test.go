@@ -442,7 +442,7 @@ func TestInvestigate(t *testing.T) {
 
 	assert.Equal(t, 0, h.run("build", "investigate", "PROJ-BUILD-482"))
 	assert.Empty(t, h.stdout.String())
-	assert.Contains(t, h.stderr.String(), "PROJ-BUILD-482 did not fail (success), nothing to investigate")
+	assert.Contains(t, h.stderr.String(), "PROJ-BUILD-482 succeeded, nothing to investigate")
 
 	h.fake.Sequences = map[string][]provider.Build{"PROJ-BUILD-483": {{Key: "PROJ-BUILD-483", State: provider.StateRunning}}}
 	assert.Equal(t, 0, h.run("build", "investigate", "PROJ-BUILD-483"))
@@ -483,6 +483,41 @@ func TestInvestigateJSON(t *testing.T) {
 	assert.Contains(t, h.stdout.String(), `"likely_cause": "",
   "jobs": []`)
 	assert.Empty(t, h.stderr.String())
+}
+
+// Issue #59: secret rules apply to every excerpt, in text, --json and --debug.
+func TestInvestigateNeverPrintsASecret(t *testing.T) {
+	for _, flag := range []string{"--json=false", "--json", "--debug"} {
+		h := newHarness(t)
+		require.NoError(t, os.WriteFile(filepath.Join(h.root, ".bam.yaml"), []byte(projectYAML+`  deploy:
+    plan: PROJ-BUILD
+    defaults:
+      api_key: "${PROD_API_KEY}"
+`), 0o644))
+		h.vars["PROD_API_KEY"] = "k-live-84c1"
+		h.fake.Logs["PROJ-PROV12-TF-8"] = []string{
+			"curl -H 'X-Api-Key: k-live-84c1' https://api.example.com/v1/deploy",
+			"Error: login with db_password=hunter2 failed",
+			`fatal: [web-01]: FAILED! => {"msg": "key k-live-84c1 rejected"}`,
+		}
+		b := h.fake.History["PROJ-PROV12"][0]
+		b.FailedTests = []string{"app.ApiTest.deploys"}
+		b.FailedTestDetails = []provider.FailedTest{{Name: "app.ApiTest.deploys", Message: "401 for key k-live-84c1"}}
+		h.fake.History["PROJ-PROV12"] = []provider.Build{b,
+			{Key: "PROJ-PROV12-7", PlanKey: "PROJ-PROV12", Number: 7, State: provider.StateSuccess}}
+		h.fake.BuildVars["PROJ-PROV12-8"] = map[string]string{"api_key": "k-live-84c1"}
+		h.fake.BuildVars["PROJ-PROV12-7"] = map[string]string{"api_key": "k-retired-07"}
+
+		require.Equal(t, 0, h.run("build", "investigate", "PROJ-PROV12-8", "--compare", flag), h.stderr.String())
+		out := h.stdout.String() + h.stderr.String()
+		for _, secret := range []string{"k-live-84c1", "hunter2", "k-retired-07"} {
+			assert.NotContains(t, out, secret, flag)
+		}
+		assert.Contains(t, out, "X-Api-Key: ********' https://api.example.com", flag)
+		assert.Contains(t, out, "Error: login with db_password=******** failed (job TF)", flag)
+		assert.Contains(t, out, "401 for key ********", flag)
+		assert.Contains(t, out, "api_key", flag)
+	}
 }
 
 func TestInvestigateCompare(t *testing.T) {

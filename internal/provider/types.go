@@ -215,7 +215,10 @@ type LogOptions struct {
 
 type LogChunk struct {
 	Lines []string
-	Next  int // offset for the next call
+	// Stderr marks the Lines the job wrote to its error output. It is as long
+	// as Lines, or nil when the server does not say.
+	Stderr []bool
+	Next   int // offset for the next call
 }
 
 // QueueEntry is one build waiting in the server's queue, in queue order.

@@ -630,6 +630,10 @@ func newInvestigateCmd(r *runtime) *cobra.Command {
 				}
 			}
 			if b.State != provider.StateFailed && !r.flags.json {
+				if b.State == provider.StateSuccess {
+					r.note(key+" succeeded, nothing to investigate", "")
+					return nil
+				}
 				if b.State.Finished() {
 					r.note(fmt.Sprintf("%s did not fail (%s), nothing to investigate", key, b.State), "")
 					return nil

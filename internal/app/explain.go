@@ -30,7 +30,7 @@ func (s *Service) ExplainBuild(ctx context.Context, b provider.Build) string {
 	if err != nil {
 		return ""
 	}
-	return MaskSecretText(inv.LikelyCause)
+	return inv.LikelyCause
 }
 
 // ExplainTree sets Cause and Explained on up to ExplainLimit failed builds

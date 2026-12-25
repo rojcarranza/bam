@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -51,35 +52,39 @@ func TestBoardRoomGolden200x50(t *testing.T) {
 // from 60 by 20 to 240 by 70, fills its rows and never passes its width, and
 // the layout's heights and widths add up.
 func TestBoardPanelsFillTheTerminalAtEverySize(t *testing.T) {
+	// Under -race one goroutine takes over a minute for these renders, most of the test budget.
 	for h := 20; h <= 70; h++ {
-		for w := 60; w <= 240; w += 10 {
-			for _, needs := range []int{0, 3, 25} {
-				m := boardWith(w, h, needs, nil)
-				lines := strings.Split(m.View(), "\n")
-				require.Len(t, lines, h, "%dx%d needs %d", w, h, needs)
-				for i, l := range lines {
-					require.LessOrEqual(t, ansi.StringWidth(l), w, "%dx%d line %d", w, h, i)
+		t.Run(strconv.Itoa(h), func(t *testing.T) {
+			t.Parallel()
+			for w := 60; w <= 240; w += 10 {
+				for _, needs := range []int{0, 3, 25} {
+					m := boardWith(w, h, needs, nil)
+					lines := strings.Split(m.View(), "\n")
+					require.Len(t, lines, h, "%dx%d needs %d", w, h, needs)
+					for i, l := range lines {
+						require.LessOrEqual(t, ansi.StringWidth(l), w, "%dx%d line %d", w, h, i)
+					}
+					if h < roomyRows {
+						continue
+					}
+					sz := boardSizes(w, h-2, 3, 4)
+					if sz.wide {
+						require.Equal(t, w, sz.leftW+sz.rightW)
+						require.Equal(t, h-2, sz.needs+sz.agents, "%dx%d left column", w, h)
+						require.Equal(t, h-2, sz.pins, "%dx%d right column", w, h)
+					} else {
+						require.Equal(t, h-2, sz.needs+sz.agents+sz.pins, "%dx%d", w, h)
+						third := (h - 2 - sz.agents) / 3
+						require.GreaterOrEqual(t, sz.pins, third, "%dx%d Pinned keeps a third", w, h)
+					}
+					for _, v := range []int{sz.needs, sz.agents, sz.pins} {
+						require.GreaterOrEqual(t, v, roomyMinPanel, "%dx%d every panel shows a line", w, h)
+					}
+					// the bottom border of the last panel sits on the row above the status bar
+					require.True(t, strings.Contains(ansi.Strip(lines[h-2]), "╯"), "%dx%d bottom border row: %q", w, h, ansi.Strip(lines[h-2]))
 				}
-				if h < roomyRows {
-					continue
-				}
-				sz := boardSizes(w, h-2, 3, 4)
-				if sz.wide {
-					require.Equal(t, w, sz.leftW+sz.rightW)
-					require.Equal(t, h-2, sz.needs+sz.agents, "%dx%d left column", w, h)
-					require.Equal(t, h-2, sz.pins, "%dx%d right column", w, h)
-				} else {
-					require.Equal(t, h-2, sz.needs+sz.agents+sz.pins, "%dx%d", w, h)
-					third := (h - 2 - sz.agents) / 3
-					require.GreaterOrEqual(t, sz.pins, third, "%dx%d Pinned keeps a third", w, h)
-				}
-				for _, v := range []int{sz.needs, sz.agents, sz.pins} {
-					require.GreaterOrEqual(t, v, roomyMinPanel, "%dx%d every panel shows a line", w, h)
-				}
-				// the bottom border of the last panel sits on the row above the status bar
-				require.True(t, strings.Contains(ansi.Strip(lines[h-2]), "╯"), "%dx%d bottom border row: %q", w, h, ansi.Strip(lines[h-2]))
 			}
-		}
+		})
 	}
 }
 

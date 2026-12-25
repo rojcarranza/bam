@@ -442,7 +442,7 @@ func TestInvestigate(t *testing.T) {
 
 	assert.Equal(t, 0, h.run("build", "investigate", "PROJ-BUILD-482"))
 	assert.Empty(t, h.stdout.String())
-	assert.Contains(t, h.stderr.String(), "PROJ-BUILD-482 did not fail (success), nothing to investigate")
+	assert.Contains(t, h.stderr.String(), "PROJ-BUILD-482 succeeded, nothing to investigate")
 
 	h.fake.Sequences = map[string][]provider.Build{"PROJ-BUILD-483": {{Key: "PROJ-BUILD-483", State: provider.StateRunning}}}
 	assert.Equal(t, 0, h.run("build", "investigate", "PROJ-BUILD-483"))

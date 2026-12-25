@@ -248,6 +248,10 @@ The paths are `~/.config/bam/presets.yaml` and `~/.config/bam/presets/` on every
 
       export BAM_PRESETS="$HOME/OneDrive/bam/presets.yaml"   # also reads $HOME/OneDrive/bam/presets/
 
+Git Bash and WSL can save into these shared files at the same time: one waits for the other, and no change is lost.
+A bam that cannot get its turn within five seconds saves nothing and says `cannot write` with the file's name.
+Both need a bam that does this; an older one on either side can still overwrite the other's change.
+
 Logins stay per environment: run `bam login` in each one, and give the server the same alias everywhere (for example `work`) so presets that name a `server` resolve. Files under `/mnt/c` cannot be made private from WSL, so keep secrets out of the presets files and use `${ENV}` references.
 
 ## 2. Re-run with the last build's variables, changed

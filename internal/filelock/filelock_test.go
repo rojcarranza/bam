@@ -67,6 +67,9 @@ func TestAKilledHoldersLockIsFree(t *testing.T) {
 // Intent: at most one bam holds a lock, also one that opened the lock file
 // before its holder removed it.
 func TestATakerTakesTheFileThatIsThereNow(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows lets no taker open a held lock file")
+	}
 	path := filepath.Join(t.TempDir(), "release.lock")
 	holder, err := Acquire(path, 0)
 	require.NoError(t, err)
@@ -190,6 +193,46 @@ func TestALockFileBeingRemovedIsWaitedOut(t *testing.T) {
 	opened = func() error {
 		if answers--; answers >= 0 {
 			return &os.PathError{Op: "open", Path: path, Err: syscall.ENOENT}
+		}
+		return nil
+	}
+	t.Cleanup(func() { opened = restore })
+	l, err := Acquire(path, Wait)
+	require.NoError(t, err)
+	l.Release()
+}
+
+// Intent: saves from Git Bash and from WSL into one file lose nothing. On a
+// Windows drive under WSL, a lock file a Git Bash bam holds opens for reading
+// and refuses writing with "permission denied", and no flock tells of it.
+func TestALockFileAWindowsBamHoldsIsBusy(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs a file this account may read and not write")
+	}
+	path := filepath.Join(t.TempDir(), "release.lock")
+	require.NoError(t, os.WriteFile(path, nil, 0o400))
+
+	require.True(t, Held(path))
+	_, err := Acquire(path, 2*refused)
+	require.ErrorIs(t, err, ErrBusy)
+
+	require.NoError(t, os.Chmod(path, 0o600))
+	require.False(t, Held(path))
+}
+
+// Intent: saves from Git Bash and from WSL into one file lose nothing. A Git
+// Bash bam can remove its lock file between the refused write and the look
+// that would have found it held, which leaves only "permission denied".
+func TestARefusalAHoldersReleaseLeavesIsWaitedOut(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows answers with other errors")
+	}
+	path := filepath.Join(t.TempDir(), "release.lock")
+	answers := 3
+	restore := opened
+	opened = func() error {
+		if answers--; answers >= 0 {
+			return &os.PathError{Op: "open", Path: path, Err: syscall.EACCES}
 		}
 		return nil
 	}

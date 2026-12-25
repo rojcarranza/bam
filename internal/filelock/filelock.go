@@ -2,6 +2,11 @@
 // LockFileEx on Windows. The system drops it when the process ends, so a bam
 // that was killed never leaves a lock that blocks the next one.
 //
+// bam.exe in Git Bash and bam in WSL work on the same files of a Windows drive,
+// and neither sees the other's lock. What both see is Windows' share mode: a
+// Windows holder lets nobody else open its lock file for writing, and cannot
+// open one that a WSL bam has open for writing.
+//
 // A lock file is removed on release. A taker may then hold the lock of a file
 // that is gone, so it looks again at the path after locking, and takes the
 // file that is there now (docs/models/FileLock.tla).
@@ -84,7 +89,7 @@ func try(path string) (_ *Lock, err error) {
 			err = errGone
 		}
 	}()
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	f, err := openLock(path)
 	if err != nil {
 		return nil, err
 	}
@@ -108,8 +113,8 @@ func try(path string) (_ *Lock, err error) {
 // would.
 var opened = func() error { return nil }
 
-// passing is Transient, which a test replaces to have refusals on every system.
-var passing = Transient
+// passing is passes, which a test replaces to have refusals on every system.
+var passing = passes
 
 var errGone = errors.New("the lock file was removed while being taken")
 
@@ -130,14 +135,7 @@ func still(f *os.File, path string) bool {
 // Held reports whether someone holds the lock at path, without taking it.
 // Its probe shares the lock with other probes, and an Acquire that meets one
 // waits it out.
-func Held(path string) bool {
-	f, err := os.Open(path)
-	if err != nil {
-		return false
-	}
-	defer func() { _ = f.Close() }()
-	return errors.Is(lockFile(f, false), ErrBusy)
-}
+func Held(path string) bool { return held(path) }
 
 // Current reports whether the path still names the locked file. Only a
 // writer that takes no operating-system lock, an older bam, can change that.

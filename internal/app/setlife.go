@@ -2,9 +2,9 @@ package app
 
 import (
 	"encoding/json"
-	"os"
 	"time"
 
+	"github.com/rojcarranza/bam/internal/atomicfile"
 	"github.com/rojcarranza/bam/internal/filelock"
 )
 
@@ -33,7 +33,7 @@ type LockHolder struct {
 // LockOf says who holds a lock without taking it.
 func (s *SetStore) LockOf(name string) (LockState, LockHolder) {
 	p := s.lockPath(name)
-	data, err := os.ReadFile(p)
+	data, err := atomicfile.Read(p)
 	if err != nil {
 		return LockFree, LockHolder{}
 	}

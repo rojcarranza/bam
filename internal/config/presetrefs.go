@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/rojcarranza/bam/internal/atomicfile"
 	"github.com/rojcarranza/bam/internal/errs"
 	"gopkg.in/yaml.v3"
 )
@@ -237,7 +238,7 @@ func renameInTrainFiles(paths []string, from, to string, write bool) ([]FieldCha
 	var all []FieldChange
 	var docs []edited
 	for _, p := range paths {
-		data, err := os.ReadFile(p)
+		data, err := atomicfile.Read(p)
 		if err != nil {
 			continue
 		}

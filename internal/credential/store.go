@@ -153,7 +153,7 @@ func (s *Store) readFile() (map[string]string, error) {
 			WithWhy("the credentials file must be 0600").
 			WithTry("chmod 600 " + s.FilePath)
 	}
-	data, err := os.ReadFile(s.FilePath)
+	data, err := atomicfile.Read(s.FilePath)
 	if err != nil {
 		return nil, errs.Configf("cannot read %s", s.FilePath).Wrap(err)
 	}

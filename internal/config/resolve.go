@@ -3,11 +3,11 @@ package config
 import (
 	"fmt"
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
+	"github.com/rojcarranza/bam/internal/atomicfile"
 	"github.com/rojcarranza/bam/internal/errs"
 	"gopkg.in/yaml.v3"
 )
@@ -101,7 +101,7 @@ func (c *Config) otherProjectTargets(repo string) []string {
 	if repo == "" || filepath.Clean(repo) == filepath.Clean(c.RepoRoot) {
 		return nil
 	}
-	b, err := os.ReadFile(filepath.Join(repo, ProjectFileName))
+	b, err := atomicfile.Read(filepath.Join(repo, ProjectFileName))
 	if err != nil {
 		return nil
 	}

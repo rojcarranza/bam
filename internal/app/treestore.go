@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
-	"os"
 	"path/filepath"
 	"slices"
 	"sync"
@@ -67,7 +66,7 @@ func (s *TreeStore) trees(origin string, now time.Time) map[string]savedTree {
 // holds s.mu.
 func (s *TreeStore) read(origin string, now time.Time) map[string]savedTree {
 	var f treeFile
-	if data, err := os.ReadFile(s.path(origin)); err == nil {
+	if data, err := atomicfile.Read(s.path(origin)); err == nil {
 		var read treeFile
 		if json.Unmarshal(data, &read) == nil && read.Version == treeFileVersion {
 			f = read

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/url"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -53,7 +52,7 @@ func (s *JobAgentStore) path(origin string) string {
 }
 
 func (s *JobAgentStore) load(origin string) []jobAgentEntry {
-	data, err := os.ReadFile(s.path(origin))
+	data, err := atomicfile.Read(s.path(origin))
 	if err != nil {
 		return nil
 	}

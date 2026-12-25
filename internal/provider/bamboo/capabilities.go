@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
-	"os"
 	"time"
 
 	"github.com/rojcarranza/bam/internal/atomicfile"
@@ -103,7 +102,7 @@ func updateCapabilities(path, origin string, change func(saved *Capabilities)) e
 
 func readCapsFile(path string) (map[string]Capabilities, error) {
 	all := map[string]Capabilities{}
-	data, err := os.ReadFile(path)
+	data, err := atomicfile.Read(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return all, nil
 	}

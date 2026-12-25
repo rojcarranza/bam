@@ -143,7 +143,7 @@ func (s *SetStore) Save(r SetRecord) error {
 // Load reads one record.
 func (s *SetStore) Load(id string) (SetRecord, error) {
 	var r SetRecord
-	data, err := os.ReadFile(s.path(id))
+	data, err := atomicfile.Read(s.path(id))
 	if errors.Is(err, fs.ErrNotExist) {
 		return r, errs.Usagef("no set run %q", id).WithTry("bam set status").Wrap(errs.ErrNotFound)
 	}
@@ -394,7 +394,7 @@ func (s *SetStore) blocks(held lockInfo, host string) bool {
 
 func readLockInfo(p string) (lockInfo, error) {
 	var info lockInfo
-	data, err := os.ReadFile(p)
+	data, err := atomicfile.Read(p)
 	if err != nil {
 		return info, err
 	}

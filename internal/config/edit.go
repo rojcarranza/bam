@@ -184,7 +184,7 @@ func loadDoc(path string) (*yaml.Node, error) { return loadDocVersion(path, true
 // loadDocVersion is loadDoc; a new document starts with "version: 1" only
 // when version is true.
 func loadDocVersion(path string, version bool) (*yaml.Node, error) {
-	data, err := os.ReadFile(path)
+	data, err := atomicfile.Read(path)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, errs.Configf("cannot read %s", path).Wrap(err)
 	}

@@ -30,3 +30,32 @@ func TestWriteWhileAnotherReads(t *testing.T) {
 		require.NoError(t, Write(path, []byte("{}"), 0o600))
 	}
 }
+
+// Intent: no save is lost to another bam's save. A save reads the file first,
+// and only Windows refuses a read while the file is being replaced.
+func TestReadWhileAnotherWrites(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	require.NoError(t, Write(path, []byte("{}"), 0o600))
+	stop, done := make(chan struct{}), make(chan error, 1)
+	go func() {
+		for {
+			select {
+			case <-stop:
+				done <- nil
+				return
+			default:
+				if err := Write(path, []byte("{}"), 0o600); err != nil {
+					done <- err
+					return
+				}
+			}
+		}
+	}()
+	for range 20000 {
+		data, err := Read(path)
+		require.NoError(t, err)
+		require.Equal(t, "{}", string(data))
+	}
+	close(stop)
+	require.NoError(t, <-done)
+}

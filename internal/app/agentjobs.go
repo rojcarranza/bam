@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"maps"
 	"net/url"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -78,7 +77,7 @@ func (s *AgentJobStore) path(origin string) string {
 // agent name. It never fails: a file it cannot use gives an empty map.
 func (s *AgentJobStore) Load(origin string, now time.Time) map[string]agentJobs {
 	out := map[string]agentJobs{}
-	data, err := os.ReadFile(s.path(origin))
+	data, err := atomicfile.Read(s.path(origin))
 	if err != nil {
 		return out
 	}

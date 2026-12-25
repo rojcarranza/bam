@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
-	"os"
 	"sort"
 	"time"
 
@@ -33,7 +32,7 @@ type Store struct {
 // Load reads the tally. A missing file is an empty tally.
 func (s *Store) Load() (Tally, error) {
 	var t Tally
-	data, err := os.ReadFile(s.Path)
+	data, err := atomicfile.Read(s.Path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return t, nil
 	}

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io/fs"
 	"maps"
-	"os"
 	"time"
 
 	"github.com/rojcarranza/bam/internal/atomicfile"
@@ -68,7 +67,7 @@ func (s *StateStore) update(change func(*stateFile)) error {
 
 func (s *StateStore) load() (stateFile, error) {
 	f := stateFile{Version: 1, Repos: map[string]LastRecord{}}
-	data, err := os.ReadFile(s.Path)
+	data, err := atomicfile.Read(s.Path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return f, nil
 	}

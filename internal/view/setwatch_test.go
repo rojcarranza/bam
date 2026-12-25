@@ -245,3 +245,24 @@ func TestSetSummaryGivesTheCauseOfAFailedRun(t *testing.T) {
 	}
 	require.Contains(t, buf.String(), "  try: bam logs OPS-DEP-9 --failed\n  cause of deploy: Error: boom (job OPS-DEP-9)\n")
 }
+
+// A watch that ends on Bamboo's answer leaves the running build's key on the
+// row; the closing lines must still say why the run failed (issue #333).
+func TestSetSummaryGivesTheReasonOfARunWhoseWatchEnded(t *testing.T) {
+	o, buf := testOut(false)
+	l := NewSetLive(o, setPlan())
+	refused := errs.Authf("401 from bamboo.example.com")
+	gaveUp := setEv(app.SetRunEvent, 0, "publish-specs", provider.Build{}, "")
+	gaveUp.Event = &app.Event{Type: app.EventError, Time: setAt, Err: refused}
+	done := setEv(app.SetRunDone, 0, "publish-specs", provider.Build{Key: "PROJ-SPEC-12"}, provider.StateFailed)
+	done.Err = refused
+	for _, e := range []app.SetEvent{
+		setEv(app.SetRunTriggered, 0, "publish-specs", provider.Build{Key: "PROJ-SPEC-12", State: provider.StateRunning}, ""),
+		gaveUp, done,
+		setEv(app.SetDone, 0, "", provider.Build{}, provider.StateFailed),
+	} {
+		l.Event(e)
+	}
+	require.Contains(t, buf.String(), "  publish-specs: 401 from bamboo.example.com\n")
+	require.NotContains(t, buf.String(), "bam logs", "no failed build ended this run")
+}

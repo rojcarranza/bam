@@ -52,7 +52,8 @@ func summary(o Out, b *app.SetBoard, cause func(provider.Build) string) {
 	explained := 0
 	for _, r := range st {
 		switch {
-		case r.Build.Key == "" && r.Err != nil:
+		// An error ended the run, not its build: that is the reason to give.
+		case r.Err != nil:
 			fmt.Fprintf(o.W, "  %s: %s\n", r.Name, errWhat(r.Err))
 		case r.Build.Key != "" && r.Build.State != provider.StateSuccess:
 			fmt.Fprintf(o.W, "  try: bam logs %s --failed\n", r.Build.Key)

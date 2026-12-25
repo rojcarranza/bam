@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/rojcarranza/bam/internal/errs"
+	"github.com/rojcarranza/bam/internal/provider"
 )
 
 const maxAttempts = 3
@@ -208,8 +209,12 @@ func (c *Client) do(ctx context.Context, r request) ([]byte, error) {
 			break
 		}
 		if attempt < maxAttempts {
-			if err := c.sleep(ctx, c.backoff(attempt, header.Get("Retry-After"))); err != nil {
-				return nil, err
+			until := provider.RetryUntil(ctx)
+			if err := c.sleep(until, c.backoff(attempt, header.Get("Retry-After"))); err != nil {
+				if ctx.Err() != nil || until.Err() == nil {
+					return nil, err
+				}
+				break // no retry wanted any more: report the refusal
 			}
 		}
 	}

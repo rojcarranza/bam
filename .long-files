@@ -3,5 +3,5 @@
 internal/cli/presets.go	1095
 internal/view/tui/board.go	1311
 internal/view/tui/form_test.go	1621
-internal/view/tui/model.go	2219
+internal/view/tui/model.go	2198
 internal/view/tui/planscreen_test.go	1179

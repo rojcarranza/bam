@@ -278,12 +278,17 @@ func newSetHistoryCmd(r *runtime) *cobra.Command {
 
 func newSetResumeCmd(r *runtime) *cobra.Command {
 	var vars []string
-	var file string
+	var file, build string
 	var force bool
 	cmd := &cobra.Command{
-		Use:               "resume [set|id]",
-		Short:             "Continue an interrupted or timed-out set run",
-		Example:           "  bam set resume\n  bam set resume release\n  bam set resume release-20260929T101500Z --var version=1.4.0",
+		Use:   "resume [set|id]",
+		Short: "Continue an interrupted or timed-out set run",
+		Long: `Continue an interrupted or timed-out set run under its own id: the runs that
+have a build are watched, and the ones that never started are triggered.
+When bam was stopped between sending a trigger and hearing Bamboo's answer,
+resume lists the plan's builds that could be that run's and asks which it is.
+Without a terminal it exits 2 and names them; answer with --build.`,
+		Example:           "  bam set resume\n  bam set resume release\n  bam set resume release-20260929T101500Z --var version=1.4.0\n  bam set resume release --build PROJ-BUILD-482",
 		Args:              cobra.MaximumNArgs(1),
 		ValidArgsFunction: r.completeSets(true),
 		RunE: r.wrap(func(cmd *cobra.Command, args []string) error {
@@ -299,7 +304,7 @@ func newSetResumeCmd(r *runtime) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			events, err := svc.ResumeSet(ctx, rec.ID, app.SetOptions{Vars: vars, Server: r.flags.server, File: file}, app.SetLockOptions{Force: force})
+			events, err := r.resumeSet(ctx, svc, rec.ID, app.SetOptions{Vars: vars, Server: r.flags.server, File: file, Build: build}, app.SetLockOptions{Force: force})
 			if err != nil {
 				return err
 			}
@@ -310,6 +315,7 @@ func newSetResumeCmd(r *runtime) *cobra.Command {
 	f.StringArrayVar(&vars, "var", nil, "variable name=value; give again every --var the run was started with (repeatable)")
 	f.StringVar(&file, "file", "", "the train file of a file set, when it has moved since the run")
 	f.BoolVar(&force, "force", false, "take over the lock of a set run on another computer that is gone")
+	f.StringVar(&build, "build", "", "for a run whose trigger went unanswered: the key of the build to watch, or new to start one")
 	_ = cmd.RegisterFlagCompletionFunc("var", r.completeRecordVar)
 	return cmd
 }
@@ -551,6 +557,7 @@ func (r *runtime) setLoop(ctx context.Context, svc *app.Service, id string, p ap
 				live.Seed(*seed)
 			}
 			rend = live
+			defer r.tellThrough(func(line string) { live.Note(r.env.Stderr, line) })()
 			t := time.NewTicker(time.Second)
 			defer t.Stop()
 			tick = t.C

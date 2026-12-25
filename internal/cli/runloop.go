@@ -302,6 +302,9 @@ func newRunCmd(r *runtime) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if ctx.Err() != nil {
+				return r.queuedInterrupted(ctx, o, b, ref, vs)
+			}
 			switch {
 			case !doWatch && r.flags.json:
 				return view.WriteJSON(r.env.Stdout, view.RunJSON(b, ref, vs))

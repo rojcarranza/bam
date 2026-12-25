@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"html"
 	"net/http"
 	"net/url"
@@ -167,6 +168,11 @@ func (c *Client) RestartBuild(ctx context.Context, key string) (provider.Build, 
 		WithTry("bam open " + key + ", then rerun it from Bamboo's web UI").Wrap(errs.ErrUnsupported)
 	if caps.Rerun == "no" {
 		return provider.Build{}, unsupported
+	}
+	// ctx may outlive the interrupt, which can have come during the version
+	// read above: a restart not yet sent stays unsent.
+	if err := provider.RetryUntil(ctx).Err(); err != nil {
+		return provider.Build{}, fmt.Errorf("%w: %w", provider.ErrNotSent, err)
 	}
 	body, err := c.do(ctx, request{
 		method: http.MethodPut,

@@ -1,10 +1,12 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
+	"github.com/rojcarranza/bam/internal/app"
 	"github.com/rojcarranza/bam/internal/errs"
 	"github.com/rojcarranza/bam/internal/provider"
 	"github.com/rojcarranza/bam/internal/view"
@@ -66,18 +68,23 @@ succeeded is refused.`,
 				return nil
 			}
 			_, restarted, err := svc.Restart(ctx, key)
-			if err != nil {
+			var unanswered *app.NoAnswerError
+			if err != nil && (!restarted || ctx.Err() == nil || errors.As(err, &unanswered)) {
 				return err
 			}
 			if !restarted {
 				return errs.Usagef("%s is running or has succeeded; nothing to rerun", key)
 			}
-			if !watch {
+			// Bamboo took the restart before the interrupt: say so, then stop.
+			if !watch || ctx.Err() != nil {
 				if r.flags.json {
-					return view.WriteJSON(r.env.Stdout, map[string]any{"key": key, "url": svc.P.URL(key), "restarted": true})
+					if err := view.WriteJSON(r.env.Stdout, map[string]any{"key": key, "url": svc.P.URL(key), "restarted": true}); err != nil {
+						return err
+					}
+					return ctx.Err()
 				}
 				fmt.Fprintf(r.env.Stdout, "restarted %s\n  watch: bam watch %s\n", key, key)
-				return nil
+				return ctx.Err()
 			}
 			return r.followBuild(cmd, args, svc, key, timeout)
 		}),

@@ -6,6 +6,7 @@ package tui
 import (
 	"context"
 	"io"
+	"os"
 	"os/exec"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -76,8 +77,11 @@ func Run(ctx context.Context, d Deps) error {
 			WithWhy("bam has no server configured").
 			WithTry("bam server add work --url https://bamboo.example.com")
 	}
-	m := New(d).withContext(ctx)
-	switch msg := connectCmd(ctx, d, d.Initial, 0)().(type) {
+	base, life, release := newLifetime(ctx)
+	defer release()
+	m := New(d).withContext(base)
+	m.life = life
+	switch msg := connectCmd(base, d, d.Initial, 0)().(type) {
 	case errMsg:
 		return msg.Err
 	case connectedMsg:
@@ -89,6 +93,11 @@ func Run(ctx context.Context, d Deps) error {
 		opts = append(opts, tea.WithOutput(d.Output))
 	}
 	_, err := tea.NewProgram(m, opts...).Run()
+	out := d.Output
+	if out == nil {
+		out = os.Stdout
+	}
+	life.finish(out)
 	return err
 }
 

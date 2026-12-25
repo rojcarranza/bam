@@ -16,7 +16,7 @@ Windows is not covered here.
 | gopls | Go language server for your editor | recommended |
 | goreleaser v2 | release builds (`make release`, `goreleaser build --snapshot`) | only for release work |
 | GitHub CLI (`gh`) and `gh-axi` | pull requests and issues (`gh-axi` for all GitHub work; `gh` only signs in) | optional |
-| shellcheck | `make check` runs it on `scripts/` and `docs/demos/` | yes |
+| shellcheck | `make check` runs it on `scripts/`, `docs/demos/` and `docs/models/` | yes |
 
 The project uses no Docker, no database and no cgo.
 

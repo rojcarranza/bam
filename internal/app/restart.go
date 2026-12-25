@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/rojcarranza/bam/internal/errs"
@@ -32,8 +33,11 @@ func (s *Service) Restart(ctx context.Context, key string) (b provider.Build, re
 	if !before.State.Finished() || before.State == provider.StateSuccess {
 		return before, false, nil
 	}
-	if _, err := s.P.RestartBuild(ctx, key); err != nil {
-		return provider.Build{}, false, err
+	if err := s.sendRestart(ctx, key); err != nil {
+		var unanswered *NoAnswerError
+		// An unanswered restart may have happened: saying it did keeps one
+		// rerun from restarting the build twice.
+		return provider.Build{}, errors.As(err, &unanswered), err
 	}
 	for waited := time.Duration(0); ; waited += restartPoll {
 		b, err := s.P.GetBuild(ctx, key)
@@ -87,4 +91,29 @@ func (s *Service) RefusesStop(ctx context.Context) bool {
 	}
 	_, _ = s.P.ServerInfo(ctx)
 	return s.CannotStop(ctx)
+}
+
+// sendRestart sends the restart, which an interrupt no longer cuts off.
+func (s *Service) sendRestart(ctx context.Context, key string) error {
+	f := InFlightOf(ctx)
+	f.add()
+	defer f.done()
+	if ctx.Err() != nil {
+		return errNotSent
+	}
+	send, done := s.sendContext(ctx)
+	defer done()
+	if _, err := s.P.RestartBuild(send, key); err != nil {
+		if notSent(err) || send.Err() == nil {
+			return err
+		}
+		e := &NoAnswerError{What: "the restart of " + key + " was sent to Bamboo, which had not answered when bam stopped",
+			Try: "bam build show " + key}
+		f.note("%s; see %s", e.What, e.Try)
+		return e
+	}
+	if ctx.Err() != nil {
+		f.note("%s was restarted", key)
+	}
+	return nil
 }

@@ -27,12 +27,36 @@ const (
 // revision was asked for and Bamboo ignored it, the build (which runs the
 // newest commit) is stopped and Run fails.
 func (s *Service) Run(ctx context.Context, ref PlanRef, vs VarSet) (provider.Build, error) {
-	b, err := s.P.Trigger(ctx, provider.TriggerRequest{PlanKey: ref.PlanKey, Variables: vs.Changed(), Secret: vs.Secret(), Revision: ref.Revision})
+	f := InFlightOf(ctx)
+	// Counted before ctx is read, so a program that sees nothing in flight
+	// knows nothing more is sent.
+	f.add()
+	defer f.done()
+	if ctx.Err() != nil {
+		return provider.Build{}, errNotSent
+	}
+	send, done := s.sendContext(ctx)
+	defer done()
+	b, err := s.P.Trigger(send, provider.TriggerRequest{PlanKey: ref.PlanKey, Variables: vs.Changed(), Secret: vs.Secret(), Revision: ref.Revision})
 	if err != nil {
 		if ref.Revision != "" && b.Key != "" && errors.Is(err, errs.ErrUnsupported) {
-			return b, s.stopIgnoredRevision(ctx, b.Key)
+			err = s.stopIgnoredRevision(send, b.Key)
+			var told *errs.Error
+			if ctx.Err() != nil && errors.As(err, &told) {
+				f.note("%s; %s", told.What, told.Try)
+			}
+			return b, err
 		}
-		return provider.Build{}, s.explainDisabled(ctx, ref.PlanKey, err)
+		if send.Err() != nil {
+			e := &NoAnswerError{What: ref.PlanKey + " was sent to Bamboo, which had not answered when bam stopped; it may be building",
+				Try: "bam build list " + ref.PlanKey}
+			f.note("%s; see %s", e.What, e.Try)
+			return provider.Build{}, e
+		}
+		return provider.Build{}, s.explainDisabled(send, ref.PlanKey, err)
+	}
+	if ctx.Err() != nil {
+		f.note("%s was queued", b.Key)
 	}
 	rec := LastRecord{BuildKey: b.Key, Origin: s.Origin, PlanKey: ref.PlanKey, TriggeredAt: s.Clock.Now()}
 	if ref.Target != nil {
@@ -84,10 +108,14 @@ func (s *Service) stopIgnoredRevision(ctx context.Context, key string) error {
 		}
 	}
 	if err != nil {
-		return errs.Bamboof("Bamboo ignored the revision; %s is building the newest commit", key).
+		e := errs.Bamboof("Bamboo ignored the revision; %s is building the newest commit", key).
 			WithWhy("this Bamboo does not support building a chosen revision over REST").
-			WithTry("bam build cancel " + key).
-			Wrap(err)
+			WithTry("bam build cancel " + key)
+		// An error wrapping an interrupt is not printed, and this one must be.
+		if !errors.Is(err, context.Canceled) {
+			e = e.Wrap(err)
+		}
+		return e
 	}
 	return errs.Bamboof("Bamboo ignored the revision; %s was stopped", key).
 		WithWhy("this Bamboo does not support building a chosen revision over REST").

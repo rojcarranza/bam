@@ -3,7 +3,9 @@ package view
 import (
 	"errors"
 	"fmt"
+	"io"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/rojcarranza/bam/internal/app"
@@ -82,6 +84,8 @@ type SetLive struct {
 	o     Out
 	b     *app.SetBoard
 	Cause func(provider.Build) string // likely cause of a failed run's build; nil prints none
+
+	mu    sync.Mutex // Note arrives from another goroutine
 	lines int
 	done  bool
 }
@@ -95,6 +99,8 @@ func NewSetLive(o Out, p app.SetPlan) *SetLive { return &SetLive{o: o, b: app.Ne
 func (l *SetLive) Seed(rec app.SetRecord) { l.b.Seed(rec) }
 
 func (l *SetLive) Event(e app.SetEvent) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	if l.done {
 		return
 	}
@@ -107,7 +113,25 @@ func (l *SetLive) Event(e app.SetEvent) {
 	}
 }
 
+// Note prints a line above the block, where no later redraw erases it. w
+// shares the block's terminal.
+func (l *SetLive) Note(w io.Writer, line string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.done || l.lines == 0 {
+		fmt.Fprintln(w, line)
+		return
+	}
+	// The terminal's echo of Ctrl-C leaves the cursor part way along a line.
+	fmt.Fprintf(l.o.W, "\r\x1b[%dA\x1b[J", l.lines)
+	fmt.Fprintln(w, line)
+	l.lines = 0
+	l.draw()
+}
+
 func (l *SetLive) Tick() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	if !l.done && l.lines > 0 {
 		l.draw()
 	}

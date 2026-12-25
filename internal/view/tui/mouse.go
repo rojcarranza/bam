@@ -24,7 +24,7 @@ type panelHit struct {
 // an overlay, the form and the other screens) ignores the mouse, so a click
 // never reaches through it to a table behind. The log screen takes the wheel.
 func (m Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
-	if m.inputFor != inputNone {
+	if m.inputFor != inputNone || m.leaving {
 		return m, nil
 	}
 	if m.overlay == overlayHelp || m.overlay == overlayInfo {

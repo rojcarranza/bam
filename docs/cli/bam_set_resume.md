@@ -2,6 +2,14 @@
 
 Continue an interrupted or timed-out set run
 
+### Synopsis
+
+Continue an interrupted or timed-out set run under its own id: the runs that
+have a build are watched, and the ones that never started are triggered.
+When bam was stopped between sending a trigger and hearing Bamboo's answer,
+resume lists the plan's builds that could be that run's and asks which it is.
+Without a terminal it exits 2 and names them; answer with --build.
+
 ```
 bam set resume [set|id] [flags]
 ```
@@ -12,11 +20,13 @@ bam set resume [set|id] [flags]
   bam set resume
   bam set resume release
   bam set resume release-20260929T101500Z --var version=1.4.0
+  bam set resume release --build PROJ-BUILD-482
 ```
 
 ### Options
 
 ```
+      --build string         for a run whose trigger went unanswered: the key of the build to watch, or new to start one
       --file string          the train file of a file set, when it has moved since the run
       --force[=true|false]   take over the lock of a set run on another computer that is gone
   -h, --help[=true|false]    help for resume

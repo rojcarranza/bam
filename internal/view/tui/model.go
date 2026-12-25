@@ -72,6 +72,7 @@ const (
 	overlayConfirm
 	overlayInfo // :stats and H: read-only text under a title
 	overlayPreset
+	overlayUnsent // which build an unanswered trigger started
 )
 
 var tabOrder = []focus{focusBuilds, focusStages, focusTree}
@@ -95,6 +96,10 @@ type Model struct {
 	// when bubbletea returns because its context was cancelled — which can
 	// happen without any key reaching quit — no goroutine outlives the UI.
 	ctx context.Context
+
+	life    *lifetime
+	leaving bool // quitting, once Bamboo has answered
+	unsent  app.UnansweredRun
 
 	width, height int
 
@@ -612,7 +617,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.setGen++
 		return m, loadSetCmd(m.baseCtx(), m.svc, m.setView.info.Name, m.setGen)
 	case switchServerMsg:
-		return m.switchServer(msg.Alias)
+		return m.finishSwitch(msg.Alias)
 	case trainStartedMsg:
 		return m.handleTrainStarted(msg)
 	case setDryMsg:
@@ -696,6 +701,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 // handleKey notes the key for Home's idle cut-off, then dispatches it.
 func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	if m.leaving {
+		return m.leavingKey(msg)
+	}
 	// A terminal may deliver several typed characters in one message (a fast
 	// typist over ssh, a paste outside bracketed paste). Outside a text field
 	// they are keys, so each one is handled on its own, in order; once one of
@@ -1091,6 +1099,8 @@ func (m Model) chooseOverlay() (tea.Model, tea.Cmd) {
 	case overlayProjects:
 		m.overlay = overlayNone
 		return m.setProject(it.Value)
+	case overlayUnsent:
+		return m.answerUnsent(it.Value)
 	case overlayBranches:
 		m.overlay = overlayNone
 		m.leaveBuild()
@@ -2120,37 +2130,6 @@ func (m Model) back() (tea.Model, tea.Cmd) {
 // switchServerMsg finishes a server switch once a train that was running
 // has ended.
 type switchServerMsg struct{ Alias string }
-
-// quit cancels the watch on the way out. Cancelling a watch never stops the
-// build; only bam build cancel does. A train running in this window is asked
-// about first: quitting ends its watching and leaves its record interrupted.
-func (m Model) quit() (tea.Model, tea.Cmd) {
-	if m.train.running() {
-		set := m.train.set
-		return m.ask(set+" is running in this window. Quit and stop watching it? Its builds keep running; continue with U or bam set resume.",
-			func(m Model) (tea.Model, tea.Cmd) {
-				// End the train's context, then wait for its channel to
-				// close: by then it has written its record interrupted and
-				// released its lock, so nothing is left half-done on disk.
-				ch := m.train.ch
-				m.train.end()
-				m.stopWatch()
-				m.stopTree()
-				m.stopTreePreview()
-				m.stopFollow()
-				return m, func() tea.Msg {
-					for range ch {
-					}
-					return tea.Quit()
-				}
-			})
-	}
-	m.stopWatch()
-	m.stopTree()
-	m.stopTreePreview()
-	m.stopFollow()
-	return m, tea.Quit
-}
 
 func (m *Model) stopWatch() {
 	if m.watchCancel != nil {

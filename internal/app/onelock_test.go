@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"testing"
 	"time"
@@ -286,4 +287,74 @@ func TestForceFreesEveryLockAnOlderReleaseLeft(t *testing.T) {
 	l.Release()
 	st, _ := s.LockOfTrain("/src/app", "release")
 	require.Equal(t, LockFree, st)
+}
+
+// shells are a Git Bash bam and a WSL bam on one repository folder: each keeps
+// its own state folder, and the two need not name the computer alike.
+func shells(t *testing.T) (repo string, gitBash, wsl *SetStore) {
+	t.Helper()
+	repo = t.TempDir()
+	require.NoError(t, os.Mkdir(filepath.Join(repo, ".git"), 0o755))
+	bam := func(host string, pid int) *SetStore {
+		return &SetStore{Dir: t.TempDir(), Host: func() (string, error) { return host, nil }, PID: func() int { return pid },
+			RepoLock: true}
+	}
+	return repo, bam("LAPTOP", 1), bam("laptop", 2)
+}
+
+// Intent: a train run from Git Bash and the same repository's train run from
+// WSL never both trigger builds: not with --force either, and the other side's
+// screen says it runs.
+func TestForceLeavesTheOtherShellsTrain(t *testing.T) {
+	repo, gitBash, wsl := shells(t)
+	at := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	_, held, err := gitBash.lockRun(repo, "release", NewSetID("release", at), false, at)
+	require.NoError(t, err)
+	defer held.Release()
+
+	_, _, err = wsl.lockRun(repo, "release", NewSetID("release", at), true, at)
+	require.Equal(t, errs.KindUsage, errs.KindOf(err))
+	st, by := wsl.LockOfTrain(repo, "release")
+	require.Equal(t, LockLive, st)
+	require.Equal(t, 1, by.PID)
+
+	held.Release()
+	st, _ = wsl.LockOfTrain(repo, "release")
+	require.Equal(t, LockFree, st)
+}
+
+// Intent: a dead bam's lock never blocks, also one the other shell's bam left
+// in the repository under another spelling of the computer's name.
+func TestTheOtherShellsDeadLockDoesNotBlock(t *testing.T) {
+	repo, _, wsl := shells(t)
+	left := filepath.Join(repo, ".git", "bam-train-release.lock")
+	require.NoError(t, os.WriteFile(left, []byte(`{"pid":9,"host":"LAPTOP","os_lock":true}`), 0o600))
+	at := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	_, l, err := wsl.lockRun(repo, "release", NewSetID("release", at), false, at)
+	require.NoError(t, err)
+	l.Release()
+	require.NoFileExists(t, left)
+}
+
+// Intent: a lock never stops a run that could go ahead: resuming a run whose
+// repository was deleted must not create the folder again, and a folder that
+// takes no lock file runs as before.
+func TestARepositoryThatTakesNoLockStillRuns(t *testing.T) {
+	_, gitBash, _ := shells(t)
+	at := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	gone := filepath.Join(t.TempDir(), "gone")
+	_, l, err := gitBash.lockRun(gone, "release", NewSetID("release", at), false, at)
+	require.NoError(t, err)
+	l.Release()
+	require.NoDirExists(t, gone)
+
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("this account writes in a read-only folder")
+	}
+	fixed := t.TempDir()
+	require.NoError(t, os.Chmod(fixed, 0o500))
+	t.Cleanup(func() { _ = os.Chmod(fixed, 0o700) })
+	_, l, err = gitBash.lockRun(fixed, "release", NewSetID("release", at.Add(time.Minute)), false, at)
+	require.NoError(t, err)
+	l.Release()
 }

@@ -252,6 +252,11 @@ Git Bash and WSL can save into these shared files at the same time: one waits fo
 A bam that cannot get its turn within five seconds saves nothing and says `cannot write` with the file's name.
 Both need a bam that does this; an older one on either side can still overwrite the other's change.
 
+A train also runs from one side at a time: while `bam set run` in one shell works on a repository folder, the same train from the other shell stops with `set run in progress` and triggers nothing.
+For this bam keeps a lock file in the folder while the train runs, in `.git/`, or beside your files where `.git` is not a folder, as in a linked worktree.
+Both sides need a bam that does this.
+Each side still keeps its own run records, so `set status`, `set resume` and `set rerun` see only the runs started on that side.
+
 Logins stay per environment: run `bam login` in each one, and give the server the same alias everywhere (for example `work`) so presets that name a `server` resolve. Files under `/mnt/c` cannot be made private from WSL, so keep secrets out of the presets files and use `${ENV}` references.
 
 ## 2. Re-run with the last build's variables, changed

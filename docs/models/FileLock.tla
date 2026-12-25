@@ -1,6 +1,9 @@
 ------------------------------ MODULE FileLock ------------------------------
 (* The lock every bam takes around a train and around a file it reads and    *)
-(* then writes (internal/filelock), one file-system call at a time.          *)
+(* then writes (internal/filelock), one file-system call at a time. Git Bash *)
+(* and WSL name a train's lock in their own state folders apart, so the one  *)
+(* they share is the lock in the repository's folder                         *)
+(* (internal/app/setstore.go, addRepoLock).                                  *)
 (*                                                                          *)
 (* Rules:                                                                   *)
 (*   OneHolder    at most one bam holds a lock;                             *)

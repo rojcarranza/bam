@@ -127,6 +127,10 @@ type SetStore struct {
 	// about a lock an older release left; nil counts every process as alive,
 	// so no such lock is taken for stale.
 	Alive func(pid int) bool
+	// RepoLock also locks a train inside its repository's folder, set on
+	// Windows and WSL: Git Bash and WSL keep separate Dirs and name one folder
+	// by different paths, and the folder is all they share.
+	RepoLock bool
 }
 
 func (s *SetStore) path(id string) string { return filepath.Join(s.Dir, id+".json") }
@@ -356,10 +360,16 @@ func (s *SetStore) Lock(names []string, force bool, now time.Time) (*SetLock, er
 	return l, nil
 }
 
+// lockData is what a lock file this bam holds says.
+func (s *SetStore) lockData(now time.Time) ([]byte, error) {
+	host, _ := s.Host()
+	return json.Marshal(lockInfo{PID: s.PID(), Host: host, Since: now, OSLock: true})
+}
+
 func (s *SetStore) add(l *SetLock, name string, force bool, now time.Time) error {
 	p := s.lockPath(name)
 	host, _ := s.Host()
-	data, err := json.Marshal(lockInfo{PID: s.PID(), Host: host, Since: now, OSLock: true})
+	data, err := s.lockData(now)
 	if err != nil {
 		return err
 	}
@@ -371,7 +381,7 @@ func (s *SetStore) add(l *SetLock, name string, force bool, now time.Time) error
 				force = false // once
 				continue
 			}
-			return inProgress(p, held, "wait for it to finish, or stop that bam")
+			return inProgress(p+" is held", held, "wait for it to finish, or stop that bam")
 		}
 		if err != nil {
 			return err
@@ -380,7 +390,7 @@ func (s *SetStore) add(l *SetLock, name string, force bool, now time.Time) error
 		said, err := f.Read()
 		if err == nil && json.Unmarshal(said, &held) == nil && !force && s.blocks(held, host) {
 			f.Close()
-			return inProgress(p, held, "pass --force if that process is gone")
+			return inProgress(p+" is held", held, "pass --force if that process is gone")
 		}
 		if !f.Current() {
 			f.Close() // an older release replaced the file while bam looked
@@ -413,9 +423,9 @@ func readLockInfo(p string) (lockInfo, error) {
 	return info, json.Unmarshal(data, &info)
 }
 
-func inProgress(p string, held lockInfo, try string) error {
+func inProgress(why string, held lockInfo, try string) error {
 	return errs.Usagef("set run in progress (pid %d on %s, since %s)", held.PID, held.Host, held.Since.Local().Format("15:04")).
-		WithWhy(p + " is held").WithTry(try)
+		WithWhy(why).WithTry(try)
 }
 
 // Release removes the lock files and drops their locks. It is safe to call
@@ -440,17 +450,71 @@ func (s *SetStore) lockTrain(repo, set string, force bool, now time.Time) (*SetL
 	for {
 		p, held, ok := s.olderHolder(repo, set)
 		if !ok {
-			return l, nil
+			break
 		}
 		if !force {
 			l.Release()
-			return nil, inProgress(p, held, "pass --force if that process is gone")
+			return nil, inProgress(p+" is held", held, "pass --force if that process is gone")
 		}
 		if err := os.Remove(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			l.Release()
 			return nil, err
 		}
 	}
+	if err := s.addRepoLock(l, repo, set, now); err != nil {
+		l.Release()
+		return nil, err
+	}
+	return l, nil
+}
+
+// repoLockWait is long enough for filelock to tell a folder that refuses the
+// lock file from a lock somebody holds.
+const repoLockWait = time.Second
+
+// repoLockPath is the lock of repo's train set inside the folder itself, out
+// of sight in .git where that is a folder. There is none without RepoLock, or
+// for a run whose folder is gone, which a lock must not create again.
+func (s *SetStore) repoLockPath(repo, set string) (string, bool) {
+	if fi, err := os.Stat(repo); !s.RepoLock || err != nil || !fi.IsDir() {
+		return "", false
+	}
+	git := filepath.Join(repo, ".git")
+	if fi, err := os.Stat(git); err == nil && fi.IsDir() {
+		return filepath.Join(git, "bam-train-"+set+".lock"), true
+	}
+	return filepath.Join(repo, ".bam-train-"+set+".lock"), true
+}
+
+// addRepoLock takes the lock in repo's folder. Only the operating system's
+// answer counts, never what the file says or --force: the two sides may name
+// this computer differently, and a free lock means its holder is gone.
+func (s *SetStore) addRepoLock(l *SetLock, repo, set string, now time.Time) error {
+	p, ok := s.repoLockPath(repo, set)
+	if !ok {
+		return nil
+	}
+	data, err := s.lockData(now)
+	if err != nil {
+		return err
+	}
+	f, err := filelock.Acquire(p, repoLockWait)
+	switch {
+	case errors.Is(err, filelock.ErrBusy):
+		held, _ := readLockInfo(p)
+		return inProgress(p+" is held by a bam that keeps its state elsewhere, such as one in Git Bash or WSL",
+			held, "wait for it to finish, or stop that bam")
+	case filelock.Optional(err):
+		return nil
+	case err != nil:
+		return err
+	}
+	if err := f.Write(data); err != nil {
+		f.Release()
+		return fmt.Errorf("write %s: %w", p, err)
+	}
+	l.locks = append(l.locks, f)
+	return nil
 }
 
 // olderHolder finds a run of repo's train that an older release holds.

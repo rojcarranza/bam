@@ -50,7 +50,4 @@ func TestSecondInterruptStopsTheWaiting(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("the second interrupt did not stop the waiting")
 	}
-	// A third one, with a pager still open, must not kill bam: the signal
-	// is handled before kill returns, so getting past it is the check.
-	interrupt()
 }

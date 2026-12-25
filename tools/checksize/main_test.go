@@ -10,7 +10,7 @@ import (
 )
 
 // The owner's ask: a 1,000-line limit per code file. A code file over 1,000 lines fails unless
-// .baseline-long-files lists it, and a listed file may shrink but never grow.
+// .long-files lists it, and a listed file may shrink but never grow.
 
 type repo struct {
 	t    *testing.T
@@ -105,7 +105,7 @@ func TestListedFileMayShrinkButNeverGrow(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newRepo(t)
-			r.write(".baseline-long-files", list)
+			r.write(".long-files", list)
 			r.write("internal/view/tui/board.go", goFile(tc.lines))
 			code, out := r.check()
 			if code != tc.code || out != tc.want {

@@ -16,8 +16,7 @@ Windows is not covered here.
 | gopls | Go language server for your editor | recommended |
 | goreleaser v2 | release builds (`make release`, `goreleaser build --snapshot`) | only for release work |
 | GitHub CLI (`gh`) and `gh-axi` | pull requests and issues (`gh-axi` for all GitHub work; `gh` only signs in) | optional |
-| baseline (in `~/.baseline`, Python 3.9+) | the push gate `baseline gate` and the pre-push hook (see Before you push); `baseline doctor` checks it | yes |
-| shellcheck | a `baseline lint` step for `scripts/` and `docs/demos/` | yes |
+| shellcheck | `make check` runs it on `scripts/` and `docs/demos/` | yes |
 
 The project uses no Docker, no database and no cgo.
 
@@ -95,7 +94,7 @@ sudo apt update
 sudo apt install -y git make curl tar build-essential
 ```
 
-`build-essential` provides the C compiler that `go test -race` (part of the gate's tests and the nightly suite) needs; without it Go stops with `go: -race requires cgo`.
+`build-essential` provides the C compiler that `go test -race` (run before every push and in `make nightly`) needs; without it Go stops with `go: -race requires cgo`.
 
 ### 2. Go from go.dev
 
@@ -219,12 +218,12 @@ Also used later:
 | Command | What it does |
 | --- | --- |
 | `make build` | builds `bin/bam` inside the clone instead of installing it |
-| `make lint` | golangci-lint, which also checks gofmt/goimports formatting and runs go vet for the packages it loads; `baseline gate` fails on any new finding |
-| `gofmt -l .` | prints every .go file that needs formatting, including the `e2e` build tag that lint skips; `baseline gate` fails if the list is not empty |
+| `make lint` | golangci-lint, which also checks gofmt/goimports formatting and runs go vet for the packages it loads; `make check` runs it |
+| `gofmt -l .` | prints every .go file that needs formatting, including the `e2e` build tag that lint skips; `make check` fails if the list is not empty |
 | `go test -race ./...` | tests with the race detector |
 | `make check-fixtures` | fails if any test fixture names a real host |
-| `make check-size` | fails if a code file is over 1,000 lines and not on `.baseline-long-files`, or a listed file grew; a listed file may shrink |
-| `make docs` | regenerates the command reference in `docs/cli/`; `baseline gate` fails if it is stale |
+| `make check-size` | fails if a code file is over 1,000 lines and not on `.long-files`, or a listed file grew; a listed file may shrink |
+| `make docs` | regenerates the command reference in `docs/cli/`; `make check` fails if it is stale |
 | `make stub` | serves a fake Bamboo from the fixtures, so bam can be driven without a server (see below) |
 | `make record ARGS='-target provision'` | records scrubbed fixtures from your own Bamboo (see below) |
 | `make e2e ARGS='-target smoke'` | end-to-end test against a real Bamboo |
@@ -233,12 +232,8 @@ Also used later:
 
 ### Before you push
 
-Pushes go to `origin` once `baseline gate` has passed on the committed tree.
-The gate runs `baseline lint` and then `baseline tests`, the race-enabled tests
-a change reaches. `baseline lint` runs the `lint_steps` in
-`.baseline/profile.json` (golangci-lint, gofmt, shellcheck, the fixture guard,
-the demo GIF check, a fresh `docs/cli` and a Linux vet and build) and its own
-checks, such as the 1,000-line code file limit. There is no GitHub Actions CI.
+Pushes go to `origin`. There is no GitHub Actions CI, so the checks run on your
+machine.
 
 Turn on the pre-push hook once per clone:
 
@@ -249,21 +244,18 @@ git config core.hooksPath .githooks
 Then, for each push, commit and run:
 
 ```bash
-make quick                  # format, lint, build
-baseline gate               # refuses uncommitted changes; a pass records the tree
-git push origin <branch>
+go test -race ./...         # the tests; the hook does not run them
+git push origin <branch>    # the hook runs make check first
 ```
 
-The hook refuses a push to another remote, a branch not named `<type>/<topic>`,
-and a commit the gate has not passed. Open the pull request after the push.
+The hook refuses a push to another remote or to a branch not named
+`<type>/<topic>`. It then runs `make check` on a clean checkout of each pushed
+commit and refuses the push if that fails. It skips the check for a deleted
+branch, a `tmp/` branch and a commit already on origin's default branch.
 
-To run parts of the gate by hand:
-
-```bash
-baseline tests              # only the tests the change reaches
-baseline lint .             # every lint step and search
-make nightly                # the full suite with -race, as run nightly on main
-```
+`make check` runs golangci-lint, gofmt, shellcheck, the fixture guard, the demo
+GIF check, a fresh `docs/cli`, a Linux vet and build, and the 1,000-line code
+file limit. Run it by hand at any time. `make nightly` runs the full suite.
 
 ## Releasing
 
@@ -358,6 +350,6 @@ Prepare before you record:
 | `go` downloads fail behind a proxy | set `HTTPS_PROXY`, or `GOPROXY=direct` if your network blocks proxy.golang.org |
 | `make` reports "missing separator" | a Makefile recipe line lost its leading tab; recipe lines must start with a tab, not spaces |
 | `go version` shows a different Go than you installed | two Go installs; `command -v go` tells you which one wins, and PATH order decides. Remove the one you do not want |
-| `baseline gate` fails at `step:docs` | the command reference is stale; run `make docs` and commit the result |
+| `make check` fails after `make docs` | the command reference is stale; run `make docs` and commit the result |
 | `gh` asks for credentials | run `gh auth login` once per machine |
 | `goreleaser` leaves a `dist/` directory | expected; `dist/` is in `.gitignore`. `--clean` rebuilds it from scratch |

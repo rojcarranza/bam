@@ -1,8 +1,58 @@
 #!/bin/sh
-# baseline shim: the hook itself lives in the baseline copy on this computer.
-hook="${BASELINE_HOME:-$HOME/.baseline}/hooks/pre-push"
-if [ ! -x "$hook" ]; then
-  echo "baseline: $hook is missing. Run: baseline doctor" >&2
+# Refuses a push to any remote but origin and any branch not named <type>/<topic>,
+# then runs `make check` on each new commit being pushed.
+# Git passes the remote name as $1 and one line per ref on stdin.
+[ "$1" = origin ] || {
+  echo "pre-push: push to '$1' refused; push to origin." >&2
   exit 1
-fi
-exec "$hook" "$@"
+}
+pattern='^refs/heads/(feat|fix|chore|test|refactor|docs|perf|ci|build|inf|tmp)/[a-z0-9][a-z0-9._-]*$'
+zero=0000000000000000000000000000000000000000
+
+# Commits already on origin's default branch have nothing new to check.
+on_default_branch() {
+  git merge-base --is-ancestor "$1" refs/remotes/origin/HEAD 2>/dev/null ||
+    git merge-base --is-ancestor "$1" refs/remotes/origin/main 2>/dev/null
+}
+
+status=0
+commits=
+while read -r _ local_sha remote_ref _; do
+  [ "$local_sha" = "$zero" ] && continue
+  if ! printf '%s\n' "$remote_ref" | grep -Eq "$pattern"; then
+    echo "pre-push: branch '$remote_ref' must be named <type>/<topic> (feat, fix, chore, test, refactor, docs, perf, ci, build, inf or tmp)" >&2
+    status=1
+    continue
+  fi
+  # A tmp/ branch is a throwaway that only asks for checks elsewhere.
+  case "$remote_ref" in refs/heads/tmp/*) continue ;; esac
+  on_default_branch "$local_sha" && continue
+  case " $commits " in *" $local_sha "*) continue ;; esac
+  commits="$commits $local_sha"
+done
+[ "$status" = 0 ] || exit 1
+[ -n "$commits" ] || exit 0
+
+# git points GIT_DIR and friends at this clone while a hook runs; left set, the git
+# commands in the checks and their tests would act on it instead of their own folder.
+# shellcheck disable=SC2046
+unset $(git rev-parse --local-env-vars)
+
+# Each commit is checked out on its own, so uncommitted files can neither pass nor fail a push.
+scratch=$(mktemp -d) || exit 1
+tree=$scratch/tree
+cleanup() {
+  git worktree remove --force "$tree" >/dev/null 2>&1
+  rm -rf "$scratch"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+for commit in $commits; do
+  echo "pre-push: make check on $commit" >&2
+  if ! git worktree add --quiet --detach "$tree" "$commit" >&2 ||
+    ! make --no-print-directory -C "$tree" check >&2; then
+    echo "pre-push: push refused; 'make check' did not pass on $commit." >&2
+    exit 1
+  fi
+  git worktree remove --force "$tree" || exit 1
+done

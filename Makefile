@@ -1,7 +1,7 @@
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -X github.com/rojcarranza/bam/internal/cli.version=$(VERSION)
 
-.PHONY: build install test lint quick unit nightly e2e record check-fixtures check-size docs stub release demos demos-seed demo check-demos
+.PHONY: build install test lint check quick unit nightly e2e record check-fixtures check-size docs stub release demos demos-seed demo check-demos
 
 build:
 	go build -ldflags "$(LDFLAGS)" -o bin/bam ./cmd/bam
@@ -15,7 +15,21 @@ test:
 lint:
 	golangci-lint run
 
-# The quick check a crewmate runs before pushing: format, lint and build.
+# Every lint step and the size limit; .githooks/pre-push runs it on the commits being pushed.
+check: export GOTOOLCHAIN = local
+check:
+	golangci-lint run
+	gofmt -l . | (! grep .)
+	shellcheck -f gcc scripts/*.sh docs/demos/*.sh
+	$(MAKE) check-fixtures
+	$(MAKE) check-demos
+	$(MAKE) docs
+	git status --porcelain docs/cli | (! grep .)
+	CGO_ENABLED=0 GOOS=linux go vet ./...
+	CGO_ENABLED=0 GOOS=linux go test -run '^$$' -exec true ./...
+	$(MAKE) check-size
+
+# Format, lint and build only, for use while working.
 quick:
 	gofmt -l . | (! grep .)
 	golangci-lint run

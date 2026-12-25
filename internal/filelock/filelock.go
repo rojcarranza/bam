@@ -62,7 +62,7 @@ func Acquire(path string, wait time.Duration) (*Lock, error) {
 			refusing, others = time.Time{}, true
 		case refusing.IsZero():
 			refusing = time.Now()
-		case time.Since(refusing) > refused:
+		case !others && time.Since(refusing) > refused:
 			return nil, err
 		}
 		if time.Since(start) > wait {

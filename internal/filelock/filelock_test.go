@@ -70,8 +70,8 @@ func TestATakerTakesTheFileThatIsThereNow(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "release.lock")
 	holder, err := Acquire(path, 0)
 	require.NoError(t, err)
-	opened = func() error { holder.Release(); return nil }
 	restore := opened
+	opened = func() error { holder.Release(); return nil }
 	t.Cleanup(func() { opened = restore })
 	l, err := Acquire(path, Wait)
 	require.NoError(t, err)
@@ -155,4 +155,24 @@ func TestDoRunsWhereTheFileSystemHasNoLocks(t *testing.T) {
 	ran := false
 	require.NoError(t, Do(Wait, func() error { ran = true; return nil }, filepath.Join(t.TempDir(), "config.yaml")))
 	require.True(t, ran)
+}
+
+// Intent: at most one bam holds a lock: refusals that last after a busy
+// answer end as a busy lock, never as a folder to write in without it.
+func TestLastingRefusalsAfterABusyAnswerStayBusy(t *testing.T) {
+	restore, was, is := opened, refused, passing
+	t.Cleanup(func() { opened, refused, passing = restore, was, is })
+	refused = 20 * time.Millisecond
+	errLasting := errors.New("the file is open elsewhere")
+	passing = func(err error) bool { return errors.Is(err, errLasting) }
+	busy := false
+	opened = func() error {
+		if !busy {
+			busy = true
+			return ErrBusy
+		}
+		return errLasting
+	}
+	_, err := Acquire(filepath.Join(t.TempDir(), "release.lock"), 4*refused)
+	require.ErrorIs(t, err, ErrBusy)
 }

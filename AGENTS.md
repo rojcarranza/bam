@@ -19,7 +19,7 @@ This rule is load-bearing: it keeps a second CI provider to one new package and 
 
 | Package | Role |
 | --- | --- |
-| `atomicfile` | `Write`: temp file + rename, so readers and concurrent bam processes never see a half-written state, cache, config or token file |
+| `atomicfile` | `Write`: temp file + rename, so readers and concurrent bam processes never see a half-written state, cache, config or token file; read such a file with `Read`, never `os.ReadFile`, since Windows refuses to open a file in the moment it is being replaced |
 | `filelock` | the operating-system lock (flock, LockFileEx) held for a train and from the read to the write of a saved file, so concurrent bam processes lose no change |
 | `usage` | the private tally of commands run, one file of command names and counts by day; `cli` writes it after each command and reads it for `bam usage`; it never sees arguments |
 | `errs` | error `Kind` (usage/config/auth/bamboo/timeout) + What/Why/Try; sentinels `ErrNotFound`, `ErrUnsupported` |

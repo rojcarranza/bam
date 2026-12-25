@@ -5,8 +5,14 @@ import (
 	"errors"
 )
 
-// ErrNotSent marks a write that never left: its interrupt came first.
+// ErrNotSent marks a write that never reached Bamboo: an interrupt came first
+// or no connection could be made. Sending it again cannot do it twice.
 var ErrNotSent = errors.New("nothing was sent")
+
+// ErrNoAnswer marks a write that was sent and whose outcome is unknown: the
+// connection broke, or something in front of Bamboo answered in its place.
+// Sending it again could do it twice.
+var ErrNoAnswer = errors.New("the answer from Bamboo was lost")
 
 type retryUntilKey struct{}
 

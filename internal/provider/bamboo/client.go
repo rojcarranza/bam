@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"math/rand/v2"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"sort"
 	"strconv"
@@ -184,7 +185,10 @@ func (c *Client) do(ctx context.Context, r request) ([]byte, error) {
 	var lastStatus int
 	var lastBody []byte
 	for attempt := 1; attempt <= maxAttempts; attempt++ {
-		status, body, header, err := c.once(ctx, r)
+		connected := false
+		status, body, header, err := c.once(httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
+			GotConn: func(httptrace.GotConnInfo) { connected = true },
+		}), r)
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
@@ -192,10 +196,10 @@ func (c *Client) do(ctx context.Context, r request) ([]byte, error) {
 			var redir *crossOriginRedirectError
 			if errors.As(err, &redir) {
 				return nil, errs.Bamboof("%s", redir.Error()).
-					WithTry("use the final URL in your server config").Wrap(err)
+					WithTry("use the final URL in your server config").Wrap(outcome(r.method, connected, err))
 			}
 			return nil, errs.Bamboof("cannot reach %s", c.base.Host).
-				WithWhy("check the URL, your network and any VPN").Wrap(err)
+				WithWhy("check the URL, your network and any VPN").Wrap(outcome(r.method, connected, err))
 		}
 		if status >= 200 && status < 300 {
 			return body, nil
@@ -219,6 +223,19 @@ func (c *Client) do(ctx context.Context, r request) ([]byte, error) {
 		}
 	}
 	return nil, c.statusError(r, lastStatus, lastBody)
+}
+
+// outcome marks the failure of a write by whether Bamboo may have taken it.
+// Only a write that never got a connection certainly was not: one that did may
+// have gone out, even when a later redirect or resend then failed to connect.
+func outcome(method string, connected bool, err error) error {
+	if method == http.MethodGet || method == http.MethodHead {
+		return err
+	}
+	if !connected {
+		return fmt.Errorf("%w: %w", provider.ErrNotSent, err)
+	}
+	return fmt.Errorf("%w: %w", provider.ErrNoAnswer, err)
 }
 
 func (c *Client) once(ctx context.Context, r request) (int, []byte, http.Header, error) {
@@ -317,7 +334,13 @@ func (c *Client) statusError(r request, status int, body []byte) error {
 	case status == http.StatusNotFound:
 		return errs.Bamboof("not found: %s", r.path).Wrap(cause)
 	case status >= 500:
-		return errs.Bamboof("Bamboo server error %d from %s", status, host).Wrap(cause)
+		e := errs.Bamboof("Bamboo server error %d from %s", status, host).Wrap(cause)
+		// From 502 up, a proxy or load balancer answers in Bamboo's place,
+		// possibly after Bamboo took the write.
+		if status >= http.StatusBadGateway && r.method != http.MethodGet && r.method != http.MethodHead {
+			_ = e.Wrap(fmt.Errorf("%w: %w", provider.ErrNoAnswer, cause))
+		}
+		return e
 	default:
 		e := errs.Bamboof("Bamboo rejected the request (%d)", status).Wrap(cause)
 		if msg := bambooMessage(body); msg != "" {

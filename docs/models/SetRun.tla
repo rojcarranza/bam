@@ -1,6 +1,7 @@
 ------------------------------ MODULE SetRun ------------------------------
 (* One recorded set run (a "release train") shared by several bam          *)
-(* processes and one Bamboo, under interrupts, kills and lost requests.    *)
+(* processes and one Bamboo, under interrupts, kills, lost requests and a  *)
+(* network that fails.                                                     *)
 (*                                                                         *)
 (* Rules checked:                                                          *)
 (*   OneBuildPerRun  A run of a train starts one build, however often bam  *)
@@ -14,10 +15,21 @@
 (*                   once.                                                 *)
 (*   Done            A successful train is never reopened by a stale copy  *)
 (*                   of its record.                                        *)
+(*   FailedMeansFailed                                                     *)
+(*                   A run is recorded failed only when its build failed,  *)
+(*                   Bamboo refused to start it or its preset timeout ran  *)
+(*                   out, never because bam could not reach Bamboo or lost *)
+(*                   an answer.                                            *)
 (*                                                                         *)
 (* Code covered: internal/app/sets.go (RunSet, ResumeSet, RerunSet,        *)
-(* continueSet, setRun.trigger, setRun.restartRun), internal/app/send.go,  *)
+(* continueSet), internal/app/setstart.go (setRun.trigger,                 *)
+(* setRun.restartRun), internal/app/setlost.go, internal/app/send.go,      *)
 (* internal/app/restart.go (Restart), internal/app/unsent.go.              *)
+(*                                                                         *)
+(* Outside this spec: a preset timeout, which has no step here.            *)
+(*                                                                         *)
+(* GiveUp stands for Bamboo staying out of reach for the whole wait; an    *)
+(* outage shorter than that changes nothing and has no step of its own.    *)
 (*                                                                         *)
 (* The constants in CAPITALS are break checks: FALSE takes one safeguard   *)
 (* out, and the rule it keeps must then fail.                              *)
@@ -33,11 +45,14 @@ CONSTANTS
   MaxDropped,      \* requests that never reach Bamboo
   MaxOther,        \* builds of a run's plan that somebody else started
   MaxReruns,       \* rerun --failed commands
+  MaxLost,         \* times bam gives up on an unreachable Bamboo or an answer
   RELOAD,          \* refuse when the record changed before the lock was held
   NOTE_FIRST,      \* save "trigger sent" before sending; look the build up later
   COUNT_UNKNOWN,   \* a restart with no answer stays counted
   LOCKED,          \* the lock
-  GATED            \* a stage starts only after looking at the ones before
+  GATED,           \* a stage starts only after looking at the ones before
+  AWAY_STOPS,      \* an unreachable Bamboo interrupts the run, not fails it
+  LOST_STOPS       \* a lost answer interrupts the run, not fails it
 
 VARIABLES rec, lock, pc, mine, at, bk, n, asked
 
@@ -57,7 +72,7 @@ Init ==
   /\ mine = [b \in Bams |-> EmptyRec]
   /\ at = [b \in Bams |-> NoRequest]
   /\ bk = <<>>                 \* every build Bamboo started, in order
-  /\ n = [stops |-> 0, crashes |-> 0, bad |-> 0, refused |-> 0, dropped |-> 0, other |-> 0]
+  /\ n = [stops |-> 0, crashes |-> 0, bad |-> 0, refused |-> 0, dropped |-> 0, other |-> 0, lost |-> 0]
   /\ asked = 0                 \* rerun --failed commands that began
 
 Working(b) == pc[b] \in {"work", "await", "awaitRestart"}
@@ -236,6 +251,35 @@ Crash(b) ==   \* no last save; the dead process's lock is taken over later
   /\ pc' = [pc EXCEPT ![b] = "idle"]
   /\ UNCHANGED <<rec, mine, at, bk, asked>>
 
+Leave(b, m) == /\ Save(b, m) /\ Free(b) /\ pc' = [pc EXCEPT ![b] = "idle"]
+
+(* Bamboo stays out of reach while bam reads a build or cannot send.       *)
+GiveUp(b, r) ==
+  /\ pc[b] = "work" /\ mine[b].status = "running" /\ n.lost < MaxLost
+  /\ r \in Allowed(b) /\ ~Settled(mine[b], r)
+  /\ n' = [n EXCEPT !.lost = @ + 1]
+  /\ IF AWAY_STOPS
+     THEN Leave(b, [mine[b] EXCEPT !.status = "interrupted"])
+     ELSE /\ Save(b, [mine[b] EXCEPT !.end[r] = "bad", !.due[r] = FALSE])
+          /\ UNCHANGED <<lock, pc>>
+  /\ UNCHANGED <<at, bk, asked>>
+
+(* The answer to a trigger or restart is lost without an interrupt, whether *)
+(* or not Bamboo took the request.                                         *)
+LoseAnswer(b) ==
+  /\ pc[b] \in {"await", "awaitRestart"} /\ n.lost < MaxLost
+  /\ n' = [n EXCEPT !.lost = @ + 1]
+  /\ LET r == at[b].run IN
+     IF LOST_STOPS
+     THEN LET m == IF pc[b] = "awaitRestart" /\ ~COUNT_UNKNOWN
+                   THEN [mine[b] EXCEPT !.due[r] = TRUE]
+                   ELSE mine[b]
+          IN Leave(b, [m EXCEPT !.status = "interrupted"])
+     ELSE /\ Save(b, [mine[b] EXCEPT !.end[r] = "bad", !.sent[r] = FALSE])
+          /\ pc' = [pc EXCEPT ![b] = "work"]
+          /\ UNCHANGED lock
+  /\ UNCHANGED <<at, bk, asked>>
+
 SomebodyElseBuilds(r) ==
   /\ n.other < MaxOther
   /\ bk' = Append(bk, [run |-> r, state |-> "running", restarts |-> 0, other |-> TRUE])
@@ -254,8 +298,9 @@ Next ==
   \/ \E b \in Bams :
        \/ Run(b) \/ Load(b) \/ LockAndGo(b) \/ Refused(b)
        \/ Answer(b) \/ RestartAnswer(b) \/ Finish(b) \/ Stop(b) \/ Crash(b)
+       \/ LoseAnswer(b)
        \/ \E r \in Runs : \/ Send(b, r) \/ Adopt(b, r) \/ TriggerRefused(b, r)
-                          \/ Restart(b, r) \/ SeeEnd(b, r)
+                          \/ Restart(b, r) \/ SeeEnd(b, r) \/ GiveUp(b, r)
   \/ \E r \in Runs : SomebodyElseBuilds(r)
   \/ \E i \in 1..Len(bk) : BuildEnds(i)
 
@@ -275,6 +320,10 @@ StageOrder == \A r \in Runs : \A i \in Started(r) : \A q \in Runs :
 
 OneWorker == \A b, c \in Bams : Working(b) /\ Working(c) => b = c
 
+FailedMeansFailed == \A r \in Runs : rec.end[r] = "bad" =>
+                       \/ \E i \in Started(r) : bk[i].state = "bad"
+                       \/ n.refused > 0
+
 OneRestart == \A i \in 1..Len(bk) : bk[i].restarts <= asked
 
 Done == [][rec.status = "successful" => rec'.status = "successful"]_vars
@@ -282,5 +331,6 @@ Done == [][rec.status = "successful" => rec'.status = "successful"]_vars
 \* The good outcomes can happen: TLC must report each of these as violated.
 NeverSucceedsAfterStop == ~(rec.status = "successful" /\ n.stops > 0)
 NeverSucceedsAfterRerun == ~(rec.status = "successful" /\ asked > 0)
+NeverSucceedsAfterLost == ~(rec.status = "successful" /\ n.lost > 0)
 NeverSucceedsAfterCrash == ~(rec.status = "successful" /\ n.crashes > 0)
 =============================================================================

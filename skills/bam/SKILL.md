@@ -86,6 +86,8 @@ bam cancel PROJ-BUILD-483                                    # stop a queued or 
   `stopped`, `skipped`, `not_built`, `unknown`.
 - `bam set run NAME` runs a release train of presets in stages. It deploys several things
   in order: describe the stages (`bam set show NAME`) and get an explicit yes.
+  Exit 5 with a `bam set resume` hint means the train lost Bamboo, not that a build
+  failed: do not start the set again.
 
 ## When something is wrong
 

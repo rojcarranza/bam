@@ -6,7 +6,9 @@ Continue an interrupted or timed-out set run
 
 Continue an interrupted or timed-out set run under its own id: the runs that
 have a build are watched, and the ones that never started are triggered.
-When bam was stopped between sending a trigger and hearing Bamboo's answer,
+A run is also interrupted when Bamboo stayed out of reach for 10 minutes or
+its answer to a trigger or restart was lost.
+When a trigger went out and bam never got Bamboo's answer,
 resume lists the plan's builds that could be that run's and asks which it is.
 Without a terminal it exits 2 and names them; answer with --build.
 

@@ -283,6 +283,10 @@ type setRun struct {
 	// winding down cannot send a run_event after it.
 	sendMu sync.Mutex
 	ended  bool
+
+	// lost is why the set stops as interrupted: Bamboo stayed out of reach, or
+	// the answer to a write was lost. Only the stage loop touches it.
+	lost *errs.Error
 }
 
 func (r *setRun) send(ctx context.Context, e SetEvent) bool {
@@ -360,6 +364,10 @@ func (r *setRun) run(parent context.Context, from int) {
 		case !recorded:
 			r.finish(SetFailed)
 			return
+		case r.lost != nil:
+			r.finish(SetInterrupted)
+			r.send(parent, SetEvent{Type: SetError, Stage: i, Err: r.lost.WithTry("bam set resume " + r.rec.ID)})
+			return
 		case !ok:
 			r.finish(SetFailed)
 			r.send(ctx, SetEvent{Type: SetDone, Stage: i, State: provider.StateFailed, NoRerun: r.s.CannotRestart(ctx)})
@@ -402,7 +410,7 @@ func (r *setRun) stage(ctx context.Context, i int) (ok, recorded bool) {
 		switch step {
 		case stepEnded:
 			continue
-		case stepStopped:
+		case stepStopped, stepLost:
 			return false, true
 		case stepUnrecorded:
 			return false, false
@@ -414,10 +422,10 @@ func (r *setRun) stage(ctx context.Context, i int) (ok, recorded bool) {
 			results <- r.watchRun(stageCtx, i, j, run, key)
 		}(j, run, key)
 	}
-	if !r.collect(ctx, i, results, pending) {
+	if !r.collect(ctx, stageCtx, stop, i, results, pending) {
 		return false, false
 	}
-	if ctx.Err() != nil {
+	if ctx.Err() != nil || r.lost != nil {
 		return false, true
 	}
 	ok = true
@@ -432,126 +440,22 @@ func (r *setRun) stage(ctx context.Context, i int) (ok, recorded bool) {
 	return ok, true
 }
 
-// startStep is what starting one run of a stage led to.
-type startStep int
-
-const (
-	stepWatch      startStep = iota // the run has a build to watch
-	stepEnded                       // the run ended without one: its trigger or restart failed
-	stepStopped                     // the set was interrupted
-	stepUnrecorded                  // the record could not be written; set_error is out
-)
-
-// start restarts or triggers run j of stage i as needed and returns the
-// build key to watch.
-func (r *setRun) start(ctx context.Context, i, j int) (string, startStep) {
-	rec := &r.rec.Stages[i].Runs[j]
-	key := rec.BuildKey
-	if rec.Phase() == RunRestartDue {
-		if step := r.restartRun(ctx, i, j); step != stepWatch {
-			return "", step
-		}
-	}
-	if key != "" {
-		return key, stepWatch
-	}
-	return r.trigger(ctx, i, j)
-}
-
-// restartRun has Bamboo restart the recorded build of run j of stage i.
-func (r *setRun) restartRun(ctx context.Context, i, j int) startStep {
-	run, rec := r.p.Stages[i][j], &r.rec.Stages[i].Runs[j]
-	if ctx.Err() != nil {
-		return stepStopped
-	}
-	// Counted and saved first: bam never restarts a build it has not
-	// recorded.
-	rec.Reruns++
-	rec.Restart = false
-	if !r.save(ctx, i) {
-		return stepUnrecorded
-	}
-	b, restarted, err := r.s.Restart(ctx, rec.BuildKey)
-	if err != nil {
-		if ctx.Err() != nil && restarted {
-			// Bamboo took the restart before the interrupt: it stays counted
-			// and the run is Started, so resume watches the restarted build.
-			return stepStopped
-		}
-		if ctx.Err() != nil {
-			// Interrupted before Bamboo took it: the restart stays due.
-			rec.Reruns--
-			rec.Restart = true
-			_ = r.s.Sets.Save(r.rec)
-			return stepStopped
-		}
-		rec.State, rec.Error = provider.StateFailed, describeErr(err)
-		if !r.save(ctx, i) {
-			return stepUnrecorded
-		}
-		r.send(ctx, SetEvent{Type: SetRunDone, Stage: i, Target: run.Target, Run: run.Name, Build: provider.Build{Key: rec.BuildKey},
-			State: provider.StateFailed, Err: err})
-		return stepEnded
-	}
-	if restarted {
-		r.send(ctx, SetEvent{Type: SetRunTriggered, Stage: i, Target: run.Target, Run: run.Name, Build: b, Rerun: rec.Reruns})
-		return stepWatch
-	}
-	// Running or succeeded after all: nothing was restarted, so nothing
-	// counts; the build is watched as it is.
-	rec.Reruns--
-	if !r.save(ctx, i) {
-		return stepUnrecorded
-	}
-	return stepWatch
-}
-
-// trigger starts a new build for run j of stage i and records its key.
-func (r *setRun) trigger(ctx context.Context, i, j int) (string, startStep) {
-	run, rec := r.p.Stages[i][j], &r.rec.Stages[i].Runs[j]
-	if ctx.Err() != nil {
-		return "", stepStopped
-	}
-	// Saved first: whatever stops bam from here on, resume knows to look for
-	// the build before it starts another.
-	sent := r.s.Clock.Now().UTC()
-	rec.TriggerSent = &sent
-	if !r.save(ctx, i) {
-		return "", stepUnrecorded
-	}
-	b, err := r.s.Run(ctx, run.Ref, run.Vars)
-	if err != nil {
-		if ctx.Err() != nil {
-			if notSent(err) {
-				rec.TriggerSent = nil
-				_ = r.s.Sets.Save(r.rec)
-			}
-			return "", stepStopped // interrupted, not a failed trigger
-		}
-		rec.TriggerSent = nil
-		rec.State, rec.Error = provider.StateFailed, describeErr(err)
-		if !r.save(ctx, i) {
-			return "", stepUnrecorded
-		}
-		r.send(ctx, SetEvent{Type: SetRunDone, Stage: i, Target: run.Target, Run: run.Name, State: provider.StateFailed, Err: err})
-		return "", stepEnded
-	}
-	rec.BuildKey, rec.TriggerSent = b.Key, nil
-	if !r.save(ctx, i) {
-		return "", stepUnrecorded
-	}
-	r.send(ctx, SetEvent{Type: SetRunTriggered, Stage: i, Target: run.Target, Run: run.Name, Build: b})
-	return b.Key, stepWatch
-}
-
-// collect records the end of each of the pending watched runs of stage i.
-// It returns false when the record could not be written.
-func (r *setRun) collect(ctx context.Context, i int, results <-chan runResult, pending int) bool {
+// collect records the end of each of the pending watched runs of stage i,
+// whose watchers run under watching. A watcher that gave up on an unreachable
+// Bamboo records nothing and stops the others. It returns false when the
+// record could not be written.
+func (r *setRun) collect(ctx, watching context.Context, stop context.CancelFunc, i int, results <-chan runResult, pending int) bool {
 	runs, recs := r.p.Stages[i], r.rec.Stages[i].Runs
 	for ; pending > 0; pending-- {
 		res := <-results
-		if ctx.Err() != nil && res.err == nil && !res.build.State.Finished() {
-			continue // interrupted: the build keeps running and its end stays unknown
+		if watching.Err() != nil && res.err == nil && !res.build.State.Finished() {
+			continue // stopped: the build keeps running and its end stays unknown
+		}
+		var away *awayError
+		if errors.As(res.err, &away) {
+			r.lost = r.outOfReach(away)
+			stop()
+			continue
 		}
 		run := runs[res.idx]
 		st := res.build.State
@@ -568,8 +472,9 @@ func (r *setRun) collect(ctx context.Context, i int, results <-chan runResult, p
 	return true
 }
 
-// watchRun follows one build to its end, forwarding every watch event. A
-// preset timeout ends watching with a timeout error; the build keeps running.
+// watchRun follows one build to its end, forwarding every watch event, through
+// an outage shorter than lostAfter. A preset timeout ends watching with a
+// timeout error; the build keeps running.
 func (r *setRun) watchRun(ctx context.Context, i, j int, run SetRunPlan, key string) runResult {
 	wctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -577,7 +482,7 @@ func (r *setRun) watchRun(ctx context.Context, i, j int, run SetRunPlan, key str
 	if run.Timeout > 0 {
 		deadline = r.s.Clock.After(run.Timeout)
 	}
-	events := r.s.Watch(wctx, key)
+	events := r.s.watch(wctx, key, pollSession{phase: pollLive, clock: r.s.Clock})
 	var last provider.Build
 	for {
 		select {
@@ -592,7 +497,11 @@ func (r *setRun) watchRun(ctx context.Context, i, j int, run SetRunPlan, key str
 			case EventDone:
 				return runResult{idx: j, build: e.Build}
 			case EventError:
-				return runResult{idx: j, build: last, err: e.Err}
+				err := e.Err
+				if transientErr(err) {
+					err = &awayError{err}
+				}
+				return runResult{idx: j, build: last, err: err}
 			}
 		case <-deadline:
 			return runResult{idx: j, build: last, err: errs.New(errs.KindTimeout,

@@ -116,7 +116,10 @@ func (b *SetBoard) Apply(e SetEvent, now time.Time) {
 		}
 	case SetRunEvent:
 		r := b.row(e.Stage, EventRun(e))
-		r.Build = e.Build
+		// A watch that gave up names no build.
+		if e.Build.Key != "" {
+			r.Build = e.Build
+		}
 		if e.Event != nil {
 			r.Progress, r.At = e.Event.Progress, now
 		}

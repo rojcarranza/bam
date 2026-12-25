@@ -192,9 +192,13 @@ The channel closes after `set_done` or `set_error`, or, when `ctx` ends, after t
 
 When `ctx` ends (Ctrl-C), every watch stops and nothing more triggers. The record's status becomes `interrupted`, with every build key known so far. The channel closes without `set_done`; the CLI exits 130. Builds already running keep running: interrupting never stops a build.
 
-A trigger or restart already sent is not cut off with `ctx`: it has 10 seconds to answer, and a second Ctrl-C ends that at once, so that its build key or restart is recorded. Nothing more is sent after the interrupt, a rate-limited request included. An unanswered restart stays counted, so one `rerun --failed` restarts a build at most once. `bam run`, `bam build rerun` and the terminal UI behave the same.
+A trigger or restart already sent is not cut off with `ctx`: it has 10 seconds to answer, and a second Ctrl-C ends that at once, so that its build key or restart is recorded.
+Nothing more is sent after the interrupt, a rate-limited request included.
+An unanswered restart stays counted, so one `rerun --failed` restarts a build at most once.
+`bam run`, `bam build rerun` and the terminal UI behave the same.
 
-Before a trigger goes out the run records `trigger_sent_at`; the answer replaces it with `build_key`. A run left with the time and no key may have a build bam never heard of (see resume step 5).
+Before a trigger goes out the run records `trigger_sent_at`; the answer replaces it with `build_key`.
+A run left with the time and no key may have a build bam never heard of (see resume step 5).
 
 ### 4.6 `--last`
 
@@ -254,7 +258,9 @@ If a write fails before a trigger, the set ends with `set_error` and that trigge
 2. Checks that the current server's origin equals the record's origin, and that the set's stages in the configuration still list the same presets, in the same stages and order, as the record. Otherwise a config error, with a try line of `bam set run <set>`.
 3. Checks that every name in `var_names` is given again with `--var`. A missing one is a usage error naming it; values are never stored.
 4. Runs `PlanSet` again to resolve the variables of the runs that have not triggered, takes the locks, and reads the record again: one that changed meanwhile is a usage error pointing at `bam set status`.
-5. For each run with `trigger_sent_at` and no build key, lists the plan's newest builds back to 5 minutes before that time (clocks differ; a queued build may carry no time), leaving out builds a set run already holds. None: the run is triggered. Otherwise the user chooses a listed build or a new one: on a terminal by answering, in the UI from a list, else exit 2 naming them, answered with `--build RUN=KEY|new`.
+5. For each run with `trigger_sent_at` and no build key, lists the plan's newest builds back to 5 minutes before that time (clocks differ; a queued build may carry no time), leaving out builds a set run already holds.
+   None: the run is triggered.
+   Otherwise the user chooses a listed build or a new one: on a terminal by answering, in the UI from a list, else exit 2 naming them, answered with `--build RUN=KEY|new`.
 6. In the first stage that is not finished, watches each run that has a build key (a build that finished while bam was away yields its `run_done` at once) and triggers each run that has none. The following stages run as in §4.2.
 7. The set timeout, if any, starts again from the resume.
 

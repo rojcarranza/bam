@@ -593,8 +593,8 @@ type treePreviewProgressMsg struct {
 	next     tea.Cmd
 }
 
-// treePreviewCmd reads what build key triggered, one level down, from the
-// scan of another build of its plan unless fresh. It is read
+// treePreviewCmd reads what build key triggered, one level down, through the
+// index of its plan's trees, or everything again when fresh. It is read
 // once, not watched: the plan screen reads it again on r and when the open
 // build finishes. The read starts when either command of the batch runs,
 // never when it is built, so a command that is dropped reads nothing, and
@@ -613,7 +613,7 @@ func treePreviewCmd(ctx context.Context, svc *app.Service, key string, gen int, 
 		}
 		go func() {
 			defer close(progress)
-			t, err := svc.BuildTree(ctx, key, app.TreeOptions{Depth: 1, Shared: !fresh && len(plans) == 0, Plans: plans, OnProgress: func(p app.TreeProgress) {
+			t, err := svc.BuildTree(ctx, key, app.TreeOptions{Depth: 1, Shared: len(plans) == 0, Fresh: fresh, Plans: plans, OnProgress: func(p app.TreeProgress) {
 				// Calls are serialized, so after the drain there is room.
 				select {
 				case <-progress:

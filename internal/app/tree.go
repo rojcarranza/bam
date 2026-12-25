@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"fmt"
-	"maps"
 	"regexp"
 	"slices"
 	"sort"
@@ -52,7 +51,8 @@ func ParentOf(reason string) (string, bool) {
 type TreeOptions struct {
 	Depth      int                // levels of builds below the root; 0 means all
 	OnProgress func(TreeProgress) // BuildTree reports how far it got; calls are serialized and end before it returns
-	Shared     bool               // start from the scan of another recent tree of the root's plan, and lend this one on
+	Shared     bool               // read through the index of the root's plan: start from what earlier trees found, and add to it
+	Fresh      bool               // with Shared, start from nothing, so every plan and build is read again
 	Plans      []string           // more plans to search for children, such as the plan branches of a run with repository branches
 	NoScan     bool               // with a previous scan, do not list the plans' newest builds again: read only what runs
 	Rescan     bool               // with a previous scan, list the plans' newest builds again; with neither, a refresh lists them when a build in the tree ended or treeRelist passed
@@ -95,12 +95,16 @@ type Tree struct {
 	Warnings []string       // sorted; never change the result
 	Depth    int            // the TreeOptions.Depth it was read with; 0 means all
 	End      TreeEnd        // whether the tree can still change; set by settle
+	// Searched is how far each candidate plan was searched for children: 0
+	// when back to the root's start, else the newest builds read, with older
+	// children perhaps missing. A plan that could not be read is absent.
+	Searched map[string]int
 }
 
 // TreeEnd says whether a tree can still change. It is the one answer every
 // reader asks: the session cache, the saved trees, the watch's bell, the CLI
-// and the pin. A tree with no End (one saved before it existed) counts as
-// ended: it is read again, never trusted as settled.
+// and the pin. A tree with no End (one the index drew, or one saved before End
+// existed) counts as ended: it is read again, never trusted as settled.
 type TreeEnd string
 
 const (
@@ -213,18 +217,6 @@ func (s *Service) buildTree(ctx context.Context, key string, o TreeOptions, done
 	if err != nil {
 		return Tree{}, nil, err
 	}
-	var warnings []string
-	var saved *TreeNode
-	if !refresh && o.Shared {
-		var release func()
-		if prev, release, err = s.awaitScan(ctx, root); err != nil {
-			return Tree{}, nil, err
-		}
-		defer release()
-		if t, ok := s.CachedTree(key); ok && t.Settled() && prev == nil && len(t.Warnings) == 0 && (t.Depth == 0 || (o.Depth > 0 && t.Depth >= o.Depth)) {
-			saved = t.Root
-		}
-	}
 	// list is whether the candidates' newest builds are read: always on a
 	// first search, on a refresh only when a child may have been queued.
 	list := true
@@ -238,68 +230,58 @@ func (s *Service) buildTree(ctx context.Context, key string, o TreeOptions, done
 			list = prev.relist || prev.ended(root, known) || s.Clock.Now().Sub(prev.listedAt) >= treeRelist
 		}
 	}
-	scan := prev
-	limit := treeRefresh
-	if scan == nil {
-		plans, projects, more, err := s.treeCandidates(ctx, tr, root.PlanKey, configured, o.Plans)
-		if err != nil {
+	scan, release := prev, func() {}
+	var warnings []string
+	switch {
+	case !refresh:
+		if scan, release, err = s.startScan(ctx, tr, root, configured, o); err != nil {
 			return Tree{}, nil, err
 		}
-		warnings = more
-		scan = &treeScan{plans: plans, listed: projects}
-		limit = treeWindow
+		defer release()
+		warnings = slices.Clone(scan.planWarnings)
+	case list:
+		scan = prev.next()
 	}
-	var got map[string][]provider.Build
-	var readWarnings []string
 	if list {
-		var failed map[string]error
-		got, failed = s.treeRead(ctx, tr, scan.plans, limit)
-		readWarnings = make([]string, 0, len(failed))
+		failed := s.treeList(ctx, tr, scan)
+		scan.readWarnings = make([]string, 0, len(failed))
 		for _, p := range scan.plans {
 			if err, ok := failed[p]; ok {
-				readWarnings = append(readWarnings, fmt.Sprintf("%s: its builds could not be read: %s", p, describeErr(err)))
+				scan.readWarnings = append(scan.readWarnings, fmt.Sprintf("%s: its builds could not be read: %s", p, describeErr(err)))
 			}
 		}
 		if ctx.Err() == nil && len(scan.plans) > 0 && len(failed) == len(scan.plans) {
-			return Tree{}, nil, errs.Bamboof("no candidate plan's builds could be read").WithWhy(readWarnings[0])
+			return Tree{}, nil, errs.Bamboof("no candidate plan's builds could be read").WithWhy(scan.readWarnings[0])
 		}
-		warnings = append(warnings, readWarnings...)
+		if !refresh {
+			s.treeDeepen(ctx, tr, scan, scan.plans, root)
+		}
 	}
-	var depths map[string]int
-	if prev == nil && saved == nil {
-		depths = s.treeDeepen(ctx, tr, got, root)
+	warnings = append(warnings, scan.readWarnings...)
+	if ctx.Err() == nil {
+		warnings = append(warnings, s.treeParents(ctx, tr, scan)...)
+	}
+	if o.Shared && list {
+		// Kept before the children's details are read, and when ctx ended
+		// too, so a read the cursor moved off is not lost (#82).
+		s.keepScan(root.PlanKey, scan, ctx.Err() == nil)
+		release()
 	}
 	if err := ctx.Err(); err != nil {
 		return Tree{}, nil, err
 	}
-	switch {
-	case prev == nil:
-		scan = scan.first(got, depths)
-		if saved != nil {
-			scan.knew(saved)
-		}
-	case list:
-		scan = scan.merged(got)
-	}
-	if list {
-		scan.readWarnings = readWarnings
-	} else {
-		warnings = append(warnings, scan.readWarnings...)
-	}
-	warnings = append(warnings, s.treeParents(ctx, tr, scan)...)
 	t := Tree{Root: &TreeNode{PlanKey: root.PlanKey, Build: root}, Depth: o.Depth}
 	treeGrow(t.Root, scan.index(), configured, o.Depth, 0, map[string]bool{root.Key: true})
 	warnings = append(warnings, s.treeDetails(ctx, tr, t.Root, known)...)
 	warnings = append(warnings, s.treeLogLinks(ctx, tr, t.Root, scan, configured, o.Depth, known)...)
-	if scan.covered != root.Key {
-		warnings = append(warnings, windowWarnings(scan.windows, root)...)
-	}
+	warnings = append(warnings, scan.windowWarnings(root)...)
 	if err := ctx.Err(); err != nil {
 		return Tree{}, nil, err
 	}
 	sort.Strings(warnings)
 	t.Warnings, t.State = warnings, TreeState(t.Root)
 	t.End = settle(t, s.Clock.Now(), scan.unresolved())
+	t.Searched = scan.searched(root)
 	if list {
 		scan.listedAt = s.Clock.Now()
 	}
@@ -308,9 +290,7 @@ func (s *Service) buildTree(ctx context.Context, key string, o TreeOptions, done
 		scan.relist = true // Bamboo may still queue a child: list again until the tree settles
 	}
 	if o.Shared && list {
-		// Lent only as listed: a borrower reads each plan's newest
-		// treeRefresh builds, which must reach back to this listing.
-		s.keepScan(root.PlanKey, scan)
+		s.keepScan(root.PlanKey, scan, true) // with the job logs' links
 	}
 	return t, scan, nil
 }
@@ -341,130 +321,21 @@ func (s *Service) treeLive(ctx context.Context, tr *treeTracker, keys []string, 
 	}
 }
 
-// treeCandidates is every plan of the scoped projects and of the root's
-// project, every plan the children map names, and extra, sorted. It also
-// returns the projects it listed.
-func (s *Service) treeCandidates(ctx context.Context, tr *treeTracker, rootPlan string, configured map[string][]string, extra []string) ([]string, map[string]bool, []string, error) {
-	set := map[string]bool{}
-	projects := slices.Clone(s.ProjectKeys())
-	if p, _, ok := strings.Cut(rootPlan, "-"); ok && !slices.Contains(projects, p) {
-		projects = append(projects, p)
-	}
-	var warnings []string
-	var firstErr error
-	tr.add(treeProjects, len(projects))
-	for _, p := range projects {
-		plans, err := s.P.ListPlans(ctx, p)
-		tr.done(treeProjects)
-		if err != nil {
-			if ctx.Err() != nil {
-				return nil, nil, nil, ctx.Err()
-			}
-			if firstErr == nil {
-				firstErr = err
-			}
-			warnings = append(warnings, fmt.Sprintf("project %s: its plans could not be listed: %s", p, describeErr(err)))
-			continue
-		}
-		for _, pl := range plans {
-			set[pl.Key] = true
-		}
-	}
-	for k, vs := range configured {
-		set[k] = true
-		for _, v := range vs {
-			set[v] = true
-		}
-	}
-	for _, k := range extra {
-		set[k] = true
-	}
-	if len(set) == 0 && firstErr != nil {
-		return nil, nil, nil, firstErr
-	}
-	out := make([]string, 0, len(set))
-	for k := range set {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	listed := map[string]bool{}
-	for _, p := range projects {
-		listed[p] = true
-	}
-	return out, listed, warnings, nil
-}
-
-// planWindow is what the first search saw of one plan: how many builds it
-// asked for, whether it got that many, and when its oldest returned build
-// started.
-type planWindow struct {
-	read   int
-	full   bool
-	oldest time.Time
-}
-
-// oldestStart is when the earliest started of bs started; zero if none did.
-func oldestStart(bs []provider.Build) time.Time {
-	var t time.Time
-	for _, b := range bs {
-		if !b.StartedAt.IsZero() && (t.IsZero() || b.StartedAt.Before(t)) {
-			t = b.StartedAt
-		}
-	}
-	return t
-}
-
-// treeDeepen reads again, deeper, each plan whose full window started after
-// the root: a busy child plan can run more than a window of builds after
-// the root started, which pushes the root's own child out of the newest 25.
-// It returns how many builds were asked for of each plan read deeper. A
-// deeper read that fails keeps the window already read.
-func (s *Service) treeDeepen(ctx context.Context, tr *treeTracker, got map[string][]provider.Build, root provider.Build) map[string]int {
-	depths := map[string]int{}
-	if root.StartedAt.IsZero() {
-		return depths
-	}
-	for read := treeWindow; read < treeDeep && ctx.Err() == nil; {
-		var short []string
-		for plan, bs := range got {
-			if depth(depths, plan) == read && len(bs) >= read && oldestStart(bs).After(root.StartedAt) {
-				short = append(short, plan)
-			}
-		}
-		if len(short) == 0 {
-			break
-		}
-		sort.Strings(short)
-		read = min(read*4, treeDeep)
-		more, _ := s.treeRead(ctx, tr, short, read)
-		for plan, bs := range more {
-			got[plan], depths[plan] = bs, read
-		}
-	}
-	return depths
-}
-
-// depth is how many builds of plan were asked for: treeWindow unless
-// treeDeepen read it deeper.
-func depth(depths map[string]int, plan string) int {
-	if d, ok := depths[plan]; ok {
-		return d
-	}
-	return treeWindow
-}
-
 // treeScan is what a tree search has read: the candidate plans, each plan's
-// builds, newest first, the first search's windows, and the parents of
+// builds, newest first, how far back each was read, and the parents of
 // restarted builds, read once each.
 type treeScan struct {
-	plans    []string
-	listed   map[string]bool // projects whose plans are in plans
+	plans        []string
+	listed       map[string]bool // projects whose plans are in plans
+	plansAt      time.Time       // when the projects were listed
+	planWarnings []string        // projects whose plans could not be listed
+
 	builds   map[string][]provider.Build
-	windows  map[string]planWindow
-	parents  map[string]string   // build key to parent key; "" for none or given up
-	misses   map[string]int      // failed parent reads in a row, by build key
-	logLinks map[string][]string // build keys a finished job's log links to, by job key
-	covered  string              // root whose saved tree supplied its older children, so its windows warn of nothing
+	windows  map[string]planWindow // by plan; a plan never read has none
+	parents  map[string]string     // build key to parent key; "" for none or given up
+	misses   map[string]int        // failed parent reads in a row, by build key
+	logLinks map[string][]string   // build keys a finished job's log links to, by job key
+	saved    savedSearch           // how far the root's saved tree was searched
 
 	// What the last tree held, for the next refresh of a watch (#199).
 	open         []string           // builds below the root that had not finished
@@ -513,59 +384,6 @@ func (sc *treeScan) remember(root *TreeNode) {
 			sc.relist = true
 		}
 	})
-}
-
-// knew lays the builds of root's saved final tree under the scan's, so its
-// children older than a window are found without reading deeper: an older
-// build's deep read happens once (#82).
-func (sc *treeScan) knew(root *TreeNode) {
-	root.Walk(func(n *TreeNode, depth int) {
-		if depth == 0 || n.NotRun || n.Loop || slices.ContainsFunc(sc.builds[n.PlanKey], func(b provider.Build) bool { return b.Key == n.Build.Key }) {
-			return
-		}
-		sc.builds[n.PlanKey] = append(sc.builds[n.PlanKey], n.Build)
-	})
-	for _, bs := range sc.builds {
-		sort.Slice(bs, func(i, j int) bool { return bs[i].Number > bs[j].Number })
-	}
-	sc.covered = root.Build.Key
-}
-
-// first is the scan of a first search: its builds and their windows.
-// depths holds the plans treeDeepen read deeper than a window.
-func (sc *treeScan) first(got map[string][]provider.Build, depths map[string]int) *treeScan {
-	out := &treeScan{plans: sc.plans, listed: sc.listed, builds: got, windows: map[string]planWindow{}, parents: map[string]string{}, misses: map[string]int{}, logLinks: map[string][]string{}}
-	for plan, bs := range got {
-		read := depth(depths, plan)
-		out.windows[plan] = planWindow{read: read, full: len(bs) >= read, oldest: oldestStart(bs)}
-	}
-	return out
-}
-
-// merged is the scan with a refresh's builds laid over it: a build read
-// again replaces its older copy, a new build is added, and a plan that
-// could not be read keeps what was found before. It keeps what the last
-// tree held and how far its logs were read.
-func (sc *treeScan) merged(got map[string][]provider.Build) *treeScan {
-	out := &treeScan{plans: sc.plans, listed: sc.listed, builds: map[string][]provider.Build{}, windows: sc.windows, parents: maps.Clone(sc.parents), misses: maps.Clone(sc.misses), logLinks: sc.logLinks, covered: sc.covered,
-		finished: sc.finished, logs: sc.logs}
-	maps.Copy(out.builds, sc.builds)
-	for plan, fresh := range got {
-		byKey := map[string]provider.Build{}
-		for _, b := range out.builds[plan] {
-			byKey[b.Key] = b
-		}
-		for _, b := range fresh {
-			byKey[b.Key] = b
-		}
-		all := make([]provider.Build, 0, len(byKey))
-		for _, b := range byKey {
-			all = append(all, b)
-		}
-		sort.Slice(all, func(i, j int) bool { return all[i].Number > all[j].Number })
-		out.builds[plan] = all
-	}
-	return out
 }
 
 // index is every child build under its parent: the one its reason names,
@@ -787,21 +605,6 @@ func (s *Service) treeDetails(ctx context.Context, tr *treeTracker, root *TreeNo
 	wg.Wait()
 	s.markQueued(ctx, root)
 	return slices.DeleteFunc(warnings, func(w string) bool { return w == "" })
-}
-
-// windowWarnings names the plans whose full window started after the root:
-// older builds of theirs, unread, may be children.
-func windowWarnings(windows map[string]planWindow, root provider.Build) []string {
-	if root.StartedAt.IsZero() {
-		return nil
-	}
-	var out []string
-	for plan, w := range windows {
-		if w.full && w.oldest.After(root.StartedAt) {
-			out = append(out, fmt.Sprintf("%s: only its last %d builds were searched; older children may be missing", plan, w.read))
-		}
-	}
-	return out
 }
 
 // treePoll is the time between two refreshes of a watched tree; treeTries

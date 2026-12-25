@@ -238,18 +238,15 @@ func (s *Service) treeAddProjects(ctx context.Context, tr *treeTracker, sc *tree
 		return warnings
 	}
 	got, failed := s.treeRead(ctx, tr, plans, treeWindow)
-	depths := s.treeDeepen(ctx, tr, got, root)
 	for _, p := range plans {
 		if err, ok := failed[p]; ok {
 			warnings = append(warnings, fmt.Sprintf("%s: its builds could not be read: %s", p, describeErr(err)))
 			continue
 		}
-		bs := got[p]
-		read := depth(depths, p)
-		sc.builds[p] = bs
-		sc.windows[p] = planWindow{read: read, full: len(bs) >= read, oldest: oldestStart(bs)}
+		sc.lay(p, got[p], treeWindow)
 		sc.plans = append(sc.plans, p)
 	}
+	s.treeDeepen(ctx, tr, sc, plans, root)
 	sort.Strings(sc.plans)
 	return warnings
 }

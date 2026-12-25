@@ -378,20 +378,28 @@ func (m Model) treePreviewLoaded(msg treePreviewMsg) (Model, tea.Cmd) {
 	return m, nil
 }
 
-// savedTree is the tree saved on disk for key by an earlier session (#82).
-// It may be out of date, so it is drawn marked refreshing and read again.
+// savedTree is the tree to draw for key while it is read: the last one bam
+// saved for it, in this session or an earlier one, or what the index knows
+// of the open build (#82). It may be out of date, so it is marked refreshing.
 func (m Model) savedTree(key string) (app.Tree, bool) {
 	if m.svc == nil {
 		return app.Tree{}, false
 	}
-	return m.svc.CachedTree(key)
+	if t, ok := m.svc.CachedTree(key); ok {
+		return t, true
+	}
+	if m.detail == nil || m.detail.Key != key {
+		return app.Tree{}, false
+	}
+	return m.svc.IndexedTree(*m.detail)
 }
 
-// keepTree caches t for the session, and on disk, when it has settled, and
-// otherwise drops any cached tree for key: a rerun makes a cached tree stale.
+// keepTree saves t for the next time key's tree is drawn. Only a settled
+// tree is kept for the session too, where it is drawn without being read
+// again; a rerun drops it from there.
 func (m *Model) keepTree(key string, t app.Tree) {
 	if m.svc != nil {
-		m.svc.KeepTree(key, t)
+		t = m.svc.KeepTree(key, t)
 	}
 	if !t.Settled() {
 		delete(m.trees, key)

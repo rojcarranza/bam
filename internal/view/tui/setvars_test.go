@@ -12,6 +12,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/rojcarranza/bam/internal/app"
 	"github.com/rojcarranza/bam/internal/config"
+	"github.com/rojcarranza/bam/internal/errs"
 	"github.com/rojcarranza/bam/internal/provider"
 	"github.com/rojcarranza/bam/internal/provider/fake"
 	"github.com/stretchr/testify/require"
@@ -342,4 +343,17 @@ func TestTheDryRunMarksThePromptBusy(t *testing.T) {
 	require.Nil(t, start, "no start while a plan is in flight")
 	m, _ = send(m, cmd())
 	require.False(t, m.setVars.busy)
+}
+
+// Resuming a train that stopped on an unreachable Bamboo must not leave that
+// reason under the train that is running again (issue #333).
+func TestAStartedTrainDropsTheLastTrainsError(t *testing.T) {
+	m := trainModel(t)
+	m, _ = send(m, mkKey("R"))
+	m, cmd := send(m, tea.KeyMsg{Type: tea.KeyCtrlR})
+	m.err = errs.Bamboof("set release stopped: Bamboo was out of reach for 10 minutes")
+	m, _ = send(m, cmd())
+	stopTrain(t, m.train)
+	require.True(t, m.train.running())
+	require.NotContains(t, m.View(), "out of reach")
 }

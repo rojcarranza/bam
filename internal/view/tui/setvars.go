@@ -370,6 +370,8 @@ func (m Model) handleTrainStarted(msg trainStartedMsg) (tea.Model, tea.Cmd) {
 			poll = m.show(screenSet)
 		}
 	}
+	// An error shown until now is about an earlier train or attempt.
+	m.err = nil
 	m.status = m.train.set + " started"
 	return m, tea.Batch(setEventCmd(msg.Ch, m.train.gen), poll)
 }

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/rojcarranza/bam/internal/provider"
 	"github.com/stretchr/testify/require"
@@ -71,4 +72,37 @@ func TestAFailedWriteSaysWhetherItMayHaveHappened(t *testing.T) {
 			require.Equal(t, c.unknown, errors.Is(err, provider.ErrNoAnswer), "outcome unknown: %v", err)
 		})
 	}
+}
+
+// A dropped packet or a dead VPN: the client's own limit ends the attempt
+// before a connection exists.
+func TestAWriteThatNeverConnectedWasNotSent(t *testing.T) {
+	hang := &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}}
+	client, err := New(Options{BaseURL: "http://bamboo.example.com", Token: "t",
+		HTTP: &http.Client{Timeout: 100 * time.Millisecond, Transport: hang}})
+	require.NoError(t, err)
+	_, err = client.Trigger(context.Background(), provider.TriggerRequest{PlanKey: "PROJ-BUILD"})
+	require.ErrorIs(t, err, provider.ErrNotSent)
+	require.NotErrorIs(t, err, provider.ErrNoAnswer)
+}
+
+// The write was answered with a redirect, so the connection that then fails is
+// not the write's.
+func TestAWriteWhoseRedirectCannotConnectMayHaveHappened(t *testing.T) {
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = srv.Listener.Close()
+		w.Header().Set("Connection", "close")
+		w.Header().Set("Location", "/elsewhere")
+		w.WriteHeader(http.StatusSeeOther)
+	}))
+	defer srv.Close()
+	client, err := New(Options{BaseURL: srv.URL, Token: "t"})
+	require.NoError(t, err)
+	_, err = client.Trigger(context.Background(), provider.TriggerRequest{PlanKey: "PROJ-BUILD"})
+	require.ErrorIs(t, err, provider.ErrNoAnswer)
+	require.NotErrorIs(t, err, provider.ErrNotSent)
 }

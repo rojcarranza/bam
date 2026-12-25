@@ -92,7 +92,7 @@ Then, in the first stage whose runs did not all succeed:
 - A run with no build key (its trigger failed) is triggered fresh from the `PlanSet` resolution, exactly as resume triggers it, and its `error` is cleared.
 - A run that succeeded is left alone and counts as done.
 
-When every run of that stage is done, the train goes on as in §4.2 of the run sets design: the next stage starts only if every run succeeded, and the later stages trigger normally. A run Bamboo cannot restart (`Restart` error) is a failed run with that error, like a failed trigger, and the stage ends failed.
+When every run of that stage is done, the train goes on as in §4.2 of the run sets design: the next stage starts only if every run succeeded, and the later stages trigger normally. A run Bamboo cannot restart (a `Restart` error that is Bamboo's answer) is a failed run with that error, like a failed trigger, and the stage ends failed. A restart that cannot be sent or whose answer is lost fails nothing: the set run ends interrupted, as §4.2 of the run sets design says, with the restart still due when it never left and counted when Bamboo may have taken it.
 
 `ResumeSet`'s message for a `failed` record changes to `set run <id> failed; resume continues interrupted runs`, Try `bam set rerun --failed <id>`.
 
@@ -163,6 +163,7 @@ As `bam set resume`:
 | Bamboo never requeued the build | 1 | the run fails with `Bamboo did not restart …` / `bam open <key>` |
 | The train still fails | 1 | as `set run` |
 | Set timeout | 6 | as `set run` |
+| Bamboo out of reach for 10 minutes, or the answer to a restart or trigger lost | 5 | the record is `interrupted`; `bam set resume <id>` |
 | Interrupted | 130 | the record is `interrupted`; `bam set resume` continues it |
 
 ## 8. Testing

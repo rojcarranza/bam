@@ -410,8 +410,18 @@ func (r *readsCtx) GetBuild(ctx context.Context, key string) (provider.Build, er
 	return r.Provider.GetBuild(ctx, key)
 }
 
+// brokeInGrace is Ctrl-C while a restart is out, then a connection that
+// breaks before the grace for its answer is over.
+type brokeInGrace struct{ stopped }
+
+func (b *brokeInGrace) RestartBuild(ctx context.Context, key string) (provider.Build, error) {
+	_, _ = b.Provider.RestartBuild(ctx, key)
+	b.cancel()
+	return provider.Build{}, noAnswerErr
+}
+
 func TestOneRerunRestartsABuildOnceThoughInterrupted(t *testing.T) {
-	for name, answered := range map[string]bool{"answered in time": true, "never answered": false} {
+	for _, name := range []string{"answered in time", "never answered", "connection broke in the grace"} {
 		t.Run(name, func(t *testing.T) {
 			fp := trainBamboo(nil)
 			restartable(fp, "PROJ-PROV12-1", provider.StateFailed)
@@ -422,10 +432,13 @@ func TestOneRerunRestartsABuildOnceThoughInterrupted(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			bamboo := &readsCtx{stopped{Provider: fp, cancel: cancel}}
-			if !answered {
+			if name == "never answered" {
 				bamboo.cutOff = clock.runOut
 			}
 			svc.P = bamboo
+			if name == "connection broke in the grace" {
+				svc.P = &brokeInGrace{stopped{Provider: fp, cancel: cancel}}
+			}
 			ch, err := svc.RerunSet(ctx, rec.ID, SetOptions{}, SetLockOptions{})
 			require.NoError(t, err)
 			drain(ch)

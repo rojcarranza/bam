@@ -82,3 +82,16 @@ func TestSetBoardStagesAreCopies(t *testing.T) {
 	st[0][0].Name = "changed"
 	require.Equal(t, "publish-specs", b.Stages()[0][0].Name)
 }
+
+// A watch that gives up names no build: the block keeps the one that is running.
+func TestSetBoardKeepsARunningBuildAfterAWatchError(t *testing.T) {
+	b := NewSetBoard(boardPlan())
+	ev := SetEvent{Type: SetRunTriggered, Stage: 1, Target: "deploy", Run: "deploy[env=qa]",
+		Build: provider.Build{Key: "OPS-DEP-9", State: provider.StateRunning}}
+	b.Apply(ev, boardAt)
+	ev.Type, ev.Build, ev.Event = SetRunEvent, provider.Build{}, &Event{Type: EventError}
+	b.Apply(ev, boardAt)
+	row := b.Stages()[1][0]
+	require.Equal(t, "OPS-DEP-9", row.Build.Key)
+	require.Equal(t, provider.StateRunning, row.Build.State)
+}

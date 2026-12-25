@@ -9,8 +9,8 @@ import (
 	"io"
 	"log/slog"
 	"math/rand/v2"
-	"net"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"sort"
 	"strconv"
@@ -185,7 +185,10 @@ func (c *Client) do(ctx context.Context, r request) ([]byte, error) {
 	var lastStatus int
 	var lastBody []byte
 	for attempt := 1; attempt <= maxAttempts; attempt++ {
-		status, body, header, err := c.once(ctx, r)
+		connected := false
+		status, body, header, err := c.once(httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
+			GotConn: func(httptrace.GotConnInfo) { connected = true },
+		}), r)
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
@@ -193,10 +196,10 @@ func (c *Client) do(ctx context.Context, r request) ([]byte, error) {
 			var redir *crossOriginRedirectError
 			if errors.As(err, &redir) {
 				return nil, errs.Bamboof("%s", redir.Error()).
-					WithTry("use the final URL in your server config").Wrap(outcome(r.method, err))
+					WithTry("use the final URL in your server config").Wrap(outcome(r.method, connected, err))
 			}
 			return nil, errs.Bamboof("cannot reach %s", c.base.Host).
-				WithWhy("check the URL, your network and any VPN").Wrap(outcome(r.method, err))
+				WithWhy("check the URL, your network and any VPN").Wrap(outcome(r.method, connected, err))
 		}
 		if status >= 200 && status < 300 {
 			return body, nil
@@ -223,17 +226,13 @@ func (c *Client) do(ctx context.Context, r request) ([]byte, error) {
 }
 
 // outcome marks the failure of a write by whether Bamboo may have taken it.
-// Only a connection that was never made proves it did not: net/http sends a
-// write again only while none of it has gone out. After a redirect that turned
-// the write into a GET, the failed connection is not the write's.
-func outcome(method string, err error) error {
+// Only a write that never got a connection certainly was not: one that did may
+// have gone out, even when a later redirect or resend then failed to connect.
+func outcome(method string, connected bool, err error) error {
 	if method == http.MethodGet || method == http.MethodHead {
 		return err
 	}
-	var u *url.Error
-	var op *net.OpError
-	if errors.As(err, &u) && strings.EqualFold(u.Op, method) &&
-		errors.As(err, &op) && (op.Op == "dial" || op.Op == "proxyconnect") {
+	if !connected {
 		return fmt.Errorf("%w: %w", provider.ErrNotSent, err)
 	}
 	return fmt.Errorf("%w: %w", provider.ErrNoAnswer, err)

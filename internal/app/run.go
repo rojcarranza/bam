@@ -205,8 +205,8 @@ func (w *watcher) poll() bool {
 			return false
 		}
 		// One failed poll is retried at the current interval; the shared
-		// session ends the watch after a permanent error or pollTries
-		// failures in a row.
+		// session ends the watch after a permanent error or once it has
+		// failed too often or for too long in a row.
 		if w.sess.fail(err) {
 			return true
 		}

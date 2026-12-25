@@ -73,7 +73,7 @@ func (c *Client) Trigger(ctx context.Context, req provider.TriggerRequest) (prov
 			return provider.Build{}, c.notFoundAs(err, "plan", req.PlanKey, "bam plan list")
 		}
 		var e *errs.Error
-		if errors.As(err, &e) && e.Kind == errs.KindBamboo {
+		if errors.As(err, &e) && e.Kind == errs.KindBamboo && !unanswered(err) {
 			e.What = "could not start build of " + req.PlanKey
 		}
 		return provider.Build{}, err
@@ -160,6 +160,12 @@ func (c *Client) known() Capabilities {
 	return c.caps
 }
 
+// unanswered reports whether Bamboo itself never answered the write, so it
+// cannot be said to have refused it.
+func unanswered(err error) bool {
+	return errors.Is(err, provider.ErrNotSent) || errors.Is(err, provider.ErrNoAnswer)
+}
+
 // RestartBuild asks Bamboo to run a finished build's failed jobs again, in
 // the same build (PUT queue/{key}). Whether the server can is learned the
 // first time, like stopping a build.
@@ -189,7 +195,7 @@ func (c *Client) RestartBuild(ctx context.Context, key string) (provider.Build, 
 		return provider.Build{}, c.notFoundAs(err, "build", key, "bam build show "+key)
 	default:
 		var e *errs.Error
-		if errors.As(err, &e) && e.Kind == errs.KindBamboo {
+		if errors.As(err, &e) && e.Kind == errs.KindBamboo && !unanswered(err) {
 			e.What = "Bamboo would not restart " + key
 		}
 		return provider.Build{}, err

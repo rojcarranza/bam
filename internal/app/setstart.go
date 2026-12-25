@@ -51,15 +51,12 @@ func (r *setRun) restartRun(ctx context.Context, i, j int) startStep {
 		return r.s.keepAsking(ctx, again, ask)
 	})
 	if err != nil {
-		if ctx.Err() != nil && restarted {
-			// Bamboo took the restart before the interrupt: it stays counted
-			// and the run is Started, so resume watches the restarted build.
-			return stepStopped
-		}
 		var away *awayError
 		gone := errors.As(err, &away)
-		if ctx.Err() != nil || (gone && !restarted) {
-			// Bamboo never took it: the restart stays due.
+		// A restart Bamboo may have taken stays counted, so one rerun restarts
+		// the build at most once; resume watches it.
+		mayHaveRestarted := restarted || errors.Is(err, provider.ErrNoAnswer)
+		if !mayHaveRestarted && (ctx.Err() != nil || gone) {
 			rec.Reruns--
 			rec.Restart = true
 			_ = r.s.Sets.Save(r.rec)
@@ -71,7 +68,6 @@ func (r *setRun) restartRun(ctx context.Context, i, j int) startStep {
 			r.lost = r.outOfReach(away)
 			return stepLost
 		case errors.Is(err, provider.ErrNoAnswer):
-			// It stays counted, so one rerun restarts the build at most once.
 			r.lost = r.answerLost("restart of "+rec.BuildKey, rec.BuildKey+" may be running again", err)
 			return stepLost
 		}

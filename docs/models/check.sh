@@ -12,20 +12,25 @@ jar="$work/tla2tools.jar"
 url=https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
 sha=936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
 [ -f "$jar" ] || curl -sSfL -o "$jar" "$url"
-echo "$sha  $jar" | sha256sum -c - >/dev/null
+# a stock Mac has shasum, not sha256sum
+if command -v sha256sum >/dev/null; then sum=$(sha256sum "$jar"); else sum=$(shasum -a 256 "$jar"); fi
+[ "${sum%% *}" = "$sha" ] || { echo "FAIL  $jar is not tla2tools 1.7.4; delete it and rerun" >&2; exit 1; }
 
 # constants of SetRun, overridden by NAME=VALUE arguments
 setrun_cfg() {
-	local -A c=([Bams]='{t1, t2}' [Runs]='{1, 2}' [StageOf]='<- Stage2' [MaxStops]=2 [MaxCrashes]=1
-		[MaxBad]=1 [MaxRefused]=0 [MaxDropped]=1 [MaxOther]=1 [MaxReruns]=1
-		[RELOAD]=TRUE [NOTE_FIRST]=TRUE [COUNT_UNKNOWN]=TRUE [LOCKED]=TRUE [GATED]=TRUE)
-	local kv k
-	for kv in "$@"; do c[${kv%%=*}]=${kv#*=}; done
+	local def kv k v
 	printf 'SPECIFICATION Spec\nVIEW View\nSYMMETRY Sym\nCONSTANTS\n'
-	for k in "${!c[@]}"; do
-		case ${c[$k]} in
-		'<-'*) echo "  $k ${c[$k]}" ;;
-		*) echo "  $k = ${c[$k]}" ;;
+	# no associative array: a stock Mac has bash 3
+	for def in 'Bams={t1, t2}' 'Runs={1, 2}' 'StageOf=<- Stage2' MaxStops=2 MaxCrashes=1 \
+		MaxBad=1 MaxRefused=0 MaxDropped=1 MaxOther=1 MaxReruns=1 \
+		RELOAD=TRUE NOTE_FIRST=TRUE COUNT_UNKNOWN=TRUE LOCKED=TRUE GATED=TRUE; do
+		k=${def%%=*} v=${def#*=}
+		for kv in "$@"; do
+			if [ "${kv%%=*}" = "$k" ]; then v=${kv#*=}; fi
+		done
+		case $v in
+		'<-'*) echo "  $k $v" ;;
+		*) echo "  $k = $v" ;;
 		esac
 	done
 }
@@ -73,18 +78,21 @@ check reach-crash NeverSucceedsAfterCrash NeverSucceedsAfterCrash
 check reach-rerun NeverSucceedsAfterRerun NeverSucceedsAfterRerun
 check break-no-reread OneBuildPerRun OneBuildPerRun RELOAD=FALSE MaxStops=1 MaxCrashes=0
 check break-no-sent-time OneBuildPerRun OneBuildPerRun NOTE_FIRST=FALSE
+check break-lost-build NoLostBuild NoLostBuild NOTE_FIRST=FALSE
+check break-reopened-success Done Done RELOAD=FALSE MaxStops=1 MaxCrashes=0
 check break-unknown-restart-due OneRestart OneRestart COUNT_UNKNOWN=FALSE MaxBad=2 MaxOther=0
 check break-no-lock OneWorker OneWorker LOCKED=FALSE
 check break-no-gate StageOrder StageOrder GATED=FALSE
 
-ui() { # ui NAME EXPECTED RULE CLOSE_QUESTION
-	printf 'SPECIFICATION Spec\nCONSTANTS\n  CLOSE_QUESTION = %s\n  MaxGen = 4\nINVARIANT %s\n' "$4" "$3" >"$work/out/$1.cfg"
+ui() { # ui NAME EXPECTED RULE CLOSE_QUESTION DROP_OLD
+	printf 'SPECIFICATION Spec\nCONSTANTS\n  CLOSE_QUESTION = %s\n  DROP_OLD = %s\n  MaxGen = 4\nINVARIANT %s\n' "$4" "$5" "$3" >"$work/out/$1.cfg"
 	cp "$here/UiSwitch.tla" "$work/out/"
 	run "$1" UiSwitch "$2"
 }
-ui switch-yes holds YesHitsItsServer TRUE
-ui switch-shown holds ShownIsCurrent TRUE
-ui reach-switch NeverActsAfterSwitch NeverActsAfterSwitch TRUE
-ui break-question-left-open YesHitsItsServer YesHitsItsServer FALSE
+ui switch-yes holds YesHitsItsServer TRUE TRUE
+ui switch-shown holds ShownIsCurrent TRUE TRUE
+ui reach-switch NeverActsAfterSwitch NeverActsAfterSwitch TRUE TRUE
+ui break-question-left-open YesHitsItsServer YesHitsItsServer FALSE TRUE
+ui break-old-answer-shown ShownIsCurrent ShownIsCurrent TRUE FALSE
 
 exit $failed

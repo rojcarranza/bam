@@ -5,8 +5,8 @@ Run `docs/models/check.sh` after changing the code a spec names; it downloads a 
 
 | Spec | Rules |
 | --- | --- |
-| `SetRun.tla` | A run of a train starts one build and one `rerun --failed` restarts it at most once, whatever interrupts or kills bam; a stage waits for the ones before it; two bams never work on one run; a successful train is not reopened. |
-| `UiSwitch.tla` | In the terminal UI, yes on a question acts on the server the question was asked on. |
+| `SetRun.tla` | A run of a train starts one build and one `rerun --failed` restarts it at most once, whatever interrupts or kills bam; once bam has stopped, its record names every build it started; a stage waits for the ones before it; two bams never work on one run; a successful train is not reopened. |
+| `UiSwitch.tla` | In the terminal UI, yes on a question acts on the server the question was asked on, and what the UI shows came from the server it names. |
 
 A spec check covers every order of events up to the sizes `check.sh` sets, in the spec, not in the Go code.
 The orders that matter are also tests of the code: `internal/app/send_test.go` and `internal/view/tui/stop_test.go`.

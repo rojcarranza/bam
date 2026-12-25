@@ -1,6 +1,12 @@
 package provider
 
-import "context"
+import (
+	"context"
+	"errors"
+)
+
+// ErrNotSent marks a write that never left: its interrupt came first.
+var ErrNotSent = errors.New("nothing was sent")
 
 type retryUntilKey struct{}
 

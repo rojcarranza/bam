@@ -57,7 +57,7 @@ func Execute(ctx context.Context, args []string, env Env) int {
 	interrupted := ctx
 	ctx = app.WithInFlight(ctx, &app.InFlight{OnWait: func() {
 		if interrupted.Err() != nil {
-			fmt.Fprintln(env.Stderr, "waiting up to 10s for Bamboo to answer a request bam already sent; press Ctrl-C again to stop now")
+			r.tell("waiting up to 10s for Bamboo to answer a request bam already sent; press Ctrl-C again to stop now")
 		}
 	}})
 	root.SetArgs(args)

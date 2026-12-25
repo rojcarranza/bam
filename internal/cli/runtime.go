@@ -3,11 +3,13 @@ package cli
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"maps"
 	"slices"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/rojcarranza/bam/internal/app"
@@ -46,6 +48,34 @@ type runtime struct {
 	trees *app.TreeStore
 	// notify is set by --notify on commands that watch a build.
 	notify bool
+
+	// A live view takes over the lines printed while requests are waited for,
+	// which arrive from another goroutine.
+	tellMu sync.Mutex
+	tellTo func(line string)
+}
+
+// tell shows the user something while a command is still running.
+func (r *runtime) tell(line string) {
+	r.tellMu.Lock()
+	defer r.tellMu.Unlock()
+	if r.tellTo != nil {
+		r.tellTo(line)
+		return
+	}
+	fmt.Fprintln(r.env.Stderr, line)
+}
+
+// tellThrough sends those lines to a live view until the returned func is called.
+func (r *runtime) tellThrough(to func(line string)) (restore func()) {
+	r.tellMu.Lock()
+	defer r.tellMu.Unlock()
+	r.tellTo = to
+	return func() {
+		r.tellMu.Lock()
+		defer r.tellMu.Unlock()
+		r.tellTo = nil
+	}
 }
 
 // treeStore is one for the process, so every server's Service in the

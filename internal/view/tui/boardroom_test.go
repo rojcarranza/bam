@@ -52,7 +52,7 @@ func TestBoardRoomGolden200x50(t *testing.T) {
 // from 60 by 20 to 240 by 70, fills its rows and never passes its width, and
 // the layout's heights and widths add up.
 func TestBoardPanelsFillTheTerminalAtEverySize(t *testing.T) {
-	// Under -race one goroutine takes over a minute for these renders, most of the test budget.
+	// Under -race one goroutine takes over a minute for these renders.
 	for h := 20; h <= 70; h++ {
 		t.Run(strconv.Itoa(h), func(t *testing.T) {
 			t.Parallel()

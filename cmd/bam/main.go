@@ -14,7 +14,7 @@ import (
 // notifyContext ends when bam is interrupted, terminated or its terminal
 // closes (hangup), so a running set records itself interrupted and releases
 // its lock instead of staying "running" forever. now closes on a second
-// interrupt or termination: stop waiting for Bamboo. A third one kills bam.
+// interrupt or termination: stop waiting for Bamboo.
 func notifyContext() (ctx context.Context, now <-chan struct{}, stop context.CancelFunc) {
 	ctx, cancel := context.WithCancel(context.Background())
 	again, done := make(chan struct{}), make(chan struct{})
@@ -35,7 +35,6 @@ func notifyContext() (ctx context.Context, now <-chan struct{}, stop context.Can
 				if s == syscall.SIGHUP {
 					continue
 				}
-				signal.Stop(signals)
 				close(again)
 				return
 			case <-done:

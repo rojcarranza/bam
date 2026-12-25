@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"sync"
 	"testing"
@@ -245,31 +246,79 @@ func TestResumeAfterAKilledBamAsksWhichBuildIsTheRuns(t *testing.T) {
 	var ask *UnansweredError
 	require.ErrorAs(t, err, &ask)
 	require.Equal(t, errs.KindUsage, errs.KindOf(err))
-	require.Len(t, ask.Runs, 1)
-	require.Equal(t, "publish-specs", ask.Runs[0].Name)
-	require.Equal(t, "PROJ-BUILD-1", ask.Runs[0].Builds[0].Key)
-	require.Contains(t, errTry(err), "--build publish-specs=PROJ-BUILD-1")
+	require.Equal(t, "publish-specs", ask.Run.Name)
+	require.Equal(t, "PROJ-BUILD-1", ask.Run.Builds[0].Key)
+	require.Contains(t, errTry(err), "--build PROJ-BUILD-1 to watch")
+	require.Contains(t, errTry(err), "bam sent it "+newClock().now.Local().Format("Jan 2 15:04:05"))
 	require.Equal(t, 1, triggers(fp, "PROJ-BUILD"), "nothing is started while it is unknown")
 
-	for name, choice := range map[string]map[string]string{
-		"another plan's build":   {"publish-specs": "PROJ-PROV12-1"},
-		"a run with no question": {"publish-specs": "PROJ-BUILD-1", "provision-lab": NewBuild},
-	} {
-		t.Run(name, func(t *testing.T) {
-			_, err := svc.ResumeSet(context.Background(), id, SetOptions{Builds: choice}, SetLockOptions{})
-			require.Equal(t, errs.KindUsage, errs.KindOf(err))
-			require.False(t, errors.As(err, &ask))
-		})
-	}
+	_, err = svc.ResumeSet(context.Background(), id, SetOptions{Build: "PROJ-PROV12-1"}, SetLockOptions{})
+	require.Equal(t, errs.KindUsage, errs.KindOf(err), "another plan's build")
+	require.False(t, errors.As(err, &ask))
 
-	evs := resume(t, svc, id, SetOptions{Builds: map[string]string{"publish-specs": "PROJ-BUILD-1"}})
+	evs := resume(t, svc, id, SetOptions{Build: "PROJ-BUILD-1"})
 	require.Equal(t, provider.StateSuccess, evs[len(evs)-1].State)
 	require.Equal(t, 1, triggers(fp, "PROJ-BUILD"), "PROJ-BUILD was started once")
 }
 
+func TestResumeRefusesABuildNoRunWaitsFor(t *testing.T) {
+	_, svc, _ := release(t)
+	rec := saveRecord(t, svc, SetRecord{Stages: twoStages("PROJ-BUILD-1")})
+	_, err := svc.ResumeSet(context.Background(), rec.ID, SetOptions{Build: NewBuild}, SetLockOptions{})
+	require.Equal(t, errs.KindUsage, errs.KindOf(err))
+	require.Contains(t, errTry(err), "leave out --build")
+}
+
+// A save that failed can leave a second run unanswered: the first answer is
+// kept, and the next resume asks about the other.
+func TestResumeAsksAboutASecondUnansweredRunNext(t *testing.T) {
+	fp, svc, _ := release(t)
+	sent := newClock().now
+	stages := twoStages("")
+	stages[0].Runs[0].TriggerSent, stages[1].Runs[0].TriggerSent = &sent, &sent
+	rec := saveRecord(t, svc, SetRecord{Stages: stages})
+	fp.History = map[string][]provider.Build{
+		"PROJ-BUILD":  {{Key: "PROJ-BUILD-9", PlanKey: "PROJ-BUILD", State: provider.StateSuccess, QueuedAt: sent}},
+		"PROJ-PROV12": {{Key: "PROJ-PROV12-9", PlanKey: "PROJ-PROV12", State: provider.StateSuccess, QueuedAt: sent}},
+	}
+
+	_, err := svc.ResumeSet(context.Background(), rec.ID, SetOptions{Build: "PROJ-BUILD-9"}, SetLockOptions{})
+	var ask *UnansweredError
+	require.ErrorAs(t, err, &ask)
+	require.Equal(t, "PROJ-PROV12-9", ask.Run.Builds[0].Key)
+	got, err := svc.Sets.Load(rec.ID)
+	require.NoError(t, err)
+	require.Equal(t, "PROJ-BUILD-9", got.Stages[0].Runs[0].BuildKey)
+}
+
+// A busy plan has queued many builds since the run's own, which is the one
+// nearest the time the trigger went out.
+func TestResumeLooksBackToTheTimeTheTriggerWasSent(t *testing.T) {
+	fp, svc, _ := release(t)
+	sent := newClock().now
+	stages := twoStages("")
+	stages[0].Runs[0].TriggerSent = &sent
+	rec := saveRecord(t, svc, SetRecord{Stages: stages})
+	var history []provider.Build
+	for n := 160; n > 100; n-- {
+		history = append(history, provider.Build{Key: fmt.Sprintf("PROJ-BUILD-%d", n), PlanKey: "PROJ-BUILD",
+			State: provider.StateQueued, QueuedAt: sent.Add(time.Duration(n-101) * time.Minute)})
+	}
+	history = append(history, provider.Build{Key: "PROJ-BUILD-100", PlanKey: "PROJ-BUILD", State: provider.StateSuccess, QueuedAt: sent.Add(-time.Hour)})
+	fp.History = map[string][]provider.Build{"PROJ-BUILD": history}
+
+	_, err := svc.ResumeSet(context.Background(), rec.ID, SetOptions{}, SetLockOptions{})
+	var ask *UnansweredError
+	require.ErrorAs(t, err, &ask)
+	require.Len(t, ask.Run.Builds, 60)
+	require.Equal(t, "PROJ-BUILD-101", ask.Run.Builds[ask.Run.Nearest()].Key)
+	require.Contains(t, errTry(err), "--build PROJ-BUILD-101 to watch")
+	require.Empty(t, fp.Triggered)
+}
+
 func TestResumeStartsAnotherBuildWhenAskedTo(t *testing.T) {
 	fp, svc, id := killedAfterTheTrigger(t)
-	resume(t, svc, id, SetOptions{Builds: map[string]string{"publish-specs": NewBuild}})
+	resume(t, svc, id, SetOptions{Build: NewBuild})
 	require.Equal(t, 2, triggers(fp, "PROJ-BUILD"))
 }
 
@@ -381,4 +430,31 @@ func TestOneRerunRestartsABuildOnceThoughInterrupted(t *testing.T) {
 			require.Len(t, fp.Restarted, 1)
 		})
 	}
+}
+
+// unsentRestart is a restart still behind its server version read when the
+// grace runs out, which the provider then does not send.
+type unsentRestart struct{ stopped }
+
+func (u *unsentRestart) RestartBuild(ctx context.Context, _ string) (provider.Build, error) {
+	u.cancel()
+	u.cutOff()
+	<-ctx.Done()
+	return provider.Build{}, fmt.Errorf("%w: %w", provider.ErrNotSent, ctx.Err())
+}
+
+func TestARestartNeverSentIsNotCounted(t *testing.T) {
+	fp := trainBamboo(nil)
+	restartable(fp, "PROJ-PROV12-1", provider.StateFailed)
+	svc := setService(t, fp)
+	clock := holdGrace(svc)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	svc.P = &unsentRestart{stopped{Provider: fp, cancel: cancel, cutOff: clock.runOut}}
+
+	_, restarted, err := svc.Restart(ctx, "PROJ-PROV12-1")
+	require.False(t, restarted)
+	var unanswered *NoAnswerError
+	require.False(t, errors.As(err, &unanswered), "it was not sent")
+	require.ErrorIs(t, err, context.Canceled)
 }

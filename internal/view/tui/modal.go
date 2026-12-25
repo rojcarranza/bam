@@ -111,7 +111,7 @@ func (m Model) overlayTitle() string {
 	case overlayPreset:
 		return "Preset"
 	case overlayUnsent:
-		return "Which build is " + m.unsent.run.Name + "?"
+		return "Which build is " + m.unsent.Name + "?"
 	}
 	return ""
 }

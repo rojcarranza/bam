@@ -35,14 +35,11 @@ func TestSetResumeWithoutATerminalNamesTheBuildsAndExits2(t *testing.T) {
 
 	require.Equal(t, 2, h.run("set", "resume", id))
 	require.Contains(t, h.stderr.String(), "publish-specs may be PROJ-BUILD-1")
-	require.Contains(t, h.stderr.String(), "--build publish-specs=PROJ-BUILD-1")
-	require.Contains(t, h.stderr.String(), "=new to start another")
+	require.Contains(t, h.stderr.String(), "--build PROJ-BUILD-1 to watch")
+	require.Contains(t, h.stderr.String(), "--build new to start another")
 	require.Empty(t, h.fake.Triggered)
 
-	require.Equal(t, 2, h.run("set", "resume", id, "--build", "publish-specs"))
-	require.Contains(t, h.stderr.String(), "--build needs RUN=KEY")
-
-	require.Equal(t, 0, h.run("set", "resume", id, "--build", "publish-specs=PROJ-BUILD-1"), h.stderr.String())
+	require.Equal(t, 0, h.run("set", "resume", id, "--build", "PROJ-BUILD-1"), h.stderr.String())
 	require.Len(t, h.fake.Triggered, 1, "only the second stage is started")
 	require.Equal(t, "PROJ-PROV12", h.fake.Triggered[0].PlanKey)
 }
@@ -63,6 +60,7 @@ func TestSetResumeOnATerminalAsksWhichBuild(t *testing.T) {
 			h.tty, h.stdin = true, tc.answer
 			require.Equal(t, tc.code, h.run("set", "resume", id), h.stderr.String())
 			require.Contains(t, h.stderr.String(), "Which build is publish-specs?")
+			require.Contains(t, h.stderr.String(), "(nearest the time sent)")
 			require.Len(t, h.fake.Triggered, tc.triggers)
 		})
 	}

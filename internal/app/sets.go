@@ -31,9 +31,9 @@ type SetOptions struct {
 	// the run.
 	recordedName string
 
-	// Builds answers an UnansweredError on resume: run name to the key of the
-	// build to watch, or NewBuild to start one.
-	Builds map[string]string
+	// Build answers an UnansweredError on resume: the key of the build to
+	// watch, or NewBuild to start one.
+	Build string
 }
 
 // SetRunPlan is one run of a stage, resolved and ready to trigger.
@@ -641,7 +641,7 @@ func (s *Service) ResumeSet(ctx context.Context, id string, o SetOptions, lock S
 	if rec.File != "" {
 		rec.File = p.File // resumed from a moved file: remember where it is now
 	}
-	if err := s.settleUnanswered(ctx, &rec, o.Builds); err != nil {
+	if err := s.settleUnanswered(ctx, &rec, o.Build); err != nil {
 		l.Release()
 		return nil, err
 	}

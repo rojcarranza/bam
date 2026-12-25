@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -56,6 +57,15 @@ func TestADelayedSwitchClosesARunFormOfTheOldServer(t *testing.T) {
 	require.Equal(t, "other", m.server)
 }
 
+func TestADelayedSwitchClosesATrainPromptOfTheOldServer(t *testing.T) {
+	m, done := switchingWithARunningBuild(t)
+	m.screen = screenSetVars
+
+	m, _ = send(m, done)
+	require.NotEqual(t, screenSetVars, m.screen)
+	require.Equal(t, "other", m.server)
+}
+
 // slowTrigger is a Bamboo that answers a trigger only when told to, or never
 // if the request is given up.
 type slowTrigger struct {
@@ -103,22 +113,21 @@ func within[T any](t *testing.T, ch <-chan T, what string) T {
 
 // Intent: Ctrl-C lets a trigger already sent finish, in the terminal UI too.
 func TestQuitWaitsForARunAlreadySent(t *testing.T) {
-	m, bamboo := sending(t)
+	synctest.Test(t, func(t *testing.T) {
+		m, bamboo := sending(t)
 
-	m, cmd := send(m, mkKey("ctrl+c"))
-	require.True(t, m.leaving)
-	require.Contains(t, m.status, "waiting up to 10s")
-	ended := make(chan tea.Msg, 1)
-	go func() { ended <- cmd() }()
-	select {
-	case <-ended:
-		t.Fatal("quit did not wait for Bamboo's answer")
-	case <-time.After(50 * time.Millisecond):
-	}
+		m, cmd := send(m, mkKey("ctrl+c"))
+		require.True(t, m.leaving)
+		require.Contains(t, m.status, "waiting up to 10s")
+		ended := make(chan tea.Msg, 1)
+		go func() { ended <- cmd() }()
+		synctest.Wait() // until quitting is blocked or done
+		require.Empty(t, ended, "quit did not wait for Bamboo's answer")
 
-	close(bamboo.answer)
-	require.IsType(t, tea.QuitMsg{}, within(t, ended, "the answer did not end the UI"))
-	require.Equal(t, []string{"PROJ-PROV12-9 was queued"}, m.life.flight.Late())
+		close(bamboo.answer)
+		require.IsType(t, tea.QuitMsg{}, within(t, ended, "the answer did not end the UI"))
+		require.Equal(t, []string{"PROJ-PROV12-9 was queued"}, m.life.flight.Late())
+	})
 }
 
 // Intent: a second Ctrl-C stops at once.
@@ -138,7 +147,7 @@ func TestResumeAsksWhichBuildAnUnansweredTriggerStarted(t *testing.T) {
 	m := trainModel(t)
 	f := m.svc.P.(*fake.Provider)
 	sent := goldenNow.Add(-time.Minute)
-	f.History = map[string][]provider.Build{"PROJ-BUILD": {{Key: "PROJ-BUILD-50", PlanKey: "PROJ-BUILD", State: provider.StateRunning, QueuedAt: sent}}}
+	f.History = map[string][]provider.Build{"PROJ-BUILD": {{Key: "PROJ-BUILD-50", PlanKey: "PROJ-BUILD", State: provider.StateRunning, QueuedAt: sent.Add(2 * time.Second)}}}
 	rec := app.SetRecord{Version: 1, ID: "release-20260912T120000Z", Set: "release", Origin: labOrigin, Repo: m.svc.Config().RepoRoot,
 		StartedAt: sent, Status: app.SetInterrupted, VarNames: []string{},
 		Stages: []app.StageRecord{{Runs: []app.RunRecord{{Target: "build", PlanKey: "PROJ-BUILD", TriggerSent: &sent}}}}}
@@ -155,6 +164,7 @@ func TestResumeAsksWhichBuildAnUnansweredTriggerStarted(t *testing.T) {
 	require.Contains(t, view, "Which build is build?")
 	require.Contains(t, view, "PROJ-BUILD-50")
 	require.Contains(t, view, "Start another build")
+	require.Contains(t, view, sent.Local().Format("Jan 2 15:04:05"))
 
 	m, cmd = send(m, mkKey("enter"))
 	m = pump(t, m, cmd)

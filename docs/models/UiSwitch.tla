@@ -9,9 +9,10 @@
 (*   ShownIsCurrent    What the UI shows came from the server it names.     *)
 (*                                                                          *)
 (* Code covered: internal/view/tui/stop.go (finishSwitch) and model.go      *)
-(* (switchServer). CLOSE_QUESTION = FALSE is the break check.               *)
+(* (switchServer). CLOSE_QUESTION = FALSE and DROP_OLD = FALSE are the      *)
+(* break checks.                                                            *)
 EXTENDS Naturals, FiniteSets
-CONSTANTS CLOSE_QUESTION, MaxGen
+CONSTANTS CLOSE_QUESTION, DROP_OLD, MaxGen
 Servers == {"work", "lab"}
 VARIABLES server, svc, train, pending, question, gen, wire, shown, acted
 vars == <<server, svc, train, pending, question, gen, wire, shown, acted>>
@@ -23,7 +24,7 @@ Ask == /\ svc # "none" /\ gen < MaxGen /\ gen' = gen + 1
        /\ wire' = wire \cup {[gen |-> gen + 1, from |-> svc]}
        /\ UNCHANGED <<server, svc, train, pending, question, shown, acted>>
 Answer(m) == /\ m \in wire /\ wire' = wire \ {m}
-             /\ shown' = IF m.gen = gen THEN m.from ELSE shown
+             /\ shown' = IF m.gen = gen \/ ~DROP_OLD THEN m.from ELSE shown
              /\ UNCHANGED <<server, svc, train, pending, question, gen, acted>>
 \* C on a build that is on screen: "Cancel PROJ-BUILD-7?"
 OpenQuestion == /\ question = "none" /\ svc # "none" /\ shown = svc /\ question' = shown

@@ -165,9 +165,9 @@ func (e *NoAnswerError) Error() string { return e.What }
 func (e *NoAnswerError) Unwrap() error { return context.Canceled }
 
 // errNotSent is an interrupt that came before the request went out.
-var errNotSent = fmt.Errorf("nothing was sent: %w", context.Canceled)
+var errNotSent = fmt.Errorf("%w: %w", provider.ErrNotSent, context.Canceled)
 
-func notSent(err error) bool { return errors.Is(err, errNotSent) }
+func notSent(err error) bool { return errors.Is(err, provider.ErrNotSent) }
 
 // StopNowOf is the channel WithStopNow put in ctx; nil when there is none.
 func StopNowOf(ctx context.Context) <-chan struct{} {

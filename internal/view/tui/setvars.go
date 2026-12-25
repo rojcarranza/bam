@@ -266,17 +266,16 @@ type trainStartedMsg struct {
 	Ch     <-chan app.SetEvent
 	Cancel context.CancelFunc
 	Err    error
-	Builds map[string]string // the answers this attempt was given
 }
 
 // startTrain starts the action with the rows as --var flags, in a command:
 // planning and locking the set talk to Bamboo and the disk, and Update must
 // not wait on them. An error before the first event comes back to the
 // prompt; nothing triggered.
-func (m Model) startTrain() (tea.Model, tea.Cmd) { return m.startTrainWith(nil) }
+func (m Model) startTrain() (tea.Model, tea.Cmd) { return m.startTrainWith("") }
 
-// startTrainWith is startTrain with the builds chosen for unanswered runs.
-func (m Model) startTrainWith(builds map[string]string) (tea.Model, tea.Cmd) {
+// startTrainWith is startTrain with the build chosen for an unanswered run.
+func (m Model) startTrainWith(build string) (tea.Model, tea.Cmd) {
 	if m.svc == nil || m.setVars.busy {
 		return m, nil
 	}
@@ -290,7 +289,7 @@ func (m Model) startTrainWith(builds map[string]string) (tea.Model, tea.Cmd) {
 	m.status = "starting " + m.setView.info.Name + "…"
 	gen, svc, base := m.setVars.gen, m.svc, m.baseCtx()
 	action, set := m.setVars.action, m.setView.info.Name
-	o := app.SetOptions{Vars: m.setVars.flags(), Server: m.server, Builds: builds}
+	o := app.SetOptions{Vars: m.setVars.flags(), Server: m.server, Build: build}
 	id, info := "", m.setView.info
 	var seed *app.SetRecord
 	if m.setView.rec != nil {
@@ -319,7 +318,7 @@ func (m Model) startTrainWith(builds map[string]string) (tea.Model, tea.Cmd) {
 		}
 		if err != nil {
 			cancel()
-			return trainStartedMsg{Gen: gen, Set: set, Err: err, Builds: builds}
+			return trainStartedMsg{Gen: gen, Set: set, Err: err}
 		}
 		return trainStartedMsg{Gen: gen, Set: set, Info: info, Seed: seed, Ch: ch, Cancel: cancel}
 	}
@@ -341,7 +340,7 @@ func (m Model) handleTrainStarted(msg trainStartedMsg) (tea.Model, tea.Cmd) {
 		m.status = ""
 		var ask *app.UnansweredError
 		if errors.As(msg.Err, &ask) {
-			return m.askUnsent(ask, msg.Builds), nil
+			return m.askUnsent(ask), nil
 		}
 		m.setVars.err = msg.Err
 		if m.screen != screenSetVars {

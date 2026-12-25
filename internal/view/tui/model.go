@@ -99,7 +99,7 @@ type Model struct {
 
 	life    *lifetime
 	leaving bool // quitting, once Bamboo has answered
-	unsent  unsentState
+	unsent  app.UnansweredRun
 
 	width, height int
 

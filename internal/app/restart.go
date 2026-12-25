@@ -104,7 +104,7 @@ func (s *Service) sendRestart(ctx context.Context, key string) error {
 	send, done := s.sendContext(ctx)
 	defer done()
 	if _, err := s.P.RestartBuild(send, key); err != nil {
-		if send.Err() == nil {
+		if notSent(err) || send.Err() == nil {
 			return err
 		}
 		e := &NoAnswerError{What: "the restart of " + key + " was sent to Bamboo, which had not answered when bam stopped",

@@ -113,7 +113,7 @@ func (m Model) leavingKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 func (m Model) finishSwitch(alias string) (tea.Model, tea.Cmd) {
 	m.overlay, m.confirm, m.inputFor = overlayNone, confirmState{}, inputNone
 	var popped tea.Cmd
-	if m.screen == screenForm {
+	if m.screen == screenForm || m.screen == screenSetVars {
 		next, cmd := m.back()
 		m, popped = next.(Model), cmd
 	}

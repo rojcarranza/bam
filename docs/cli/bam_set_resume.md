@@ -20,13 +20,13 @@ bam set resume [set|id] [flags]
   bam set resume
   bam set resume release
   bam set resume release-20260929T101500Z --var version=1.4.0
-  bam set resume release --build publish=PROJ-BUILD-482
+  bam set resume release --build PROJ-BUILD-482
 ```
 
 ### Options
 
 ```
-      --build stringArray    RUN=KEY to watch as the build of a run whose trigger went unanswered, or RUN=new to start one (repeatable)
+      --build string         for a run whose trigger went unanswered: the key of the build to watch, or new to start one
       --file string          the train file of a file set, when it has moved since the run
       --force[=true|false]   take over the lock of a set run on another computer that is gone
   -h, --help[=true|false]    help for resume

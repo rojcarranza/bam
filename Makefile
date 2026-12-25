@@ -20,7 +20,7 @@ check: export GOTOOLCHAIN = local
 check:
 	golangci-lint run
 	gofmt -l . | (! grep .)
-	shellcheck -f gcc scripts/*.sh docs/demos/*.sh
+	shellcheck -f gcc scripts/*.sh docs/demos/*.sh docs/models/*.sh
 	$(MAKE) check-fixtures
 	$(MAKE) check-demos
 	$(MAKE) docs

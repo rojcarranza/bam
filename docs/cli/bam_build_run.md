@@ -20,8 +20,8 @@ ones. ctrl-s prints one bam run line, copies it and starts nothing; ctrl-r start
 build and prints the same line; Esc starts nothing. The line names the plan, carries
 --branch, --revision, --repository and the values that differ from the plan, and leaves
 out your server, --watch, --timeout and --notify. A secret is written as
-"${NAME:?}", so whoever runs the line fills it from their shell. A secret's row takes
-only the name it shows, the one bam suggests or a variable your shell sets.
+"${NAME:?}", so whoever runs the line fills it from their shell.
+A secret's row takes only the name it shows, the one bam suggests or a variable your shell sets.
 
 ```
 bam build run [plan|preset] [flags]

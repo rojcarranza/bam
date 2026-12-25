@@ -4,15 +4,15 @@
     "size": 0,
     "start-index": 0
   },
-  "buildCompletedDate": "2026-09-24T17:39:46.542Z",
-  "buildCompletedTime": "2026-09-24T17:39:46.542Z",
+  "buildCompletedDate": "2026-12-25T15:10:04.970Z",
+  "buildCompletedTime": "2026-12-25T15:10:04.970Z",
   "buildDuration": 0,
   "buildDurationDescription": "global.unknown",
   "buildDurationInSeconds": 0,
-  "buildNumber": 19,
-  "buildReason": "Custom build by \u003ca href=\"http://bamboo.example.com/browse/user/jdoe\"\u003ejdoe\u003c/a\u003e\u0026nbsp;with revision \u003ca href=\"http://bamboo.example.com/browse/LAB-SPECS-19#changesSummary\"\u003e0000000000000000000000000000000000000000\u003c/a\u003e",
+  "buildNumber": 5,
+  "buildReason": "Custom build by <a href=\"http://bamboo.example.com/browse/user/jdoe\">jdoe</a>&nbsp;with revision <a href=\"http://bamboo.example.com/browse/LAB-LEAF-5#changesSummary\">0000000000000000000000000000000000000000</a>",
   "buildRelativeTime": "1 second ago",
-  "buildResultKey": "LAB-SPECS-19",
+  "buildResultKey": "LAB-LEAF-5",
   "buildState": "Unknown",
   "changes": {
     "max-result": 0,
@@ -27,13 +27,13 @@
   "continuable": false,
   "expand": "changes,metadata,plan,artifacts,comments,labels,jiraIssues,variables,stages",
   "finished": false,
-  "id": 1867803,
+  "id": 1409083,
   "jiraIssues": {
     "max-result": 0,
     "size": 0,
     "start-index": 0
   },
-  "key": "LAB-SPECS-19",
+  "key": "LAB-LEAF-5",
   "labels": {
     "max-result": 0,
     "size": 0,
@@ -41,7 +41,7 @@
   },
   "lifeCycleState": "NotBuilt",
   "link": {
-    "href": "http://bamboo.example.com/rest/api/latest/result/LAB-SPECS-19",
+    "href": "http://bamboo.example.com/rest/api/latest/result/LAB-LEAF-5",
     "rel": "self"
   },
   "metadata": {
@@ -50,35 +50,35 @@
     "start-index": 0
   },
   "notRunYet": false,
-  "number": 19,
+  "number": 5,
   "onceOff": true,
   "plan": {
     "enabled": true,
-    "id": 786441,
-    "key": "LAB-SPECS",
+    "id": 884737,
+    "key": "LAB-LEAF",
     "link": {
-      "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-SPECS",
+      "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-LEAF",
       "rel": "self"
     },
-    "name": "lab - Publish Specs",
+    "name": "lab - Leaf",
     "planKey": {
-      "key": "LAB-SPECS"
+      "key": "LAB-LEAF"
     },
-    "shortKey": "SPECS",
-    "shortName": "Publish Specs",
+    "shortKey": "LEAF",
+    "shortName": "Leaf",
     "type": "chain"
   },
-  "planName": "Publish Specs",
+  "planName": "Leaf",
   "planResultKey": {
     "entityKey": {
-      "key": "LAB-SPECS"
+      "key": "LAB-LEAF"
     },
-    "key": "LAB-SPECS-19",
-    "resultNumber": 19
+    "key": "LAB-LEAF-5",
+    "resultNumber": 5
   },
-  "prettyBuildCompletedTime": "Thu, 24 Sep, 05:39 PM",
+  "prettyBuildCompletedTime": "Fri, 25 Dec, 03:10 PM",
   "projectName": "lab",
-  "reasonSummary": "Custom build by \u003ca href=\"http://bamboo.example.com/browse/user/jdoe\"\u003ejdoe\u003c/a\u003e\u0026nbsp;with revision \u003ca href=\"http://bamboo.example.com/browse/LAB-SPECS-19#changesSummary\"\u003e0000000000000000000000000000000000000000\u003c/a\u003e",
+  "reasonSummary": "Custom build by <a href=\"http://bamboo.example.com/browse/user/jdoe\">jdoe</a>&nbsp;with revision <a href=\"http://bamboo.example.com/browse/LAB-LEAF-5#changesSummary\">0000000000000000000000000000000000000000</a>",
   "restartable": true,
   "specsResult": false,
   "stages": {
@@ -92,10 +92,10 @@
         "displayClass": "NotBuilt",
         "displayMessage": "1 of 1 job not executed",
         "expand": "results",
-        "id": 1900559,
+        "id": 1474596,
         "lifeCycleState": "NotBuilt",
         "manual": false,
-        "name": "Publish",
+        "name": "Run",
         "restartable": true,
         "results": {
           "expand": "result",
@@ -105,10 +105,10 @@
               "buildDuration": 0,
               "buildDurationDescription": "global.unknown",
               "buildDurationInSeconds": 0,
-              "buildNumber": 19,
+              "buildNumber": 5,
               "buildReason": "Custom revision build",
               "buildRelativeTime": "",
-              "buildResultKey": "LAB-SPECS-PUB-19",
+              "buildResultKey": "LAB-LEAF-RUN-5",
               "buildState": "Unknown",
               "changes": {
                 "max-result": 0,
@@ -117,16 +117,16 @@
               },
               "expand": "changes,metadata,plan,jiraIssues,variables",
               "hasExecutableAgents": true,
-              "id": 1867804,
+              "id": 1409084,
               "jiraIssues": {
                 "max-result": 0,
                 "size": 0,
                 "start-index": 0
               },
-              "key": "LAB-SPECS-PUB-19",
+              "key": "LAB-LEAF-RUN-5",
               "lifeCycleState": "NotBuilt",
               "link": {
-                "href": "http://bamboo.example.com/rest/api/latest/result/LAB-SPECS-PUB-19",
+                "href": "http://bamboo.example.com/rest/api/latest/result/LAB-LEAF-RUN-5",
                 "rel": "self"
               },
               "metadata": {
@@ -134,44 +134,44 @@
                 "size": 3,
                 "start-index": 0
               },
-              "number": 19,
+              "number": 5,
               "onceOff": true,
               "parent": {
-                "href": "http://bamboo.example.com/rest/api/latest/result/LAB-SPECS-19",
+                "href": "http://bamboo.example.com/rest/api/latest/result/LAB-LEAF-5",
                 "rel": "parent"
               },
               "plan": {
                 "enabled": true,
-                "id": 786442,
-                "key": "LAB-SPECS-PUB",
+                "id": 884738,
+                "key": "LAB-LEAF-RUN",
                 "link": {
-                  "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-SPECS-PUB",
+                  "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-LEAF-RUN",
                   "rel": "self"
                 },
-                "name": "lab - Publish Specs - Publish",
+                "name": "lab - Leaf - Run",
                 "planKey": {
-                  "key": "LAB-SPECS-PUB"
+                  "key": "LAB-LEAF-RUN"
                 },
-                "shortKey": "SPECS-PUB",
-                "shortName": "Publish",
+                "shortKey": "LEAF-RUN",
+                "shortName": "Run",
                 "type": "job"
               },
-              "planName": "Publish",
+              "planName": "Run",
               "planResultKey": {
                 "entityKey": {
-                  "key": "LAB-SPECS-PUB"
+                  "key": "LAB-LEAF-RUN"
                 },
-                "key": "LAB-SPECS-PUB-19",
-                "resultNumber": 19
+                "key": "LAB-LEAF-RUN-5",
+                "resultNumber": 5
               },
-              "prettyQueueDuration": "\u003c 1 sec",
-              "prettyVcsUpdateDuration": "\u003c 1 sec",
+              "prettyQueueDuration": "< 1 sec",
+              "prettyVcsUpdateDuration": "< 1 sec",
               "projectName": "lab",
               "queueDuration": 0,
               "queueTimeInSeconds": 0,
-              "reasonSummary": "Custom build by \u003ca href=\"http://bamboo.example.com/browse/user/jdoe\"\u003ejdoe\u003c/a\u003e\u0026nbsp;with revision \u003ca href=\"http://bamboo.example.com/browse/LAB-SPECS-PUB-19#changesSummary\"\u003e0000000000000000000000000000000000000000\u003c/a\u003e",
+              "reasonSummary": "Custom build by <a href=\"http://bamboo.example.com/browse/user/jdoe\">jdoe</a>&nbsp;with revision <a href=\"http://bamboo.example.com/browse/LAB-LEAF-RUN-5#changesSummary\">0000000000000000000000000000000000000000</a>",
               "specsResult": false,
-              "stage": "Publish",
+              "stage": "Run",
               "state": "Unknown",
               "variables": {
                 "max-result": 0,

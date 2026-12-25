@@ -4,16 +4,16 @@
     "size": 1,
     "start-index": 0
   },
-  "buildCompletedDate": "2026-10-11T14:50:31.147Z",
-  "buildCompletedTime": "2026-10-11T14:50:31.147Z",
-  "buildDuration": 6926,
+  "buildCompletedDate": "2026-12-25T15:08:13.286Z",
+  "buildCompletedTime": "2026-12-25T15:08:13.286Z",
+  "buildDuration": 6151,
   "buildDurationDescription": "6 seconds",
   "buildDurationInSeconds": 6,
-  "buildNumber": 3,
+  "buildNumber": 2,
   "buildReason": "Dependency build",
-  "buildRelativeTime": "59 minutes ago",
-  "buildResultKey": "LAB-FLAKY-TEST-3",
-  "buildStartedTime": "2026-10-11T14:50:24.221Z",
+  "buildRelativeTime": "1 minute ago",
+  "buildResultKey": "LAB-FLAKY-TEST-2",
+  "buildStartedTime": "2026-12-25T15:08:07.135Z",
   "buildState": "Failed",
   "buildTestSummary": "2 of 3 failed",
   "changes": {
@@ -28,13 +28,13 @@
   },
   "expand": "changes,testResults,metadata,plan,vcsRevisions,artifacts,comments,labels,jiraIssues,variables,logFiles",
   "failedTestCount": 2,
-  "id": 5865532,
+  "id": 1409070,
   "jiraIssues": {
     "max-result": 0,
     "size": 0,
     "start-index": 0
   },
-  "key": "LAB-FLAKY-TEST-3",
+  "key": "LAB-FLAKY-TEST-2",
   "labels": {
     "max-result": 0,
     "size": 0,
@@ -42,26 +42,26 @@
   },
   "lifeCycleState": "Finished",
   "link": {
-    "href": "http://bamboo.example.com/rest/api/latest/result/LAB-FLAKY-TEST-3",
+    "href": "http://bamboo.example.com/rest/api/latest/result/LAB-FLAKY-TEST-2",
     "rel": "self"
   },
   "logFiles": [
-    "http://bamboo.example.com/download/LAB-FLAKY-TEST/build_logs/plan-6225926-TEST-3.log"
+    "http://bamboo.example.com/download/LAB-FLAKY-TEST/build_logs/plan-884742-TEST-2.log"
   ],
   "metadata": {
     "max-result": 43,
     "size": 43,
     "start-index": 0
   },
-  "number": 3,
+  "number": 2,
   "onceOff": false,
   "parent": {
-    "href": "http://bamboo.example.com/rest/api/latest/result/LAB-FLAKY-3",
+    "href": "http://bamboo.example.com/rest/api/latest/result/LAB-FLAKY-2",
     "rel": "parent"
   },
   "plan": {
     "enabled": true,
-    "id": 6225928,
+    "id": 884744,
     "key": "LAB-FLAKY-TEST",
     "link": {
       "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-FLAKY-TEST",
@@ -80,21 +80,21 @@
     "entityKey": {
       "key": "LAB-FLAKY-TEST"
     },
-    "key": "LAB-FLAKY-TEST-3",
-    "resultNumber": 3
+    "key": "LAB-FLAKY-TEST-2",
+    "resultNumber": 2
   },
-  "prettyBuildCompletedTime": "Sun, 11 Oct, 02:50 PM",
-  "prettyBuildStartedTime": "Sun, 11 Oct, 02:50 PM",
+  "prettyBuildCompletedTime": "Fri, 25 Dec, 03:08 PM",
+  "prettyBuildStartedTime": "Fri, 25 Dec, 03:08 PM",
   "prettyQueueDuration": "1 min",
-  "prettyQueueStartedTime": "Sun, 11 Oct, 02:49 PM",
-  "prettyVcsUpdateDuration": "< 1 sec",
-  "prettyVcsUpdateStartedTime": "Sun, 11 Oct, 02:50 PM",
+  "prettyQueueStartedTime": "Fri, 25 Dec, 03:06 PM",
+  "prettyVcsUpdateDuration": "---",
+  "prettyVcsUpdateStartedTime": "Fri, 25 Dec, 03:08 PM",
   "projectName": "lab",
   "quarantinedTestCount": 0,
-  "queueDuration": 73459,
-  "queueStartedTime": "2026-10-11T14:49:10.765Z",
-  "queueTimeInSeconds": 73,
-  "reasonSummary": "Child of <a href=\"http://bamboo.example.com/browse/LAB-LAB4-3\">LAB-LAB4-3</a>",
+  "queueDuration": 71613,
+  "queueStartedTime": "2026-12-25T15:06:55.523Z",
+  "queueTimeInSeconds": 71,
+  "reasonSummary": "Child of <a href=\"http://bamboo.example.com/browse/LAB-TREE-2\">LAB-TREE-2</a>",
   "skippedTestCount": 0,
   "specsResult": false,
   "stage": "Test",
@@ -126,6 +126,11 @@
           "duration": 100,
           "durationInSeconds": 0,
           "errors": {
+            "error": [
+              {
+                "message": "deliberate failure: parses_config\nAssertionError: parses_config failed on purpose\n    at LAB.parses_config(LAB-FLAKY)"
+              }
+            ],
             "max-result": 1,
             "size": 1,
             "start-index": 0
@@ -133,13 +138,18 @@
           "expand": "errors",
           "methodName": "parses_config",
           "status": "failed",
-          "testCaseId": 6586373
+          "testCaseId": 1605637
         },
         {
           "className": "LAB.LAB-FLAKY",
           "duration": 100,
           "durationInSeconds": 0,
           "errors": {
+            "error": [
+              {
+                "message": "deliberate failure: talks_to_bamboo\nAssertionError: talks_to_bamboo failed on purpose\n    at LAB.talks_to_bamboo(LAB-FLAKY)"
+              }
+            ],
             "max-result": 1,
             "size": 1,
             "start-index": 0
@@ -147,7 +157,7 @@
           "expand": "errors",
           "methodName": "talks_to_bamboo",
           "status": "failed",
-          "testCaseId": 6586372
+          "testCaseId": 1605636
         }
       ]
     },
@@ -187,13 +197,13 @@
     "size": 0,
     "start-index": 0
   },
-  "vcsRevisionKey": "df6d9f0acac865ba6df88af6304583d106ada737",
+  "vcsRevisionKey": "ae503917f11639a10fbbb7d68128fc571c8a143f",
   "vcsRevisions": {
     "max-result": 1,
     "size": 1,
     "start-index": 0
   },
-  "vcsUpdateDuration": -3,
+  "vcsUpdateDuration": -1,
   "vcsUpdateInSeconds": 0,
-  "vcsUpdateStartedTime": "2026-10-11T14:50:24.224Z"
+  "vcsUpdateStartedTime": "2026-12-25T15:08:07.136Z"
 }

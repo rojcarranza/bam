@@ -6,21 +6,11 @@
   },
   "projects": {
     "expand": "project",
-    "max-result": 2,
+    "max-result": 1,
     "project": [
       {
         "description": "",
-        "id": 720897,
-        "key": "LAB2",
-        "link": {
-          "href": "http://bamboo.example.com/rest/api/latest/project/LAB2",
-          "rel": "self"
-        },
-        "name": "lab2"
-      },
-      {
-        "description": "",
-        "id": 720898,
+        "id": 819201,
         "key": "LAB",
         "link": {
           "href": "http://bamboo.example.com/rest/api/latest/project/LAB",
@@ -29,7 +19,7 @@
         "name": "lab"
       }
     ],
-    "size": 2,
+    "size": 1,
     "start-index": 0
   }
 }

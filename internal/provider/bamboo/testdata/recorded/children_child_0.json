@@ -4,18 +4,18 @@
     "size": 0,
     "start-index": 0
   },
-  "buildCompletedDate": "2026-10-07T11:13:21.458Z",
-  "buildCompletedTime": "2026-10-07T11:13:21.458Z",
-  "buildDuration": 221,
-  "buildDurationDescription": "< 1 second",
-  "buildDurationInSeconds": 0,
-  "buildNumber": 1,
-  "buildReason": "Child of <a href=\"http://bamboo.example.com/browse/LAB-PARENT-2\">LAB-PARENT-2</a>",
-  "buildRelativeTime": "4 hours ago",
-  "buildResultKey": "LAB-CHILD-1",
-  "buildStartedTime": "2026-10-07T11:13:21.153Z",
-  "buildState": "Successful",
-  "buildTestSummary": "No tests found",
+  "buildCompletedDate": "2026-12-25T15:08:13.407Z",
+  "buildCompletedTime": "2026-12-25T15:08:13.407Z",
+  "buildDuration": 155263,
+  "buildDurationDescription": "2 minutes",
+  "buildDurationInSeconds": 155,
+  "buildNumber": 2,
+  "buildReason": "Child of <a href=\"http://bamboo.example.com/browse/LAB-TREE-2\">LAB-TREE-2</a>",
+  "buildRelativeTime": "1 minute ago",
+  "buildResultKey": "LAB-FLAKY-2",
+  "buildStartedTime": "2026-12-25T15:06:49.480Z",
+  "buildState": "Failed",
+  "buildTestSummary": "2 of 3 failed",
   "changes": {
     "max-result": 0,
     "size": 0,
@@ -27,16 +27,16 @@
     "start-index": 0
   },
   "continuable": false,
-  "expand": "changes,metadata,plan,artifacts,comments,labels,jiraIssues,variables,stages",
-  "failedTestCount": 0,
+  "expand": "changes,metadata,plan,vcsRevisions,artifacts,comments,labels,jiraIssues,variables,stages",
+  "failedTestCount": 2,
   "finished": true,
-  "id": 5734405,
+  "id": 1409068,
   "jiraIssues": {
     "max-result": 0,
     "size": 0,
     "start-index": 0
   },
-  "key": "LAB-CHILD-1",
+  "key": "LAB-FLAKY-2",
   "labels": {
     "label": [],
     "max-result": 0,
@@ -45,7 +45,7 @@
   },
   "lifeCycleState": "Finished",
   "link": {
-    "href": "http://bamboo.example.com/rest/api/latest/result/LAB-CHILD-1",
+    "href": "http://bamboo.example.com/rest/api/latest/result/LAB-FLAKY-2",
     "rel": "self"
   },
   "metadata": {
@@ -54,55 +54,55 @@
     "start-index": 0
   },
   "notRunYet": false,
-  "number": 1,
+  "number": 2,
   "onceOff": false,
   "plan": {
     "enabled": true,
-    "id": 5472259,
-    "key": "LAB-CHILD",
+    "id": 884742,
+    "key": "LAB-FLAKY",
     "link": {
-      "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-CHILD",
+      "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-FLAKY",
       "rel": "self"
     },
-    "name": "lab - LAB Child",
+    "name": "lab - Flaky",
     "planKey": {
-      "key": "LAB-CHILD"
+      "key": "LAB-FLAKY"
     },
-    "shortKey": "CHILD",
-    "shortName": "LAB Child",
+    "shortKey": "FLAKY",
+    "shortName": "Flaky",
     "type": "chain"
   },
-  "planName": "LAB Child",
+  "planName": "Flaky",
   "planResultKey": {
     "entityKey": {
-      "key": "LAB-CHILD"
+      "key": "LAB-FLAKY"
     },
-    "key": "LAB-CHILD-1",
-    "resultNumber": 1
+    "key": "LAB-FLAKY-2",
+    "resultNumber": 2
   },
-  "prettyBuildCompletedTime": "Wed, 7 Oct, 11:13 AM",
-  "prettyBuildStartedTime": "Wed, 7 Oct, 11:13 AM",
+  "prettyBuildCompletedTime": "Fri, 25 Dec, 03:08 PM",
+  "prettyBuildStartedTime": "Fri, 25 Dec, 03:06 PM",
   "projectName": "lab",
   "quarantinedTestCount": 0,
-  "reasonSummary": "Child of <a href=\"http://bamboo.example.com/browse/LAB-PARENT-2\">LAB-PARENT-2</a>",
-  "restartable": false,
+  "reasonSummary": "Child of <a href=\"http://bamboo.example.com/browse/LAB-TREE-2\">LAB-TREE-2</a>",
+  "restartable": true,
   "skippedTestCount": 0,
   "specsResult": false,
   "stages": {
     "expand": "stage",
-    "max-result": 1,
-    "size": 1,
+    "max-result": 2,
+    "size": 2,
     "stage": [
       {
-        "collapsedByDefault": false,
+        "collapsedByDefault": true,
         "description": "",
         "displayClass": "Successful",
         "displayMessage": "1 job passed",
         "expand": "results",
-        "id": 5767171,
+        "id": 1474587,
         "lifeCycleState": "Finished",
         "manual": false,
-        "name": "Default Stage",
+        "name": "Build",
         "restartable": false,
         "results": {
           "expand": "result",
@@ -114,16 +114,16 @@
                 "size": 1,
                 "start-index": 0
               },
-              "buildCompletedDate": "2026-10-07T11:13:21.306Z",
-              "buildCompletedTime": "2026-10-07T11:13:21.306Z",
-              "buildDuration": 156,
-              "buildDurationDescription": "< 1 second",
-              "buildDurationInSeconds": 0,
-              "buildNumber": 1,
+              "buildCompletedDate": "2026-12-25T15:06:55.459Z",
+              "buildCompletedTime": "2026-12-25T15:06:55.459Z",
+              "buildDuration": 5983,
+              "buildDurationDescription": "5 seconds",
+              "buildDurationInSeconds": 5,
+              "buildNumber": 2,
               "buildReason": "Dependency build",
-              "buildRelativeTime": "4 hours ago",
-              "buildResultKey": "LAB-CHILD-JOB1-1",
-              "buildStartedTime": "2026-10-07T11:13:21.150Z",
+              "buildRelativeTime": "2 minutes ago",
+              "buildResultKey": "LAB-FLAKY-BUILD-2",
+              "buildStartedTime": "2026-12-25T15:06:49.476Z",
               "buildState": "Successful",
               "buildTestSummary": "No tests found",
               "changes": {
@@ -136,15 +136,15 @@
                 "size": 0,
                 "start-index": 0
               },
-              "expand": "changes,testResults,metadata,plan,artifacts,comments,labels,jiraIssues,variables,logFiles",
+              "expand": "changes,testResults,metadata,plan,vcsRevisions,artifacts,comments,labels,jiraIssues,variables,logFiles",
               "failedTestCount": 0,
-              "id": 5734406,
+              "id": 1409069,
               "jiraIssues": {
                 "max-result": 0,
                 "size": 0,
                 "start-index": 0
               },
-              "key": "LAB-CHILD-JOB1-1",
+              "key": "LAB-FLAKY-BUILD-2",
               "labels": {
                 "max-result": 0,
                 "size": 0,
@@ -152,62 +152,62 @@
               },
               "lifeCycleState": "Finished",
               "link": {
-                "href": "http://bamboo.example.com/rest/api/latest/result/LAB-CHILD-JOB1-1",
+                "href": "http://bamboo.example.com/rest/api/latest/result/LAB-FLAKY-BUILD-2",
                 "rel": "self"
               },
               "logFiles": [
-                "http://bamboo.example.com/download/LAB-CHILD-JOB1/build_logs/plan-5472259-JOB1-1.log"
+                "http://bamboo.example.com/download/LAB-FLAKY-BUILD/build_logs/plan-884742-BUILD-2.log"
               ],
               "metadata": {
-                "max-result": 11,
-                "size": 11,
+                "max-result": 43,
+                "size": 43,
                 "start-index": 0
               },
-              "number": 1,
+              "number": 2,
               "onceOff": false,
               "parent": {
-                "href": "http://bamboo.example.com/rest/api/latest/result/LAB-CHILD-1",
+                "href": "http://bamboo.example.com/rest/api/latest/result/LAB-FLAKY-2",
                 "rel": "parent"
               },
               "plan": {
                 "enabled": true,
-                "id": 5472260,
-                "key": "LAB-CHILD-JOB1",
+                "id": 884743,
+                "key": "LAB-FLAKY-BUILD",
                 "link": {
-                  "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-CHILD-JOB1",
+                  "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-FLAKY-BUILD",
                   "rel": "self"
                 },
-                "name": "lab - LAB Child - Default Job",
+                "name": "lab - Flaky - Build",
                 "planKey": {
-                  "key": "LAB-CHILD-JOB1"
+                  "key": "LAB-FLAKY-BUILD"
                 },
-                "shortKey": "CHILD-JOB1",
-                "shortName": "Default Job",
+                "shortKey": "FLAKY-BUILD",
+                "shortName": "Build",
                 "type": "job"
               },
-              "planName": "Default Job",
+              "planName": "Build",
               "planResultKey": {
                 "entityKey": {
-                  "key": "LAB-CHILD-JOB1"
+                  "key": "LAB-FLAKY-BUILD"
                 },
-                "key": "LAB-CHILD-JOB1-1",
-                "resultNumber": 1
+                "key": "LAB-FLAKY-BUILD-2",
+                "resultNumber": 2
               },
-              "prettyBuildCompletedTime": "Wed, 7 Oct, 11:13 AM",
-              "prettyBuildStartedTime": "Wed, 7 Oct, 11:13 AM",
-              "prettyQueueDuration": "< 1 sec",
-              "prettyQueueStartedTime": "Wed, 7 Oct, 11:13 AM",
-              "prettyVcsUpdateDuration": "< 1 sec",
-              "prettyVcsUpdateStartedTime": "Wed, 7 Oct, 11:13 AM",
+              "prettyBuildCompletedTime": "Fri, 25 Dec, 03:06 PM",
+              "prettyBuildStartedTime": "Fri, 25 Dec, 03:06 PM",
+              "prettyQueueDuration": "1 min",
+              "prettyQueueStartedTime": "Fri, 25 Dec, 03:05 PM",
+              "prettyVcsUpdateDuration": "---",
+              "prettyVcsUpdateStartedTime": "Fri, 25 Dec, 03:06 PM",
               "projectName": "lab",
               "quarantinedTestCount": 0,
-              "queueDuration": 65,
-              "queueStartedTime": "2026-10-07T11:13:21.085Z",
-              "queueTimeInSeconds": 0,
-              "reasonSummary": "Child of <a href=\"http://bamboo.example.com/browse/LAB-PARENT-2\">LAB-PARENT-2</a>",
+              "queueDuration": 71518,
+              "queueStartedTime": "2026-12-25T15:05:37.959Z",
+              "queueTimeInSeconds": 71,
+              "reasonSummary": "Child of <a href=\"http://bamboo.example.com/browse/LAB-TREE-2\">LAB-TREE-2</a>",
               "skippedTestCount": 0,
               "specsResult": false,
-              "stage": "Default Stage",
+              "stage": "Build",
               "state": "Successful",
               "successfulTestCount": 0,
               "testResults": {
@@ -225,9 +225,15 @@
                 "size": 0,
                 "start-index": 0
               },
-              "vcsUpdateDuration": 0,
+              "vcsRevisionKey": "ae503917f11639a10fbbb7d68128fc571c8a143f",
+              "vcsRevisions": {
+                "max-result": 1,
+                "size": 1,
+                "start-index": 0
+              },
+              "vcsUpdateDuration": -1,
               "vcsUpdateInSeconds": 0,
-              "vcsUpdateStartedTime": "2026-10-07T11:13:21.150Z"
+              "vcsUpdateStartedTime": "2026-12-25T15:06:49.477Z"
             }
           ],
           "size": 1,
@@ -235,16 +241,179 @@
         },
         "runnable": false,
         "state": "Successful"
+      },
+      {
+        "collapsedByDefault": false,
+        "description": "",
+        "displayClass": "Failed",
+        "displayMessage": "1 of 1 job failed",
+        "expand": "results",
+        "id": 1474588,
+        "lifeCycleState": "Finished",
+        "manual": false,
+        "name": "Test",
+        "restartable": true,
+        "results": {
+          "expand": "result",
+          "max-result": 1,
+          "result": [
+            {
+              "artifacts": {
+                "max-result": 1,
+                "size": 1,
+                "start-index": 0
+              },
+              "buildCompletedDate": "2026-12-25T15:08:13.286Z",
+              "buildCompletedTime": "2026-12-25T15:08:13.286Z",
+              "buildDuration": 6151,
+              "buildDurationDescription": "6 seconds",
+              "buildDurationInSeconds": 6,
+              "buildNumber": 2,
+              "buildReason": "Dependency build",
+              "buildRelativeTime": "1 minute ago",
+              "buildResultKey": "LAB-FLAKY-TEST-2",
+              "buildStartedTime": "2026-12-25T15:08:07.135Z",
+              "buildState": "Failed",
+              "buildTestSummary": "2 of 3 failed",
+              "changes": {
+                "max-result": 0,
+                "size": 0,
+                "start-index": 0
+              },
+              "comments": {
+                "max-result": 0,
+                "size": 0,
+                "start-index": 0
+              },
+              "expand": "changes,testResults,metadata,plan,vcsRevisions,artifacts,comments,labels,jiraIssues,variables,logFiles",
+              "failedTestCount": 2,
+              "id": 1409070,
+              "jiraIssues": {
+                "max-result": 0,
+                "size": 0,
+                "start-index": 0
+              },
+              "key": "LAB-FLAKY-TEST-2",
+              "labels": {
+                "max-result": 0,
+                "size": 0,
+                "start-index": 0
+              },
+              "lifeCycleState": "Finished",
+              "link": {
+                "href": "http://bamboo.example.com/rest/api/latest/result/LAB-FLAKY-TEST-2",
+                "rel": "self"
+              },
+              "logFiles": [
+                "http://bamboo.example.com/download/LAB-FLAKY-TEST/build_logs/plan-884742-TEST-2.log"
+              ],
+              "metadata": {
+                "max-result": 43,
+                "size": 43,
+                "start-index": 0
+              },
+              "number": 2,
+              "onceOff": false,
+              "parent": {
+                "href": "http://bamboo.example.com/rest/api/latest/result/LAB-FLAKY-2",
+                "rel": "parent"
+              },
+              "plan": {
+                "enabled": true,
+                "id": 884744,
+                "key": "LAB-FLAKY-TEST",
+                "link": {
+                  "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-FLAKY-TEST",
+                  "rel": "self"
+                },
+                "name": "lab - Flaky - Test",
+                "planKey": {
+                  "key": "LAB-FLAKY-TEST"
+                },
+                "shortKey": "FLAKY-TEST",
+                "shortName": "Test",
+                "type": "job"
+              },
+              "planName": "Test",
+              "planResultKey": {
+                "entityKey": {
+                  "key": "LAB-FLAKY-TEST"
+                },
+                "key": "LAB-FLAKY-TEST-2",
+                "resultNumber": 2
+              },
+              "prettyBuildCompletedTime": "Fri, 25 Dec, 03:08 PM",
+              "prettyBuildStartedTime": "Fri, 25 Dec, 03:08 PM",
+              "prettyQueueDuration": "1 min",
+              "prettyQueueStartedTime": "Fri, 25 Dec, 03:06 PM",
+              "prettyVcsUpdateDuration": "---",
+              "prettyVcsUpdateStartedTime": "Fri, 25 Dec, 03:08 PM",
+              "projectName": "lab",
+              "quarantinedTestCount": 0,
+              "queueDuration": 71613,
+              "queueStartedTime": "2026-12-25T15:06:55.523Z",
+              "queueTimeInSeconds": 71,
+              "reasonSummary": "Child of <a href=\"http://bamboo.example.com/browse/LAB-TREE-2\">LAB-TREE-2</a>",
+              "skippedTestCount": 0,
+              "specsResult": false,
+              "stage": "Test",
+              "state": "Failed",
+              "successfulTestCount": 1,
+              "testResults": {
+                "all": 3,
+                "existingFailed": 0,
+                "failed": 2,
+                "fixed": 0,
+                "newFailed": 2,
+                "quarantined": 0,
+                "skipped": 0,
+                "successful": 1
+              },
+              "variables": {
+                "max-result": 0,
+                "size": 0,
+                "start-index": 0
+              },
+              "vcsRevisionKey": "ae503917f11639a10fbbb7d68128fc571c8a143f",
+              "vcsRevisions": {
+                "max-result": 1,
+                "size": 1,
+                "start-index": 0
+              },
+              "vcsUpdateDuration": -1,
+              "vcsUpdateInSeconds": 0,
+              "vcsUpdateStartedTime": "2026-12-25T15:08:07.136Z"
+            }
+          ],
+          "size": 1,
+          "start-index": 0
+        },
+        "runnable": false,
+        "state": "Failed"
       }
     ],
     "start-index": 0
   },
-  "state": "Successful",
-  "successful": true,
-  "successfulTestCount": 0,
+  "state": "Failed",
+  "successful": false,
+  "successfulTestCount": 1,
   "variables": {
     "max-result": 0,
     "size": 0,
     "start-index": 0
+  },
+  "vcsRevisionKey": "ae503917f11639a10fbbb7d68128fc571c8a143f",
+  "vcsRevisions": {
+    "expand": "vcsRevision",
+    "max-result": 1,
+    "size": 1,
+    "start-index": 0,
+    "vcsRevision": [
+      {
+        "repositoryId": 720900,
+        "repositoryName": "lab-repo-1",
+        "vcsRevisionKey": "ae503917f11639a10fbbb7d68128fc571c8a143f"
+      }
+    ]
   }
 }

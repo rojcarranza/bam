@@ -2,6 +2,7 @@ package bamboo
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -95,4 +96,35 @@ func newTestServer(t *testing.T, routes map[string]*route) (*Client, *recorded) 
 	})
 	require.NoError(t, err)
 	return c, rec
+}
+
+// recording decodes an answer the recorder wrote, as Bamboo sent it. The
+// recordings are made again from new builds (make record), so a test works
+// out from them what bam must say, and pins only what the lab guarantees.
+func recording[T any](t *testing.T, name string) T {
+	t.Helper()
+	body, err := os.ReadFile(filepath.Join("testdata", "recorded", name))
+	require.NoError(t, err)
+	var v T
+	require.NoError(t, json.Unmarshal(body, &v), name)
+	return v
+}
+
+type recordedJob struct {
+	Key        string    `json:"buildResultKey"`
+	State      string    `json:"lifeCycleState"`
+	QueuedAt   time.Time `json:"queueStartedTime"`
+	QueueMs    int64     `json:"queueDuration"`
+	CheckoutMs int64     `json:"vcsUpdateDuration"`
+}
+
+type recordedBuild struct {
+	Key    string `json:"buildResultKey"`
+	Stages struct {
+		Stage []struct {
+			Results struct {
+				Result []recordedJob `json:"result"`
+			} `json:"results"`
+		} `json:"stage"`
+	} `json:"stages"`
 }

@@ -8,9 +8,13 @@
 //	go run ./tools/record -target provision
 //	go run ./tools/record -server lab -plan LAB-PROV
 //	go run ./tools/record -server lab -plan LAB-PROV -failed LAB-PROV-12 -trigger
+//	go run ./tools/record -server lab -lab LAB
 //
 // Flags:
 //
+//	-lab KEY        record every fixture the lab project KEY can produce, each
+//	                from the plan that produces it (docs/try-locally.md);
+//	                triggers about ten builds and takes about five minutes
 //	-server ALIAS   server alias; default: the one bam would use here
 //	-target NAME    take the plan key from this configured target
 //	-plan KEY       plan key with builds, e.g. LAB-PROV (wins over -target)
@@ -58,6 +62,9 @@ type recorder struct {
 	base, token, out string
 	http             *http.Client
 	scrub            bamboo.Scrubber
+	only             string        // when set, server-wide lists keep this project's entries alone
+	every            time.Duration // between two reads of a build
+	tries            int           // reads of a build before giving up on it
 }
 
 // variableValueFiles are the recorded files whose variable values (not
@@ -222,6 +229,7 @@ func run() error {
 		probeRerun  = flag.Bool("probe-rerun", false, "probe build restart (PUT queue/{key}); triggers the plan once and restarts it if it failed")
 		probeKids   = flag.Bool("probe-children", false, "probe how Bamboo reports the child builds of the plan's newest build; triggers nothing")
 		probePlans  = flag.Bool("probe-plans", false, "probe how Bamboo pages the plans of the plan's project, with synthetic plan names; triggers nothing")
+		labKey      = flag.String("lab", "", "project key of the lab plans; records every fixture the lab can produce, each from the plan that produces it")
 	)
 	flag.Parse()
 
@@ -237,9 +245,12 @@ func run() error {
 		return err
 	}
 	plan, targetServer := *planKey, ""
-	if plan == "" {
+	if *labKey != "" && (plan != "" || *targetName != "") {
+		return errors.New("-lab names its own plans; pass it without -plan and -target")
+	}
+	if plan == "" && *labKey == "" {
 		if *targetName == "" {
-			return errors.New("pass -plan KEY or -target NAME (the server and token come from your bam config)")
+			return errors.New("pass -plan KEY, -target NAME or -lab KEY (the server and token come from your bam config)")
 		}
 		plan, targetServer, err = cfg.PlanFor(*targetName)
 		if err != nil {
@@ -254,10 +265,10 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("recording %s from %s (%s)\n", plan, server.Alias, server.URL)
+	fmt.Printf("recording %s from %s (%s)\n", plan+*labKey, server.Alias, server.URL)
 
 	r := &recorder{base: server.URL, token: server.Token, http: &http.Client{Timeout: 30 * time.Second},
-		out: filepath.Join("internal", "provider", "bamboo", "testdata", "recorded")}
+		out: filepath.Join("internal", "provider", "bamboo", "testdata", "recorded"), every: 2 * time.Second, tries: 150}
 	if err := os.MkdirAll(r.out, 0o755); err != nil {
 		return err
 	}
@@ -271,17 +282,23 @@ func run() error {
 		return fmt.Errorf("currentUser: status %d: %v", status, err)
 	}
 	_ = json.Unmarshal(body, &me)
+	r.scrub = bamboo.Scrubber{Host: u.Host, Users: []string{me.FullName, me.Name}}
+	if *labKey != "" {
+		r.tries = labTries
+		if err := r.recordLab(*labKey, *asKey); err != nil {
+			return err
+		}
+		return r.finish()
+	}
 
 	project := strings.SplitN(plan, "-", 2)[0]
 	latest, err := r.latestBuild(plan)
 	if err != nil && !*probePlans { // the plans probe reads no build
 		return err
 	}
-	names, err := r.placeholderNames(project, latest, *asKey)
-	if err != nil {
+	if r.scrub.Names, err = r.placeholderNames(project, latest, *asKey); err != nil {
 		return err
 	}
-	r.scrub = bamboo.Scrubber{Host: u.Host, Users: []string{me.FullName, me.Name}, Names: names}
 
 	// Update the fixture denylist with terms from this recording
 	if err := r.updateDenylist(); err != nil {
@@ -313,26 +330,11 @@ func run() error {
 		}
 		return r.finish()
 	}
-	steps := []struct {
-		file, path string
-		query      url.Values
-	}{
-		{"currentUser.json", "/rest/api/latest/currentUser", nil},
-		{"info.json", "/rest/api/latest/info", nil},
-		{"projects.json", "/rest/api/latest/project", url.Values{"max-result": {"25"}}},
-		{"project_plans.json", "/rest/api/latest/project/" + project, url.Values{"expand": {"plans.plan"}}},
-		{"plan.json", "/rest/api/latest/plan/" + plan, nil},
-		{"plan_variables.json", "/rest/api/latest/plan/" + plan + "/variables", nil},
-		{"plan_variable.json", "/rest/api/latest/plan/" + plan + "/variable", nil},
-		{"branches.json", "/rest/api/latest/plan/" + plan + "/branch", url.Values{"max-result": {"25"}}},
-		{"results.json", "/rest/api/latest/result/" + plan, url.Values{"expand": {"results.result"}, "max-result": {"5"}}},
-		{"result_detail.json", "/rest/api/latest/result/" + latest, url.Values{"expand": {"stages.stage.results.result,labels,vcsRevisions"}}},
-		{"result_variables.json", "/rest/api/latest/result/" + latest, url.Values{"expand": {"variables"}}},
+	if err := r.recordPlan(project, plan, latest); err != nil {
+		return err
 	}
-	for _, s := range steps {
-		if err := r.record(s.file, http.MethodGet, s.path, s.query); err != nil {
-			return err
-		}
+	if err := r.recordVariables(plan, latest); err != nil {
+		return err
 	}
 
 	failed := *failedKey
@@ -356,6 +358,43 @@ func run() error {
 		}
 	}
 	return r.finish()
+}
+
+type step struct {
+	file, path string
+	query      url.Values
+}
+
+func (r *recorder) recordSteps(steps []step) error {
+	for _, s := range steps {
+		if err := r.record(s.file, http.MethodGet, s.path, s.query); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// recordPlan records the server, project, plan and one build of it.
+func (r *recorder) recordPlan(project, plan, build string) error {
+	return r.recordSteps([]step{
+		{"currentUser.json", "/rest/api/latest/currentUser", nil},
+		{"info.json", "/rest/api/latest/info", nil},
+		{"projects.json", "/rest/api/latest/project", url.Values{"max-result": {"25"}}},
+		{"project_plans.json", "/rest/api/latest/project/" + project, url.Values{"expand": {"plans.plan"}}},
+		{"plan.json", "/rest/api/latest/plan/" + plan, nil},
+		{"branches.json", "/rest/api/latest/plan/" + plan + "/branch", url.Values{"max-result": {"25"}}},
+		{"results.json", "/rest/api/latest/result/" + plan, url.Values{"expand": {"results.result"}, "max-result": {"5"}}},
+		{"result_detail.json", "/rest/api/latest/result/" + build, url.Values{"expand": {"stages.stage.results.result,labels,vcsRevisions"}}},
+	})
+}
+
+// recordVariables records plan's variables and the ones build ran with.
+func (r *recorder) recordVariables(plan, build string) error {
+	return r.recordSteps([]step{
+		{"plan_variables.json", "/rest/api/latest/plan/" + plan + "/variables", nil},
+		{"plan_variable.json", "/rest/api/latest/plan/" + plan + "/variable", nil},
+		{"result_variables.json", "/rest/api/latest/result/" + build, url.Values{"expand": {"variables"}}},
+	})
 }
 
 // finish warns about names the scrubber left and reminds to review.
@@ -404,16 +443,42 @@ func (r *recorder) record(file, method, path string, q url.Values) error {
 	if err != nil {
 		return fmt.Errorf("%s %s: %w", method, path, err)
 	}
+	return r.save(file, status, body)
+}
+
+// save writes an answer as file, or a refusal as file.status, and removes the
+// other of the two, which an earlier run may have left.
+func (r *recorder) save(file string, status int, body []byte) error {
+	path := filepath.Join(r.out, file)
 	if status < 200 || status > 299 {
+		fmt.Printf("%-28s %d (recorded as .status)\n", file, status)
 		snippet := r.scrub.Scrub(body)
 		if len(snippet) > 300 {
 			snippet = snippet[:300]
 		}
-		fmt.Printf("%-28s %d (recorded as .status)\n", file, status)
-		return os.WriteFile(filepath.Join(r.out, file+".status"), []byte(fmt.Sprintf("%d\n%s\n", status, snippet)), 0o644)
+		if err := os.WriteFile(path+".status", []byte(fmt.Sprintf("%d\n%s\n", status, snippet)), 0o644); err != nil {
+			return err
+		}
+		return removeIfThere(path)
 	}
 	fmt.Printf("%-28s %d\n", file, status)
-	return writeScrubbed(r.out, file, body, r.scrub)
+	if r.only != "" {
+		var err error
+		if body, err = keepProject(body, r.only); err != nil {
+			return fmt.Errorf("keep only %s in %s: %w", r.only, file, err)
+		}
+	}
+	if err := writeScrubbed(r.out, file, body, r.scrub); err != nil {
+		return err
+	}
+	return removeIfThere(path + ".status")
+}
+
+func removeIfThere(path string) error {
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
 }
 
 // writeScrubbed applies the file-specific scrubbing pass (pretty-printing,
@@ -708,17 +773,6 @@ func (r *recorder) recordFailed(buildKey string) error {
 	return nil
 }
 
-// lifeCycleState reads the top-level lifeCycleState of a result document.
-func lifeCycleState(body []byte) string {
-	var res struct {
-		LifeCycleState string `json:"lifeCycleState"`
-	}
-	if err := json.Unmarshal(body, &res); err != nil {
-		return ""
-	}
-	return res.LifeCycleState
-}
-
 // jobKeys returns the job result keys of a build that are not finished yet.
 func (r *recorder) jobKeys(build string) ([]string, error) {
 	body, status, err := r.call(http.MethodGet, "/rest/api/latest/result/"+build, url.Values{"expand": {"stages.stage.results.result"}})
@@ -751,61 +805,50 @@ func (r *recorder) jobKeys(build string) ([]string, error) {
 	return keys, nil
 }
 
+// recordTriggerAndStop records a build of plan while it is queued, while it
+// runs and after it was stopped. plan has to run for more than a few seconds.
 func (r *recorder) recordTriggerAndStop(plan string) error {
-	body, status, err := r.call(http.MethodPost, "/rest/api/latest/queue/"+plan, url.Values{"executeAllStages": {"true"}})
-	if err != nil || status/100 != 2 {
-		return fmt.Errorf("trigger %s: status %d: %v", plan, status, err)
-	}
-	if err := writeScrubbed(r.out, "queue.json", body, r.scrub); err != nil {
+	body, key, err := r.trigger(plan)
+	if err != nil {
 		return err
 	}
-	var q struct {
-		Key string `json:"buildResultKey"`
+	if err := r.save("queue.json", http.StatusOK, body); err != nil {
+		return err
 	}
-	_ = json.Unmarshal(body, &q)
+	// Bamboo answers a build's progress, and lists it as running, only while
+	// it runs, so both are recorded before the stop below settles it.
+	if err := r.waitRunning(key); err != nil {
+		return err
+	}
+	if err := r.recordSteps([]step{
+		{"status_running.json", "/rest/api/latest/result/status/" + key, nil},
+		{"results_inprogress.json", "/rest/api/latest/result", url.Values{"includeAllStates": {"true"},
+			"lifeCycleState": {"InProgress"}, "expand": {"results.result.stages.stage.results.result"}}},
+	}); err != nil {
+		return err
+	}
 
 	// Stop the build the way bam does: Bamboo takes a JOB result key on
 	// the queue endpoint, not the plan-level build key.
+	jobs, err := r.jobKeys(key)
+	if err != nil {
+		return err
+	}
 	var statuses []string
-	for i := 0; i < 15; i++ {
-		time.Sleep(2 * time.Second)
-		jobs, err := r.jobKeys(q.Key)
+	for _, job := range jobs {
+		_, status, err := r.call(http.MethodDelete, "/rest/api/latest/queue/"+job, nil)
 		if err != nil {
 			return err
 		}
-		// The progress endpoint answers only while the build runs, so it is
-		// recorded here, before the stop below settles it.
-		if len(jobs) > 0 {
-			if err := r.record("status_running.json", http.MethodGet, "/rest/api/latest/result/status/"+q.Key, nil); err != nil {
-				return err
-			}
-		}
-		for _, job := range jobs {
-			_, status, err := r.call(http.MethodDelete, "/rest/api/latest/queue/"+job, nil)
-			if err != nil {
-				return err
-			}
-			statuses = append(statuses, fmt.Sprintf("%d", status))
-		}
-		if len(jobs) > 0 {
-			break
-		}
+		statuses = append(statuses, fmt.Sprintf("%d", status))
 	}
 	if err := os.WriteFile(filepath.Join(r.out, "stop.status"), []byte(strings.Join(statuses, "\n")+"\n"), 0o644); err != nil {
 		return err
 	}
-	// A stopped build settles as NotBuilt, not Finished.
-	for i := 0; i < 30; i++ {
-		time.Sleep(2 * time.Second)
-		body, status, err = r.call(http.MethodGet, "/rest/api/latest/result/"+q.Key, url.Values{"expand": {"stages.stage.results.result"}})
-		if err != nil || status != 200 {
-			continue
-		}
-		if state := lifeCycleState(body); state == "Finished" || state == "NotBuilt" {
-			break
-		}
+	if _, _, err := r.waitFinished(key); err != nil {
+		return err
 	}
-	return r.record("result_stopped.json", http.MethodGet, "/rest/api/latest/result/"+q.Key,
+	return r.record("result_stopped.json", http.MethodGet, "/rest/api/latest/result/"+key,
 		url.Values{"expand": {"stages.stage.results.result"}})
 }
 

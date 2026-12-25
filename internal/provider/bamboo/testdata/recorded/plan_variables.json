@@ -1,10 +1,18 @@
 [
   {
-    "name": "cluster_config",
+    "name": "db_password",
+    "value": "********"
+  },
+  {
+    "name": "env",
     "value": "value-1"
   },
   {
-    "name": "cluster_name",
+    "name": "outcome",
     "value": "value-2"
+  },
+  {
+    "name": "release",
+    "value": "value-3"
   }
 ]

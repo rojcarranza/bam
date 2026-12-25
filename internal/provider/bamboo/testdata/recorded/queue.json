@@ -1,10 +1,10 @@
 {
-  "buildNumber": 11,
-  "buildResultKey": "LAB-PROV-11",
+  "buildNumber": 4,
+  "buildResultKey": "LAB-SLOW-4",
   "link": {
-    "href": "http://bamboo.example.com/rest/api/latest/result/LAB-PROV-11",
+    "href": "http://bamboo.example.com/rest/api/latest/result/LAB-SLOW-4",
     "rel": "self"
   },
-  "planKey": "LAB-PROV",
+  "planKey": "LAB-SLOW",
   "triggerReason": "Manual build"
 }

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -223,18 +224,11 @@ func (r *recorder) probeTrigger(plan, name string, extra url.Values, want string
 	if err != nil {
 		return fmt.Errorf("trigger %s (%s): %w", plan, name, err)
 	}
-	file := "queue_" + name + ".json"
-	if status/100 != 2 {
-		fmt.Printf("%-28s %d (recorded as .status): Bamboo refused the trigger\n", file, status)
-		snippet := r.scrub.Scrub(body)
-		if len(snippet) > 300 {
-			snippet = snippet[:300]
-		}
-		return os.WriteFile(filepath.Join(r.out, file+".status"), []byte(fmt.Sprintf("%d\n%s\n", status, snippet)), 0o644)
-	}
-	fmt.Printf("%-28s %d\n", file, status)
-	if err := writeScrubbed(r.out, file, body, r.scrub); err != nil {
+	if err := r.save("queue_"+name+".json", status, body); err != nil {
 		return err
+	}
+	if status/100 != 2 {
+		return nil
 	}
 	var queued struct {
 		Key string `json:"buildResultKey"`
@@ -243,19 +237,16 @@ func (r *recorder) probeTrigger(plan, name string, extra url.Values, want string
 		return errors.New("queue answer has no buildResultKey")
 	}
 
+	state, _, err := r.waitFinished(queued.Key)
+	if err != nil {
+		return err
+	}
 	expand := url.Values{"expand": {"stages.stage.results.result,vcsRevisions"}}
-	var state string
-	for i := 0; i < 150 && state != "Finished" && state != "NotBuilt"; i++ {
-		time.Sleep(2 * time.Second)
-		body, status, err = r.call(http.MethodGet, "/rest/api/latest/result/"+queued.Key, expand)
-		if err == nil && status == 200 {
-			state = lifeCycleState(body)
-		}
+	body, status, err = r.call(http.MethodGet, "/rest/api/latest/result/"+queued.Key, expand)
+	if err != nil {
+		return err
 	}
-	if state != "Finished" && state != "NotBuilt" {
-		return fmt.Errorf("%s did not finish within 5 minutes", queued.Key)
-	}
-	if err := r.record("result_"+name+".json", http.MethodGet, "/rest/api/latest/result/"+queued.Key, expand); err != nil {
+	if err := r.save("result_"+name+".json", status, body); err != nil {
 		return err
 	}
 	var res struct {
@@ -279,37 +270,52 @@ func (r *recorder) probeTrigger(plan, name string, extra url.Values, want string
 	return nil
 }
 
-// probeRerun triggers plan and waits for the build. If it failed, it
-// restarts it with PUT queue/{key} and records the answer, then the result
-// at each change of state until it finishes again. Last, it restarts the
-// newest successful build of plan, to record how Bamboo refuses.
-func (r *recorder) probeRerun(plan string) error {
+// trigger queues every stage of plan and returns Bamboo's answer and the key
+// of the new build.
+func (r *recorder) trigger(plan string) (body []byte, key string, err error) {
 	body, status, err := r.call(http.MethodPost, "/rest/api/latest/queue/"+plan, url.Values{"executeAllStages": {"true"}})
 	if err != nil || status/100 != 2 {
-		return fmt.Errorf("trigger %s: status %d: %v", plan, status, err)
+		return nil, "", fmt.Errorf("trigger %s: status %d: %v", plan, status, err)
 	}
 	var queued struct {
 		Key string `json:"buildResultKey"`
 	}
 	if err := json.Unmarshal(body, &queued); err != nil || queued.Key == "" {
-		return errors.New("queue answer has no buildResultKey")
+		return nil, "", errors.New("queue answer has no buildResultKey")
 	}
-	life, state, err := r.waitFinished(queued.Key)
+	return body, queued.Key, nil
+}
+
+// probeRerun triggers plan and restarts the build if it fails.
+func (r *recorder) probeRerun(plan string) error {
+	_, key, err := r.trigger(plan)
+	if err != nil {
+		return err
+	}
+	return r.rerun(plan, key)
+}
+
+// rerun waits for build key of plan, then restarts it with PUT queue/{key} if it
+// failed, and records the answer, then the result at each change of state
+// until it finishes again. Last, it restarts the newest successful build of
+// plan, to record how Bamboo refuses.
+func (r *recorder) rerun(plan, key string) error {
+	life, state, err := r.waitFinished(key)
 	if err != nil {
 		return err
 	}
 	if state == "Failed" {
-		accepted, err := r.restart(queued.Key, "queue_restart.json")
+		accepted, err := r.restart(key, "queue_restart.json")
 		if err != nil {
 			return err
 		}
 		if accepted {
-			if err := r.recordRestart(queued.Key); err != nil {
+			if err := r.recordRestart(key); err != nil {
 				return err
 			}
 		}
 	} else {
-		fmt.Printf("%s ended %s/%s; a restart needs a failed build, so pass a plan that fails\n", queued.Key, life, state)
+		fmt.Printf("%s ended %s/%s; a restart needs a failed build, so pass a plan that fails\n", key, life, state)
 	}
 	ok, status, err := r.call(http.MethodGet, "/rest/api/latest/result/"+plan, url.Values{"buildstate": {"Successful"}, "max-result": {"1"}})
 	if err != nil || status != 200 {
@@ -338,29 +344,20 @@ func (r *recorder) restart(key, file string) (accepted bool, err error) {
 	if err != nil {
 		return false, fmt.Errorf("restart %s: %w", key, err)
 	}
-	if status/100 != 2 {
-		fmt.Printf("%-28s %d (recorded as .status): Bamboo refused the restart\n", file, status)
-		snippet := r.scrub.Scrub(body)
-		if len(snippet) > 300 {
-			snippet = snippet[:300]
-		}
-		return false, os.WriteFile(filepath.Join(r.out, file+".status"), []byte(fmt.Sprintf("%d\n%s\n", status, snippet)), 0o644)
-	}
-	fmt.Printf("%-28s %d\n", file, status)
-	return true, writeScrubbed(r.out, file, body, r.scrub)
+	return status/100 == 2, r.save(file, status, body)
 }
 
 // recordRestart records result_restart_N.json at once and at each change of
-// lifeCycleState/buildState, until the build finishes again or 5 minutes pass.
+// lifeCycleState/buildState, until the build finishes again.
 func (r *recorder) recordRestart(key string) error {
 	expand := url.Values{"expand": {"stages.stage.results.result,vcsRevisions"}}
 	last, n := "", 0
-	for i := 0; i < 150; i++ {
+	for i := range r.tries {
 		body, status, err := r.call(http.MethodGet, "/rest/api/latest/result/"+key, expand)
 		if err == nil && status == 200 {
 			life, state := resultStates(body)
 			if now := life + "/" + state; now != last {
-				if err := r.record(fmt.Sprintf("result_restart_%d.json", n), http.MethodGet, "/rest/api/latest/result/"+key, expand); err != nil {
+				if err := r.save(fmt.Sprintf("result_restart_%d.json", n), status, body); err != nil {
 					return err
 				}
 				last, n = now, n+1
@@ -369,24 +366,40 @@ func (r *recorder) recordRestart(key string) error {
 				}
 			}
 		}
-		time.Sleep(2 * time.Second)
+		time.Sleep(r.every)
 	}
-	return fmt.Errorf("%s did not finish again within 5 minutes", key)
+	return fmt.Errorf("%s did not finish again within %s", key, r.patience())
 }
 
-// waitFinished polls key until it is Finished or NotBuilt.
+// patience is how long the recorder waits for a build.
+func (r *recorder) patience() time.Duration { return time.Duration(r.tries) * r.every }
+
+// waitFinished polls key until it is Finished or NotBuilt, which is how a
+// stopped build settles.
 func (r *recorder) waitFinished(key string) (life, state string, err error) {
-	for i := 0; i < 150; i++ {
-		time.Sleep(2 * time.Second)
+	return r.waitLife(key, "finish", "Finished", "NotBuilt")
+}
+
+// waitRunning polls key until it runs on an agent.
+func (r *recorder) waitRunning(key string) error {
+	life, _, err := r.waitLife(key, "start", "InProgress", "Finished", "NotBuilt")
+	if err == nil && life != "InProgress" {
+		return fmt.Errorf("%s was over before it could be recorded running; pass a plan that runs longer", key)
+	}
+	return err
+}
+
+func (r *recorder) waitLife(key, verb string, want ...string) (life, state string, err error) {
+	for range r.tries {
+		time.Sleep(r.every)
 		body, status, err := r.call(http.MethodGet, "/rest/api/latest/result/"+key, nil)
 		if err == nil && status == 200 {
-			life, state = resultStates(body)
-			if life == "Finished" || life == "NotBuilt" {
+			if life, state = resultStates(body); slices.Contains(want, life) {
 				return life, state, nil
 			}
 		}
 	}
-	return "", "", fmt.Errorf("%s did not finish within 5 minutes", key)
+	return "", "", fmt.Errorf("%s did not %s within %s", key, verb, r.patience())
 }
 
 func resultStates(body []byte) (life, state string) {

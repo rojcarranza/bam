@@ -3,8 +3,6 @@ package bamboo
 import (
 	"context"
 	"errors"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -17,14 +15,9 @@ import (
 
 var ctx = context.Background()
 
-// TestRecordedShapesDecode runs the recordings from Task 9 through the same
-// decoding as the hand-written fixtures. It skips when nothing is recorded.
+// TestRecordedShapesDecode checks recorded builds of a real server hold the
+// fields the hand-written fixtures do.
 func TestRecordedShapesDecode(t *testing.T) {
-	for _, f := range []string{"recorded/results.json", "recorded/result_detail.json"} {
-		if _, err := os.Stat(filepath.Join("testdata", f)); err != nil {
-			t.Skipf("%s not recorded", f)
-		}
-	}
 	c, _ := newTestServer(t, map[string]*route{
 		"GET /rest/api/latest/result/REC-PLAN":   {fixture: "recorded/results.json"},
 		"GET /rest/api/latest/result/REC-PLAN-1": {fixture: "recorded/result_detail.json"},
@@ -40,10 +33,15 @@ func TestRecordedShapesDecode(t *testing.T) {
 	}
 	b, err := c.GetBuild(ctx, "REC-PLAN-1")
 	require.NoError(t, err)
-	assert.Equal(t, "Provision Cluster", b.PlanName)
-	require.NotEmpty(t, b.Stages)
-	require.NotEmpty(t, b.Stages[0].Jobs)
-	assert.NotEmpty(t, b.Stages[0].Jobs[0].Name)
+	assert.Equal(t, "OK", b.PlanName)
+	assert.Equal(t, provider.StateSuccess, b.State)
+	var jobs []string
+	for _, s := range b.Stages {
+		for _, j := range s.Jobs {
+			jobs = append(jobs, s.Name+"/"+j.Name)
+		}
+	}
+	assert.Equal(t, []string{"Build/Build", "Test/Test"}, jobs)
 }
 
 func TestCurrentUserAndInfo(t *testing.T) {
@@ -189,15 +187,13 @@ func TestGetBuildNotFound(t *testing.T) {
 // TestRecordedChildReason checks the reason of a recorded child build maps to
 // the plain text the build tree matches on.
 func TestRecordedChildReason(t *testing.T) {
-	if _, err := os.Stat(filepath.Join("testdata", "recorded", "children_child_0.json")); err != nil {
-		t.Skip("children_child_0.json not recorded")
-	}
+	parent := recording[recordedBuild](t, "children_parent_result.json")
 	c, _ := newTestServer(t, map[string]*route{
 		"GET /rest/api/latest/result/LAB-CHILD-1": {fixture: "recorded/children_child_0.json"},
 	})
 	b, err := c.GetBuild(ctx, "LAB-CHILD-1")
 	require.NoError(t, err)
-	assert.Equal(t, "Child of LAB-PARENT-2", b.Reason)
+	assert.Equal(t, "Child of "+parent.Key, b.Reason)
 }
 
 func TestListBuildsAsksForUnfinishedBuildsOnlyWhenTold(t *testing.T) {
@@ -293,42 +289,62 @@ func TestPlanBranchNameIsTheNameBambooGivesIt(t *testing.T) {
 	}
 }
 
-// Bamboo carries the queue figures on the job records of a build: the
-// recorded failed build's job waited 73 s for an agent, and a recorded job
-// that skipped checkout reports -3.
-func TestRecordedJobQueueFigures(t *testing.T) {
-	c, _ := newTestServer(t, map[string]*route{
-		"GET /rest/api/latest/result/LAB-PROV-10": {fixture: "recorded/result_detail.json"},
-		"GET /rest/api/latest/result/LAB-PROV-11": {fixture: "recorded/result_stopped.json"},
-	})
-	b, err := c.GetBuild(ctx, "LAB-PROV-10")
+// Bamboo carries the queue figures on the job records of a build. The numbers
+// are those of a real build: its first stage's slowest job waited 65 ms and
+// its second stage's 59, and a job that skipped checkout reports -3.
+func TestJobQueueFigures(t *testing.T) {
+	c, _ := newTestServer(t, map[string]*route{"GET /rest/api/latest/result/PROJ-BUILD-10": {body: `{"key":"PROJ-BUILD-10","stages":{"stage":[
+		{"name":"Validate","results":{"result":[
+			{"buildResultKey":"PROJ-BUILD-JOB0-10","queueStartedTime":"2026-09-17T15:28:56.333Z","queueDuration":65,"vcsUpdateDuration":-3},
+			{"buildResultKey":"PROJ-BUILD-JOB1-10","queueStartedTime":"2026-09-17T15:28:56.340Z","queueDuration":12,"vcsUpdateDuration":1200}]}},
+		{"name":"Provision","results":{"result":[
+			{"buildResultKey":"PROJ-BUILD-JOB2-10","queueStartedTime":"2026-09-17T15:28:57.913Z","queueDuration":59,"vcsUpdateDuration":0}]}}]}}`}})
+	b, err := c.GetBuild(ctx, "PROJ-BUILD-10")
 	require.NoError(t, err)
 	require.Len(t, b.Stages, 2)
-	j := b.Stages[0].Jobs[0]
-	assert.Equal(t, 65*time.Millisecond, j.QueueDuration)
-	assert.Equal(t, time.Date(2026, 9, 17, 15, 28, 56, 333_000_000, time.UTC), j.QueuedAt.UTC())
-	assert.Equal(t, time.Duration(0), j.CheckoutDuration)
+	first := b.Stages[0].Jobs[0]
+	assert.Equal(t, 65*time.Millisecond, first.QueueDuration)
+	assert.Equal(t, time.Duration(0), first.CheckoutDuration, "a checkout of -3 is no time")
+	assert.Equal(t, 1200*time.Millisecond, b.Stages[0].Jobs[1].CheckoutDuration)
 	// The build waited as long as each stage's slowest job did, stage after
 	// stage, and was queued when its first job was.
 	assert.Equal(t, (65+59)*time.Millisecond, b.QueueDuration)
-	assert.Equal(t, j.QueuedAt, b.QueuedAt)
-
-	// A job that never queued reports none, and a checkout of -3 is no time.
-	b, err = c.GetBuild(ctx, "LAB-PROV-11")
-	require.NoError(t, err)
-	require.Len(t, b.Stages, 2)
-	first, never := b.Stages[0].Jobs[0], b.Stages[1].Jobs[0]
-	assert.Equal(t, 115*time.Millisecond, first.QueueDuration)
-	assert.Equal(t, time.Duration(0), first.CheckoutDuration)
-	assert.True(t, never.QueuedAt.IsZero())
-	assert.Equal(t, time.Duration(0), never.QueueDuration)
+	assert.Equal(t, time.Date(2026, 9, 17, 15, 28, 56, 333_000_000, time.UTC), b.QueuedAt.UTC())
 }
 
-func TestRecordedFailedJobWaitAndCheckout(t *testing.T) {
+// TestRecordedJobQueueFigures checks a real server puts each job's queue
+// figures where bam reads them, and none on a job that was never queued.
+func TestRecordedJobQueueFigures(t *testing.T) {
+	never := map[string]int{}
+	for _, f := range []string{"result_detail.json", "result_stopped.json"} {
+		c, _ := newTestServer(t, map[string]*route{"GET /rest/api/latest/result/REC-PLAN-1": {fixture: "recorded/" + f}})
+		b, err := c.GetBuild(ctx, "REC-PLAN-1")
+		require.NoError(t, err)
+		raw := recording[recordedBuild](t, f)
+		require.Len(t, b.Stages, len(raw.Stages.Stage))
+		for i, s := range raw.Stages.Stage {
+			require.Len(t, b.Stages[i].Jobs, len(s.Results.Result))
+			for k, want := range s.Results.Result {
+				got := b.Stages[i].Jobs[k]
+				assert.Equal(t, want.Key, got.Key)
+				assert.True(t, want.QueuedAt.Equal(got.QueuedAt), "%s queued at %s, want %s", want.Key, got.QueuedAt, want.QueuedAt)
+				assert.Equal(t, time.Duration(want.QueueMs)*time.Millisecond, got.QueueDuration, want.Key)
+				if want.QueuedAt.IsZero() {
+					never[f]++
+				}
+			}
+		}
+	}
+	assert.Equal(t, map[string]int{"result_stopped.json": 2}, never, "a build stopped in its first stage of three leaves two jobs unqueued")
+}
+
+func TestRecordedFailedJobWait(t *testing.T) {
+	raw := recording[recordedJob](t, "job_failed_tests.json")
 	c, _ := newTestServer(t, map[string]*route{
 		"GET /rest/api/latest/result/LAB-FLAKY-3": {fixture: "recorded/job_failed_tests.json"},
 	})
 	b, err := c.GetBuild(ctx, "LAB-FLAKY-3")
 	require.NoError(t, err)
-	assert.Equal(t, 73459*time.Millisecond, b.QueueDuration)
+	require.Positive(t, raw.QueueMs, "a job always waits a moment for its agent")
+	assert.Equal(t, time.Duration(raw.QueueMs)*time.Millisecond, b.QueueDuration)
 }

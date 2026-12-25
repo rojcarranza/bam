@@ -8,7 +8,7 @@
   },
   "expand": "branches",
   "link": {
-    "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-PROV/branch",
+    "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-OK/branch",
     "rel": "self"
   }
 }

@@ -4,7 +4,7 @@
     "size": 9,
     "start-index": 0
   },
-  "averageBuildTimeInSeconds": 0,
+  "averageBuildTimeInSeconds": 74,
   "branches": {
     "branch": [],
     "expand": "branch",
@@ -12,25 +12,26 @@
     "size": 0,
     "start-index": 0
   },
-  "buildName": "LAB Parent",
+  "buildName": "Tree",
+  "description": "Parent: on success triggers OK, FLAKY and SLOW",
   "enabled": true,
   "expand": "actions,stages,branches,variableContext",
-  "id": 5472257,
+  "id": 884755,
   "isActive": false,
   "isBuilding": false,
   "isFavourite": false,
-  "key": "LAB-PARENT",
+  "key": "LAB-TREE",
   "link": {
-    "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-PARENT",
+    "href": "http://bamboo.example.com/rest/api/latest/plan/LAB-TREE",
     "rel": "self"
   },
-  "name": "lab - LAB Parent",
+  "name": "lab - Tree",
   "planKey": {
-    "key": "LAB-PARENT"
+    "key": "LAB-TREE"
   },
   "project": {
     "description": "",
-    "id": 5341185,
+    "id": 819201,
     "key": "LAB",
     "link": {
       "href": "http://bamboo.example.com/rest/api/latest/project/LAB",
@@ -40,17 +41,22 @@
   },
   "projectKey": "LAB",
   "projectName": "lab",
-  "shortKey": "PARENT",
-  "shortName": "LAB Parent",
+  "shortKey": "TREE",
+  "shortName": "Tree",
   "stages": {
     "expand": "stage",
-    "max-result": 1,
-    "size": 1,
+    "max-result": 2,
+    "size": 2,
     "stage": [
       {
         "description": "",
         "manual": false,
-        "name": "Default Stage"
+        "name": "Prepare"
+      },
+      {
+        "description": "",
+        "manual": false,
+        "name": "Fan-out"
       }
     ],
     "start-index": 0

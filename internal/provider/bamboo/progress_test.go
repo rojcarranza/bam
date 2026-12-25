@@ -3,8 +3,6 @@ package bamboo
 import (
 	"context"
 	"errors"
-	"os"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -167,12 +165,9 @@ func TestBuildProgressLearnsSupportedOnFirstSuccess(t *testing.T) {
 
 // TestRecordedStatusDecode runs a recording of the progress endpoint through
 // BuildProgress, so the hand-written fixture cannot drift from the server's
-// shape unnoticed. It skips when nothing is recorded.
+// shape unnoticed.
 func TestRecordedStatusDecode(t *testing.T) {
 	const f = "recorded/status_running.json"
-	if _, err := os.Stat(filepath.Join("testdata", f)); err != nil {
-		t.Skipf("%s not recorded", f)
-	}
 	c, _ := newTestServer(t, map[string]*route{
 		"GET /rest/api/latest/result/status/REC-PLAN-1": {fixture: f},
 	})

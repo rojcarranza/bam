@@ -222,6 +222,8 @@ Also used later:
 | `gofmt -l .` | prints every .go file that needs formatting, including the `e2e` build tag that lint skips; `make check` fails if the list is not empty |
 | `go test -race ./...` | tests with the race detector |
 | `make check-fixtures` | fails if any test fixture names a real host |
+| `make check-names` | fails if your branch adds a name from your private list, in a file or a commit message (see [Private names](#private-names)) |
+| `make check-mods` | validates and tests the Claude Code mod in `.claude/skills/placeholder-guard`; skipped when `claude` is not installed |
 | `make check-size` | fails if a code file is over 1,000 lines and not on `.long-files`, or a listed file grew; a listed file may shrink |
 | `make docs` | regenerates the command reference in `docs/cli/`; `make check` fails if it is stale |
 | `make stub` | serves a fake Bamboo from the fixtures, so bam can be driven without a server (see below) |
@@ -253,9 +255,34 @@ The hook refuses a push to another remote or to a branch not named
 commit and refuses the push if that fails. It skips the check for a deleted
 branch, a `tmp/` branch and a commit already on origin's default branch.
 
-`make check` runs golangci-lint, gofmt, shellcheck, the fixture guard, the demo
-GIF check, a fresh `docs/cli`, a Linux vet and build, and the 1,000-line code
-file limit. Run it by hand at any time. `make nightly` runs the full suite.
+`make check` runs golangci-lint, gofmt, shellcheck, the fixture guard, the
+private names check, the demo GIF check, a fresh `docs/cli`, a Linux vet and
+build, and the 1,000-line code file limit. A branch that changes the Claude Code
+mod also gets `make check-mods`. Run it by hand at any time. `make nightly` runs
+the full suite.
+
+### Private names
+
+This repository is public, so `make check` refuses a branch that adds a name
+from your private list to a file, a file name or a commit message. The list is
+`~/.config/bam/fixture-denylist.txt`, outside the repository. `make record` adds
+the names of the Bamboo it records from; add the rest by hand, one per line: the
+hosts, project keys and user names of any system you work with.
+
+```bash
+mkdir -p ~/.config/bam
+${EDITOR:-vi} ~/.config/bam/fixture-denylist.txt
+make check-names
+```
+
+A name that `origin/main` already holds is let through. A link that looks like a
+real Bamboo gets a note and does not fail the check.
+
+In Claude Code, the mod in `.claude/skills/placeholder-guard` refuses the same
+names when Claude writes a file, commits, or posts with `gh` or `gh-axi`. It
+loads by itself once you trust the folder; `claude plugin list` shows it as
+`placeholder-guard@skills-dir`. The design is in
+[`docs/superpowers/specs/2026-12-25-bam-agent-guards-design.md`](docs/superpowers/specs/2026-12-25-bam-agent-guards-design.md).
 
 ## Releasing
 
@@ -334,7 +361,7 @@ Prepare before you record:
 
    The recorder replaces your host and user names with placeholders, and `make check-fixtures` rejects anything it missed. Still read every recorded file before committing.
 
-   `make record` also appends your real host and user names to a private denylist at `~/.config/bam/fixture-denylist.txt` (override the location with `BAM_FIXTURE_DENYLIST`), outside the repository. `make check-fixtures` fails if any of those terms show up anywhere in `testdata/`, and also when your denylist is still where older bam versions kept it (`~/Library/Application Support/bam` on macOS); running bam or `make record` moves it.
+   `make record` also appends your real host and user names to a private denylist at `~/.config/bam/fixture-denylist.txt` (override the location with `BAM_FIXTURE_DENYLIST`), outside the repository ([Private names](#private-names)). `make check-fixtures` fails if any of those terms show up anywhere in `testdata/`, and also when your denylist is still where older bam versions kept it (`~/Library/Application Support/bam` on macOS); running bam or `make record` moves it.
 
 ## Troubleshooting
 

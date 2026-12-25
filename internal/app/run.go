@@ -151,7 +151,11 @@ type Event struct {
 // stops watching only; the build keeps running. The caller has already read
 // or triggered the build, so a failed first poll is retried.
 func (s *Service) Watch(ctx context.Context, key string) <-chan Event {
-	w := &watcher{s: s, ctx: ctx, key: key, ch: make(chan Event, 16), interval: MinPoll, sess: livePoll()}
+	return s.watch(ctx, key, livePoll())
+}
+
+func (s *Service) watch(ctx context.Context, key string, sess pollSession) <-chan Event {
+	w := &watcher{s: s, ctx: ctx, key: key, ch: make(chan Event, 16), interval: MinPoll, sess: sess}
 	go w.run()
 	return w.ch
 }

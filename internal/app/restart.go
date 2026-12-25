@@ -23,24 +23,39 @@ const (
 // there is nothing to retry): restarted is false and the caller just watches
 // it. It is not a trigger, so the repository's last build is left alone.
 func (s *Service) Restart(ctx context.Context, key string) (b provider.Build, restarted bool, err error) {
+	return s.restart(ctx, key, func(_ func(error) bool, ask func() error) error { return ask() })
+}
+
+// patience runs one request of a restart, again while it fails in a way again
+// accepts: a single build's asks once, a set run's is keepAsking.
+type patience func(again func(error) bool, ask func() error) error
+
+func (s *Service) restart(ctx context.Context, key string, patient patience) (b provider.Build, restarted bool, err error) {
 	if err := ctx.Err(); err != nil {
 		return provider.Build{}, false, err
 	}
-	before, err := s.P.GetBuild(ctx, key)
+	read := func() (b provider.Build, err error) {
+		err = patient(transientErr, func() (err error) {
+			b, err = s.P.GetBuild(ctx, key)
+			return err
+		})
+		return b, err
+	}
+	before, err := read()
 	if err != nil {
 		return provider.Build{}, false, err
 	}
 	if !before.State.Finished() || before.State == provider.StateSuccess {
 		return before, false, nil
 	}
-	if err := s.sendRestart(ctx, key); err != nil {
+	if err := patient(notSent, func() error { return s.sendRestart(ctx, key) }); err != nil {
 		var unanswered *NoAnswerError
 		// An unanswered restart may have happened: saying it did keeps one
 		// rerun from restarting the build twice.
 		return provider.Build{}, errors.As(err, &unanswered), err
 	}
 	for waited := time.Duration(0); ; waited += restartPoll {
-		b, err := s.P.GetBuild(ctx, key)
+		b, err := read()
 		if err != nil {
 			// The restart request went out: restarted stays true beside the error.
 			return provider.Build{}, true, err

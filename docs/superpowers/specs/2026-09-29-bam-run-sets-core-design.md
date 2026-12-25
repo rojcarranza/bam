@@ -149,7 +149,17 @@ func (s *Service) ResumeSet(ctx context.Context, id string, o SetOptions, lock S
 6. When every run of the stage is done, emit `stage_done`. If every run is `Successful`, the next stage starts. Otherwise the set ends: `set_done` with state `Failed`, and no later stage triggers.
 7. After the last stage succeeds, emit `set_done` with state `Successful`.
 
-A watch that ends with `EventError` (polling failed) makes that run failed with that error; the build itself is not touched.
+A watch that ends with `EventError` because asking again cannot help (a refused token, a missing build, a config error) makes that run failed with that error; the build itself is not touched.
+
+A train that cannot reach Bamboo is never recorded failed for that alone, because a sleeping laptop or a network switch must not lose it.
+
+- A watch, a restart and a trigger that never left (no connection was made) are tried again for up to 10 minutes of failures in a row. A success starts the count over.
+- After 10 minutes the set ends interrupted: no run is marked failed, nothing more triggers, and `set_error` names the cause, with `bam set resume <id>` to go on. A restart never sent stays due.
+- A trigger or restart that was sent and whose answer was lost (the connection broke, or a 502 or higher came from in front of Bamboo) is never sent again by itself. The set ends interrupted at once. The run keeps `trigger_sent_at`, so resume looks for the build first (§5.3 step 5); the restart stays counted.
+- A preset's timeout still fails its run (§4.4), and the set's timeout still ends the set.
+- A refusal Bamboo answered (a rejected variable, a refused token, a 500) is still a failed trigger.
+
+Single builds (`bam run`, `bam watch`, `bam build rerun`) still give up after three failed polls.
 
 ### 4.3 Events
 
@@ -180,6 +190,8 @@ type SetEvent struct {
 	Err    error
 }
 ```
+
+`set_error` also carries why a set stopped as interrupted over the network (§4.2).
 
 The channel closes after `set_done` or `set_error`, or, when `ctx` ends, after the last event it managed to send (§4.5).
 
@@ -351,7 +363,7 @@ Mapped by `cli.exitCode`, unchanged:
 | 2 | Usage: bad `--var`, `PlanSet` errors, a missing `--var` on resume, a held lock, a record that cannot be resumed |
 | 3 | Config: §3.3 checks, runs on different origins, a set changed since its record, `--server` not matching |
 | 4 | Auth |
-| 5 | Bamboo or network failure outside a run (a failure inside a run makes that run failed, not the command) |
+| 5 | Bamboo or network failure outside a run, or a set interrupted because Bamboo stayed out of reach or an answer was lost (§4.2) |
 | 6 | The set timeout expired |
 | 130 | Interrupted; the record stays resumable |
 

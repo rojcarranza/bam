@@ -80,7 +80,8 @@ func (c *Client) Trigger(ctx context.Context, req provider.TriggerRequest) (prov
 	}
 	var q queueDTO
 	if err := json.Unmarshal(body, &q); err != nil || q.BuildResultKey == "" {
-		return provider.Build{}, errs.Bamboof("unexpected response when starting %s", req.PlanKey).Wrap(err)
+		return provider.Build{}, errs.Bamboof("unexpected response when starting %s", req.PlanKey).
+			Wrap(errors.Join(provider.ErrNoAnswer, err))
 	}
 	planKey := q.PlanKey
 	if planKey == "" {

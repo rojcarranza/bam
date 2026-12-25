@@ -22,8 +22,9 @@ setrun_cfg() {
 	printf 'SPECIFICATION Spec\nVIEW View\nSYMMETRY Sym\nCONSTANTS\n'
 	# no associative array: a stock Mac has bash 3
 	for def in 'Bams={t1, t2}' 'Runs={1, 2}' 'StageOf=<- Stage2' MaxStops=2 MaxCrashes=1 \
-		MaxBad=1 MaxRefused=0 MaxDropped=1 MaxOther=1 MaxReruns=1 \
-		RELOAD=TRUE NOTE_FIRST=TRUE COUNT_UNKNOWN=TRUE LOCKED=TRUE GATED=TRUE; do
+		MaxBad=1 MaxRefused=0 MaxDropped=1 MaxOther=1 MaxReruns=1 MaxLost=1 \
+		RELOAD=TRUE NOTE_FIRST=TRUE COUNT_UNKNOWN=TRUE LOCKED=TRUE GATED=TRUE \
+		AWAY_STOPS=TRUE LOST_STOPS=TRUE; do
 		k=${def%%=*} v=${def#*=}
 		for kv in "$@"; do
 			if [ "${kv%%=*}" = "$k" ]; then v=${kv#*=}; fi
@@ -68,7 +69,7 @@ check() { # check NAME EXPECTED "RULES" CONSTANT=VALUE...
 	run "$name" SetRunMC "$want"
 }
 
-all="OneBuildPerRun NoLostBuild StageOrder OneWorker OneRestart Done"
+all="OneBuildPerRun NoLostBuild StageOrder OneWorker OneRestart FailedMeansFailed Done"
 check interrupts holds "$all"
 check restarts holds "$all" MaxBad=2 MaxOther=0
 check refusals holds "$all" MaxRefused=1 MaxOther=0
@@ -76,6 +77,10 @@ check parallel holds "$all" 'Runs={1, 2, 3}' 'StageOf=<- Parallel' MaxStops=1 Ma
 check reach-stop NeverSucceedsAfterStop NeverSucceedsAfterStop
 check reach-crash NeverSucceedsAfterCrash NeverSucceedsAfterCrash
 check reach-rerun NeverSucceedsAfterRerun NeverSucceedsAfterRerun
+check reach-lost NeverSucceedsAfterLost NeverSucceedsAfterLost
+check break-away-fails FailedMeansFailed FailedMeansFailed AWAY_STOPS=FALSE MaxStops=0 MaxCrashes=0
+check break-lost-answer-fails OneBuildPerRun OneBuildPerRun LOST_STOPS=FALSE MaxStops=0 MaxCrashes=0 MaxDropped=0 MaxOther=0
+check break-lost-restart-due OneRestart OneRestart COUNT_UNKNOWN=FALSE MaxStops=0 MaxCrashes=0 MaxBad=2 MaxOther=0
 check break-no-reread OneBuildPerRun OneBuildPerRun RELOAD=FALSE MaxStops=1 MaxCrashes=0
 check break-no-sent-time OneBuildPerRun OneBuildPerRun NOTE_FIRST=FALSE
 check break-lost-build NoLostBuild NoLostBuild NOTE_FIRST=FALSE

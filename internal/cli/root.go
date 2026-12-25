@@ -49,6 +49,9 @@ const (
 // Execute runs bam with args and returns the process exit code.
 func Execute(ctx context.Context, args []string, env Env) int {
 	env.Paths = moveLegacyConfig(env)
+	if !completing(args) {
+		movePresets(env)
+	}
 	r := &runtime{env: env}
 	root := newRoot(r)
 	root.SetArgs(args)
@@ -520,6 +523,34 @@ func moveLegacyConfig(env Env) Paths {
 		}
 	}
 	return p
+}
+
+// completing reports whether the shell runs bam for Tab. It drops what bam
+// prints on stderr then, so nobody would read where the presets went.
+func completing(args []string) bool {
+	return len(args) > 0 && (args[0] == cobra.ShellCompRequestCmd || args[0] == cobra.ShellCompNoDescRequestCmd)
+}
+
+// movePresets moves the presets older bam versions kept in ~/bam into the
+// config directory and says where each went. Presets it cannot move are read
+// where they are; ones it leaves unread are named on every run.
+func movePresets(env Env) {
+	moves, err := config.MovePresets(presetsLookup(env))
+	if err != nil {
+		fmt.Fprintf(env.Stderr, "warning: could not move your presets to %s: %v\nreading them from %s\n",
+			env.Paths.ConfigDir, err, filepath.Join(env.Home, "bam"))
+	}
+	for _, m := range moves {
+		switch {
+		case m.Left != "":
+			fmt.Fprintf(env.Stderr, "warning: bam does not read %s: %s\n  try: move its presets to %s, then remove it\n",
+				m.From, m.Left, config.PresetsDir(filepath.Join(env.Paths.ConfigDir, "presets.yaml")))
+		case m.Linked != "":
+			fmt.Fprintf(env.Stderr, "linked %s to %s, where your presets stay\n", m.To, m.Linked)
+		default:
+			fmt.Fprintf(env.Stderr, "moved %s to %s\n", m.From, m.To)
+		}
+	}
 }
 
 func fileExists(path string) bool {

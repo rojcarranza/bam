@@ -173,6 +173,7 @@ func newHarness(t *testing.T) *harness {
 		WorkDir: root,
 		Home:    home,
 		Paths: Paths{
+			ConfigDir:     cfgDir,
 			MachineConfig: filepath.Join(cfgDir, "config.yaml"),
 			Credentials:   filepath.Join(cfgDir, "credentials.yaml"),
 			Capabilities:  filepath.Join(home, ".cache", "bam", "capabilities.json"),

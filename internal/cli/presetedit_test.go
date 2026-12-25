@@ -325,7 +325,7 @@ func TestPresetEditWithoutANamePicks(t *testing.T) {
 // them and the edit writes the presets file, checked as merged.
 func twoFilePreset(t *testing.T, h *harness) (lower, top string) {
 	t.Helper()
-	lower, top = sharedFile(h), filepath.Join(h.home, "bam", "presets", "lab.yaml")
+	lower, top = sharedFile(h), filepath.Join(h.home, ".config", "bam", "presets", "lab.yaml")
 	require.NoError(t, os.MkdirAll(filepath.Dir(top), 0o755))
 	require.NoError(t, os.WriteFile(top, []byte("presets:\n  provision-lab:\n    variables:\n      cluster_name: beta\n"), 0o600))
 	return lower, top
@@ -452,7 +452,7 @@ func TestPresetEditFormCarriesWhatAnotherFileHolds(t *testing.T) {
 func TestPresetEditFormShowsALiteralSecretMasked(t *testing.T) {
 	h := newHarness(t)
 	h.tty = true
-	path := filepath.Join(h.home, "bam", "presets", "lit.yaml") // only presets files may hold a literal secret
+	path := filepath.Join(h.home, ".config", "bam", "presets", "lit.yaml") // only presets files may hold a literal secret
 	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
 	require.NoError(t, os.WriteFile(path, []byte("presets:\n  with-secret:\n    plan: PROJ-PROV\n    variables:\n      api_secret: hunter2\n"), 0o600))
 	offered := editScript(h, func(*app.PresetForm) {}, nil)
@@ -471,7 +471,7 @@ func TestPresetEditFormShowsALiteralSecretMasked(t *testing.T) {
 // Preset names are shared by every file: a name another file holds is taken.
 func TestPresetEditRenameToANameAnotherFileHoldsIsRefused(t *testing.T) {
 	h := newHarness(t)
-	other := filepath.Join(h.home, "bam", "presets", "other.yaml")
+	other := filepath.Join(h.home, ".config", "bam", "presets", "other.yaml")
 	require.NoError(t, os.MkdirAll(filepath.Dir(other), 0o755))
 	require.NoError(t, os.WriteFile(other, []byte("presets:\n  lab-x:\n    plan: PROJ-BUILD\n"), 0o600))
 	before := readFile(t, sharedFile(h))
@@ -483,7 +483,7 @@ func TestPresetEditRenameToANameAnotherFileHoldsIsRefused(t *testing.T) {
 // Replacing a hand-written literal secret with a reference never prints the old value.
 func TestPresetEditNeverPrintsALiteralSecret(t *testing.T) {
 	h := newHarness(t)
-	path := filepath.Join(h.home, "bam", "presets", "lit.yaml")
+	path := filepath.Join(h.home, ".config", "bam", "presets", "lit.yaml")
 	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
 	require.NoError(t, os.WriteFile(path, []byte("presets:\n  with-secret:\n    plan: PROJ-PROV\n    variables:\n      api_secret: hunter2\n"), 0o600))
 	require.Equal(t, 0, h.run("preset", "edit", "with-secret", "--var", "api_secret=${API_SECRET}"), h.stderr.String())
@@ -801,7 +801,7 @@ func TestPresetEditRenameNamesTheProjectFileWhenTheMachineFileFails(t *testing.T
 	h := newHarness(t)
 	path := sharedFile(h)
 	require.NoError(t, os.WriteFile(path, []byte(readFile(t, path)+"sets:\n  solo:\n    stages:\n      - [only-here]\n"), 0o644))
-	presets := filepath.Join(h.home, "bam", "presets", "only.yaml")
+	presets := filepath.Join(h.home, ".config", "bam", "presets", "only.yaml")
 	require.NoError(t, os.MkdirAll(filepath.Dir(presets), 0o755))
 	require.NoError(t, os.WriteFile(presets, []byte("presets:\n  only-here:\n    plan: PROJ-PROV\n"), 0o600))
 	machine := h.env.Paths.MachineConfig
@@ -848,7 +848,7 @@ func TestPresetEditRefusesOptionsOfASecretAndMasksOldOnes(t *testing.T) {
 	assert.Contains(t, h.stderr.String(), "db_password is a secret")
 	assert.Equal(t, before, readFile(t, sharedFile(h)))
 
-	path := filepath.Join(h.home, "bam", "presets", "lit.yaml")
+	path := filepath.Join(h.home, ".config", "bam", "presets", "lit.yaml")
 	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
 	require.NoError(t, os.WriteFile(path, []byte("presets:\n  with-secret:\n    plan: PROJ-PROV\n    options:\n      api_secret: [hunter2, s3cret]\n"), 0o600))
 	h.stdout.Reset()

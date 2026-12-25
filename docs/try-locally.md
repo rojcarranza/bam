@@ -113,7 +113,7 @@ To try `repositories:`, restart the stub with `make stub ARGS='-repo app=develop
 ## 7. Optional: try presets
 
 Presets live in configuration rather than on the server, so they need a file.
-Point `BAM_PRESETS` at a throwaway one instead of your real `~/bam/presets.yaml`.
+Point `BAM_PRESETS` at a throwaway one instead of your real `~/.config/bam/presets.yaml`.
 Give it a folder of its own, since bam also reads the `presets/` directory beside it:
 
     mkdir -p /tmp/bam-try

@@ -120,7 +120,7 @@ A target with `watch: true` makes watching the default for that target; `--watch
 | --- | --- | --- | --- |
 | Project | `.bam.yaml` at the repository root | yes | servers, projects, targets |
 | Machine | `$XDG_CONFIG_HOME/bam/config.yaml`, overridable by `BAM_CONFIG` | no | server overrides and additions, repository mappings, personal targets, preferences |
-| Presets | `~/bam/presets/*.yaml` and `~/bam/presets.yaml`, overridable by `BAM_PRESETS` (§3.4, Presets file) | no | personal presets, usable in every directory |
+| Presets | `$XDG_CONFIG_HOME/bam/presets/*.yaml` and `$XDG_CONFIG_HOME/bam/presets.yaml`, overridable by `BAM_PRESETS` (§3.4, Presets file) | no | personal presets, usable in every directory |
 | Credentials | OS keychain, a named environment variable, or `$XDG_CONFIG_HOME/bam/credentials.yaml` (0600) | never | tokens only |
 
 Generated data is kept out of files that people edit:
@@ -135,7 +135,10 @@ The XDG layout applies on every OS: with the variables unset or not absolute, `~
 
 ### 3.2 Project file discovery
 
-Bam walks up from the working directory looking for `.bam.yaml`. The walk stops at the git repository root when inside a repository, else at `$HOME`. A `.bam.yaml` above that boundary is never used.
+Bam walks up from the working directory looking for `.bam.yaml`.
+The walk stops at the git repository root when inside a repository, else at `$HOME`.
+A `.bam.yaml` above that boundary is never used.
+A `.bam.yml` in its place is a config error that says to rename it; `bam.yaml` and `bam.yml` belong to other tools and are ignored.
 
 The "repository root" used as a key in the machine file and state file is the git root, or the working directory when not inside a repository.
 
@@ -200,9 +203,26 @@ pager: less -FRX
 
 #### Presets file
 
-`~/bam/presets.yaml` is the home-relative path on Linux, macOS and Windows alike, unlike the XDG paths above, so the same instructions work everywhere. Lookup: `BAM_PRESETS`; else `~/bam/presets.yaml` if it exists; else, in WSL (`WSL_DISTRO_NAME` set), the single match of `/mnt/c/Users/*/bam/presets.yaml`, so bam in WSL and `bam.exe` in Git Bash share one file (several matches: none is used, and `preset list` says so); else `~/bam/presets.yaml`. When `preset add` creates the file from WSL and none exists, it asks Windows for `%USERPROFILE%` once and creates it there.
+The presets file is `presets.yaml` in the config directory (§3.1), `~/.config/bam/presets.yaml` by default on Linux, macOS and Windows alike.
+Lookup: `BAM_PRESETS`; else that file, if it or the presets directory beside it exists; else `~/bam/presets.yaml`, where releases up to 0.5.0 kept it; else, in WSL (`WSL_DISTRO_NAME` set), the same two places in the one home of `/mnt/c/Users/*` that has presets, so bam in WSL and `bam.exe` in Git Bash share one file (several such homes: none is used, and `preset list` says so); else the file in the config directory, to be created.
+When `preset add` creates the file from WSL and none exists, it asks Windows for `%USERPROFILE%` once and creates it in `.config/bam` there.
 
-The **presets directory** is the `presets/` directory beside the presets file (`~/bam/presets/`, or beside `BAM_PRESETS`). The presets file's location counts as existing when the file or the directory exists, and the WSL lookup also matches `/mnt/c/Users/*/bam/presets`, so the directory follows the file everywhere. Every `*.yaml` and `*.yml` in it, except hidden files, is read with the presets file's schema; other files and subdirectories are ignored, and a file that does not parse is a config error naming it. One file per Bamboo project is the convention. Preset names are global across the presets file and the directory: the same name in two of them is a config error naming both.
+On start, bam moves `~/bam/presets.yaml` and `~/bam/presets/` into `~/.config/bam` and prints one line for each (`config.MovePresets`).
+The rule: a preset bam read in `~/bam` is read afterwards with the same values, or bam names the file it left and why.
+
+- A move is a rename.
+  When `~/bam`, the path itself or anything in the directory is a symbolic link, or the rename is refused (another file system, a read-only folder), the new path becomes a symbolic link to the files, which stay.
+  bam writes through such a link.
+- When the config directory has no presets yet, both paths move or neither does; after a failure bam warns, reads `~/bam` and tries again on the next run.
+- When it has some, a path moves only if the new path is free and the result loads, with no preset name defined twice.
+  Otherwise it stays, unread, and every run names it with the reason.
+- Nothing moves with `BAM_PRESETS` set; with a config directory other than `~/.config/bam`, since a temporary `XDG_CONFIG_HOME` would take the presets with it; for shell completion, whose stderr nobody sees; or from WSL in a Windows home, where an older `bam.exe` may still look in `bam`.
+
+The **presets directory** is the `presets/` directory beside the presets file (`~/.config/bam/presets/`, or beside `BAM_PRESETS`).
+The presets file's location counts as existing when the file or the directory exists, in every place the lookup tries, so the directory follows the file everywhere.
+Every `*.yaml` and `*.yml` in it, except hidden files, is read with the presets file's schema; other files and subdirectories are ignored, and a file that does not parse is a config error naming it.
+One file per Bamboo project is the convention.
+Preset names are global across the presets file and the directory: the same name in two of them is a config error naming both.
 
 ```yaml
 presets:
@@ -683,6 +703,7 @@ Development is test-driven.
 | `bam preset add` and `bam init` generate presets from declared plan variables | Nobody transcribes a plan's variables by hand |
 | Personal presets in `~/bam/presets.yaml`, the default for `preset add`; `--machine` replaced by `--shared` | One home-relative path for Git Bash, WSL and macOS; most presets are personal, and repos-scoped ones did not work outside their repository |
 | Personal presets split into `~/bam/presets/<project>.yaml`, written by `preset add`; `--file` for presets of no one project; `~/bam/presets.yaml` still read | One growing file was hard to scan and to share piecemeal; global names keep `bam run <name>` unchanged |
+| Presets moved from `~/bam/` to `~/.config/bam/`, with an automatic move on the first run | Everything bam owns sits in one place, beside the machine file and the credentials |
 | `bam target` renamed `bam preset`, with no alias; error messages say "preset". Config keys stay `targets`/`defaults` | "Target" read as a deploy target; the docs already called them presets |
 | `--dry-run` on `run` | Resolution and validation can be checked without spending a build |
 | Exit codes split by class (2 usage, 3 config, 4 auth, 5 Bamboo, 6 timeout) | CI must tell a failed build (1) from a failed tool |

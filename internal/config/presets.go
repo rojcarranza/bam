@@ -12,20 +12,17 @@ import (
 // PresetsEnv names the variable that overrides the presets file's path.
 const PresetsEnv = "BAM_PRESETS"
 
-// WSLPresetsGlob finds presets files in Windows homes from WSL, so bam in
-// WSL and bam.exe in Git Bash share one file.
-const WSLPresetsGlob = "/mnt/c/Users/*/bam/presets.yaml"
-
-// WSLPresetsDirGlob finds presets directories in Windows homes from WSL, for
-// a Windows home that keeps its presets only in the directory.
-const WSLPresetsDirGlob = "/mnt/c/Users/*/bam/presets"
+// WSLHomesGlob finds the Windows homes from WSL, so bam in WSL and bam.exe in
+// Git Bash share one presets directory.
+const WSLHomesGlob = "/mnt/c/Users/*"
 
 // PresetsLookup is what LocatePresets reads. Glob is filepath.Glob outside
 // tests; nil means no matches.
 type PresetsLookup struct {
-	Home   string
-	Getenv func(string) string
-	Glob   func(pattern string) ([]string, error)
+	Home      string
+	ConfigDir string // bam's own config directory, Dirs.Config
+	Getenv    func(string) string
+	Glob      func(pattern string) ([]string, error)
 }
 
 // PresetsLocation is the presets file bam reads and writes. The presets
@@ -38,9 +35,14 @@ type PresetsLocation struct {
 	Note string
 }
 
-// DefaultPresetsPath is ~/bam/presets.yaml, the same relative path on Linux,
-// macOS and Windows.
-func DefaultPresetsPath(home string) string { return filepath.Join(home, "bam", "presets.yaml") }
+// DefaultPresetsPath is the presets file of the user at home, on Linux, macOS
+// and Windows alike, when XDG_CONFIG_HOME names no other directory.
+func DefaultPresetsPath(home string) string {
+	return filepath.Join(home, ".config", "bam", "presets.yaml")
+}
+
+// oldPresetsPath is where releases up to 0.5.0 kept the presets file.
+func oldPresetsPath(home string) string { return filepath.Join(home, "bam", "presets.yaml") }
 
 // PresetsDir is the presets directory beside the presets file: every *.yaml
 // and *.yml in it holds presets too, one file per Bamboo project by convention.
@@ -60,42 +62,49 @@ func presetsExist(presetsFile string) bool {
 // IsWSL reports whether bam runs inside Windows Subsystem for Linux.
 func IsWSL(getenv func(string) string) bool { return getenv("WSL_DISTRO_NAME") != "" }
 
-// LocatePresets picks the presets file: BAM_PRESETS, else ~/bam/presets.yaml
-// when it or ~/bam/presets/ exists, else (in WSL only) the one presets file
-// or directory under a Windows home, else ~/bam/presets.yaml to be created.
+// LocatePresets picks the presets file: BAM_PRESETS, else the one in the
+// config directory when it or presets/ beside it exists, else the old
+// ~/bam/presets.yaml that MovePresets could not move, else (in WSL only) the
+// one of the only Windows home that has presets, else the one in the config
+// directory, to be created.
 func LocatePresets(l PresetsLookup) PresetsLocation {
 	if p := l.Getenv(PresetsEnv); p != "" {
 		return PresetsLocation{Path: p, Exists: presetsExist(p)}
 	}
-	home := DefaultPresetsPath(l.Home)
-	if presetsExist(home) {
-		return PresetsLocation{Path: home, Exists: true}
+	path := filepath.Join(l.ConfigDir, "presets.yaml")
+	for _, p := range []string{path, oldPresetsPath(l.Home)} {
+		if presetsExist(p) {
+			return PresetsLocation{Path: p, Exists: true}
+		}
 	}
 	if IsWSL(l.Getenv) && l.Glob != nil {
-		files, _ := l.Glob(WSLPresetsGlob)
-		dirs, _ := l.Glob(WSLPresetsDirGlob)
-		var matches []string
-		seen := map[string]bool{}
-		for _, m := range files {
-			if !seen[m] {
-				seen[m], matches = true, append(matches, m)
-			}
-		}
-		for _, d := range dirs {
-			if m := filepath.Join(filepath.Dir(d), "presets.yaml"); !seen[m] {
-				seen[m], matches = true, append(matches, m)
-			}
-		}
-		switch len(matches) {
+		switch found := windowsPresets(l.Glob); len(found) {
 		case 0:
 		case 1:
-			return PresetsLocation{Path: matches[0], Exists: presetsExist(matches[0])}
+			return PresetsLocation{Path: found[0], Exists: true}
 		default:
-			return PresetsLocation{Path: home, Note: "several Windows presets files (" + strings.Join(matches, ", ") +
+			return PresetsLocation{Path: path, Note: "several Windows homes have presets (" + strings.Join(found, ", ") +
 				"); set " + PresetsEnv + " to the one to use"}
 		}
 	}
-	return PresetsLocation{Path: home}
+	return PresetsLocation{Path: path}
+}
+
+// windowsPresets lists the presets file of each Windows home that has presets.
+// Presets still in ~/bam there are read in place: only bam.exe moves them,
+// because an older bam.exe looks for them nowhere else.
+func windowsPresets(glob func(string) ([]string, error)) []string {
+	homes, _ := glob(WSLHomesGlob)
+	var found []string
+	for _, home := range homes {
+		for _, p := range []string{DefaultPresetsPath(home), oldPresetsPath(home)} {
+			if presetsExist(p) {
+				found = append(found, p)
+				break
+			}
+		}
+	}
+	return found
 }
 
 var presetsFileNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)

@@ -201,17 +201,17 @@ Note the plan key and its variables; the next step saves them as a preset.
 *Instead of:* Every teammate rebuilds the same run forms by hand.
 
 A preset is a plan plus the variable values you run it with, under a name you choose.
-Save one before your first run. `bam preset add` reads the plan's variables from Bamboo and writes the preset for you, in `~/bam/presets/`, one file per Bamboo project:
+Save one before your first run. `bam preset add` reads the plan's variables from Bamboo and writes the preset for you, in `~/.config/bam/presets/`, one file per Bamboo project:
 
 <details>
 <summary>The same, as text</summary>
 
     $ bam preset add lab1 --plan FORGE-PROV
-    added preset lab1 to ~/bam/presets/forge.yaml
+    added preset lab1 to ~/.config/bam/presets/forge.yaml
     review before commit: values copied from Bamboo
 
     $ bam preset add ci --plan BAMCI-BUILD
-    added preset ci to ~/bam/presets/bamci.yaml
+    added preset ci to ~/.config/bam/presets/bamci.yaml
 
 On a terminal, `bam preset add` first opens a form under the prompt with one row per variable.
 Type a value, or press `←` `→` to step through the plan default and up to three values the last 10 builds ran with, then press `ctrl-s` to save (`esc` writes nothing).
@@ -220,9 +220,9 @@ With a pipe, `--no-tui` or `--print` there is no form, and `preset add` prints a
 You can still open the file to add the keys you want, such as `options` and `required`.
 Filled in, the two files look like this; only `plan` is required.
 
-`~/bam/presets/forge.yaml`:
+`~/.config/bam/presets/forge.yaml`:
 
-    # ~/bam/presets/forge.yaml: presets for FORGE-* plans
+    # ~/.config/bam/presets/forge.yaml: presets for FORGE-* plans
     presets:
       lab1:                          # the name you type: bam run lab1
         plan: FORGE-PROV             # Bamboo plan key (required)
@@ -237,9 +237,9 @@ Filled in, the two files look like this; only `plan` is required.
         watch: true                  # follow the build, as --watch does
         timeout: 45m                 # stop waiting after 45 minutes
 
-`~/bam/presets/bamci.yaml`, with a second preset that builds a feature branch (see [Test a feature branch](#test-a-feature-branch)):
+`~/.config/bam/presets/bamci.yaml`, with a second preset that builds a feature branch (see [Test a feature branch](#test-a-feature-branch)):
 
-    # ~/bam/presets/bamci.yaml: presets for BAMCI-* plans
+    # ~/.config/bam/presets/bamci.yaml: presets for BAMCI-* plans
     presets:
       ci:                       # the name you type: bam run ci
         plan: BAMCI-BUILD       # Bamboo plan key (required)
@@ -272,7 +272,7 @@ A value outside `options` is refused before anything runs:
 | --- | --- | --- |
 | `~/.config/bam/config.yaml` | servers, their projects, preferences | `bam server add` |
 | `~/.config/bam/credentials.yaml` | your token, when there is no keychain | `bam login` |
-| `~/bam/presets/<project>.yaml` | your presets, under `presets:` with `variables:` | `bam preset add` |
+| `~/.config/bam/presets/<project>.yaml` | your presets, under `presets:` with `variables:` | `bam preset add` |
 | `.bam.yaml` at the repository root | team presets, under `targets:` with `defaults:`; committed | `bam preset add --shared`, `bam init` |
 
 More: [Presets](presets.md), [Configuration](configuration.md); `bam init` writes a team's `.bam.yaml` with presets generated from plans.
@@ -365,7 +365,7 @@ Bamboo does not let bam change which branch a plan branch's repository builds, s
        ...
        Revisions   bam 7ec79b3
 
-2. Add a preset on the plan branch, then give it the branch. `bam preset add my-feature --plan BAMCI-BUILD --branch develop` writes the plan, the branch and every repository of `develop` with the branch it built last; change the one you want with `bam preset edit my-feature`, which rewrites `~/bam/presets/bamci.yaml`:
+2. Add a preset on the plan branch, then give it the branch. `bam preset add my-feature --plan BAMCI-BUILD --branch develop` writes the plan, the branch and every repository of `develop` with the branch it built last; change the one you want with `bam preset edit my-feature`, which rewrites `~/.config/bam/presets/bamci.yaml`:
 
        my-feature:
          plan: BAMCI-BUILD

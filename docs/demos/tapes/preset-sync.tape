@@ -4,7 +4,7 @@ Set Height 640
 Source tapes/_common.tape
 Source tapes/_start.tape
 Hide
-Type "mkdir -p ~/bam/presets && cp /demo/docs/demos/fixtures/stale-preset.yaml ~/bam/presets/setlist.yaml && clear"
+Type "mkdir -p ~/.config/bam/presets && cp /demo/docs/demos/fixtures/stale-preset.yaml ~/.config/bam/presets/setlist.yaml && clear"
 Enter
 Show
 Type "bam preset show deploy"

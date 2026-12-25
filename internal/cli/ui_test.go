@@ -203,7 +203,7 @@ func TestUISavePresetWritesWhatPresetAddWrites(t *testing.T) {
 
 	path, err := d.SavePreset(context.Background(), svc, "from-ui", "PROJ-PROV12-8")
 	require.NoError(t, err)
-	require.Equal(t, filepath.Join(h.home, "bam", "presets", "proj.yaml"), path)
+	require.Equal(t, filepath.Join(h.home, ".config", "bam", "presets", "proj.yaml"), path)
 	data, err := os.ReadFile(path)
 	require.NoError(t, err)
 	require.Contains(t, string(data), `branch: "develop"`)

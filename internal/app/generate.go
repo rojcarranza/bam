@@ -100,9 +100,11 @@ func (s *Service) generate(ctx context.Context, o GenerateOptions) (config.Targe
 		return config.TargetDraft{}, false, err
 	}
 	// A plan branch key as --plan becomes its main plan plus the branch
-	// name, so the preset carries the branch like --branch would.
+	// name, so the preset carries the branch like --branch would. When Bamboo
+	// cannot name the branch, the preset keeps the branch key, and the main
+	// plan's variables are read below.
 	if plan.MasterKey != "" && plan.MasterKey != o.PlanKey && o.Branch == "" {
-		o.PlanKey, o.Branch = s.MainPlan(ctx, o.PlanKey)
+		o.PlanKey, o.Branch, _ = s.MainPlan(ctx, o.PlanKey)
 	}
 	d := config.TargetDraft{Name: o.Name, Plan: o.PlanKey, Branch: o.Branch, Server: o.Server}
 	ref := PlanRef{PlanKey: o.PlanKey, MasterKey: o.PlanKey}

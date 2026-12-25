@@ -1,0 +1,7 @@
+{
+  "name": "placeholder-guard",
+  "version": "0.1.0",
+  "description": "Refuses private names in what Claude writes, commits or posts for this public repository, and points out links to a real Bamboo",
+  "author": { "name": "Roj Carranza" },
+  "license": "MIT"
+}

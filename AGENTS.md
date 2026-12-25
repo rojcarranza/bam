@@ -39,6 +39,8 @@ make install          # same binary into $(go env GOPATH)/bin, so `bam` works an
 make test             # go test ./...
 make lint             # golangci-lint run (v2 config in .golangci.yml)
 make check-fixtures   # fixture host guard (TestFixtureGuard)
+make check-names      # no name from the private list in what the branch adds to origin/main, commit messages included
+make check-mods       # validate and test the Claude Code mod in .claude/skills/placeholder-guard
 make check-size       # no code file over 1,000 lines unless .long-files lists it; a listed file may shrink, never grow
 make check-demos      # README GIFs match their tapes, text outputs and size cap; no local host or name in the recorded text
 make demos-seed / demos / demo NAME=x   # rebuild the lab history and re-record README GIFs (docs/demos/README.md; needs Docker and a lab Bamboo)
@@ -98,7 +100,9 @@ Cross-cutting behaviour that spans several files:
 
 - **Public repository: placeholders only.**
   Code, tests, fixtures, docs and commit messages use `bamboo.example.com`, `bamboo.lab.example`, `PROJ`, `OPS`, `LAB`, `jdoe`.
-  Never a real work hostname, project key, plan key or user name. `make check-fixtures` enforces the host part for `internal/provider/bamboo/testdata/`.
+  Never a real work hostname, project key, plan key or user name.
+  `make check-names` refuses the names on the private list outside the repository, and a Claude Code mod refuses them as they are written, committed or posted to GitHub; a name nobody listed still needs your own eye.
+  `make check-fixtures` enforces the host part for `internal/provider/bamboo/testdata/`.
 - Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `chore:`).
 - `CHANGELOG.md` follows Keep a Changelog and lists only what a release brings its users.
   Pull requests do not edit it; the release pull request writes the `[x.y.z]` section from the merged changes.

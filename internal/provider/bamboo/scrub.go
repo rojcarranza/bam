@@ -266,14 +266,23 @@ func FixtureTermViolations(root string, terms []string) ([]string, error) {
 		if err != nil {
 			return err
 		}
-		for _, term := range terms {
-			if termRe(term).Match(data) {
-				out = append(out, path+": "+term)
-			}
+		for _, term := range TermsIn(data, terms) {
+			out = append(out, path+": "+term)
 		}
 		return nil
 	})
 	return out, err
+}
+
+// TermsIn returns the terms data names, as termRe matches them.
+func TermsIn(data []byte, terms []string) []string {
+	var out []string
+	for _, term := range terms {
+		if termRe(term).Match(data) {
+			out = append(out, term)
+		}
+	}
+	return out
 }
 
 // termRe matches term case-insensitively where no letter or digit touches

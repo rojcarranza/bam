@@ -1,7 +1,7 @@
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -X github.com/rojcarranza/bam/internal/cli.version=$(VERSION)
 
-.PHONY: build install test lint check quick unit nightly e2e record check-fixtures check-size docs stub release demos demos-seed demo check-demos
+.PHONY: build install test lint check quick unit nightly e2e record check-fixtures check-names check-mods check-size docs stub release demos demos-seed demo check-demos
 
 build:
 	go build -ldflags "$(LDFLAGS)" -o bin/bam ./cmd/bam
@@ -22,6 +22,8 @@ check:
 	gofmt -l . | (! grep .)
 	shellcheck -f gcc scripts/*.sh docs/demos/*.sh docs/models/*.sh
 	$(MAKE) check-fixtures
+	$(MAKE) check-names
+	git diff --quiet origin/main -- $(MOD) || $(MAKE) check-mods
 	$(MAKE) check-demos
 	$(MAKE) docs
 	git status --porcelain docs/cli | (! grep .)
@@ -44,6 +46,7 @@ nightly:
 	go test -race ./...
 	go run ./tools/checksize
 	go run ./tools/checkdemos
+	$(MAKE) check-mods
 
 e2e:
 	go test -tags e2e ./e2e/... -args $(ARGS)
@@ -53,6 +56,21 @@ record:
 
 check-fixtures:
 	go test ./internal/provider/bamboo -run TestFixtureGuard
+
+# No name from the private list (SETUP.md) in what this branch adds to origin/main.
+check-names:
+	go run ./tools/checknames
+
+# The Claude Code mod's own checks. Its hook API may change between Claude Code releases, so check
+# runs them only for a branch that changes the mod, and an update never holds up another push.
+# Building bam needs no Claude Code, so without it they are skipped.
+MOD := .claude/skills/placeholder-guard
+check-mods:
+	@if command -v claude >/dev/null; then \
+		claude plugin validate $(MOD) && claude plugin test $(MOD); \
+	else \
+		echo "check-mods: skipped, claude is not installed"; \
+	fi
 
 check-size:
 	go run ./tools/checksize

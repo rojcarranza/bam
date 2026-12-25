@@ -20,8 +20,9 @@ tests, fixtures, docs and commit messages may only use placeholder identifiers:
 
 Flag any hostname, project key, plan key, build key, user name or URL that looks
 like a real corporate system, including inside `testdata/`, golden files, test
-names and doc examples. `make check-fixtures` only guards the host part of
-`testdata/`, so everything else needs review.
+names and doc examples. `make check-names` refuses only the names the author has
+on a private list, and `make check-fixtures` the host part of `testdata/`, so a
+name nobody listed needs review.
 
 ## 2. Package layering
 

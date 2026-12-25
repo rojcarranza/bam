@@ -196,6 +196,15 @@ every changed file before committing, and see
 [SETUP.md](../SETUP.md#your-bamboo-for-development) for what the recorder
 replaces.
 
+Run a set on the lab:
+
+    make e2e ARGS='-test.run TestSetSmoke -set-plans LAB-LEAF,LAB-VARS'
+
+It runs the named plans as one set and fails unless every build in it
+succeeds. Name two or more plans that pass, the first two different, and none
+that triggers another of them: Bamboo refuses a second build of a plan that
+allows one at a time.
+
 Pass `-server ALIAS` to either one when the lab is not on the server bam would
 use in this directory.
 

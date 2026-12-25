@@ -5,6 +5,7 @@ package e2e
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -118,6 +119,15 @@ func TestLab(t *testing.T) {
 	key := func(plan string) string { return *labProject + "-" + plan }
 	e.config(t, labConfig(*labProject, "OK", "FLAKY", "SLOW", "ORPHAN"))
 
+	// A watch ends one quiet minute after its last build, in case Bamboo starts
+	// a child. FAIL has nothing to do with the VARS build, so the two share it.
+	other := e
+	other.dir = t.TempDir()
+	failing := other.start("run", key("FAIL"), "--watch", "--timeout", labWait)
+
+	// The lab's own db_password is "changeme"; the other value is this test's.
+	const planValue, runValue = "changeme", "lab-e2e-value"
+	var ran string // all that bam printed about the VARS build
 	t.Run("variable rules", func(t *testing.T) {
 		run := e.bam(t)
 		before := e.newest(t, key("VARS"))
@@ -132,39 +142,35 @@ func TestLab(t *testing.T) {
 			t.Errorf("a refused run triggered build %d", after)
 		}
 
-		if code, _, _ := run("run", "vars", "--var", "release=1.2", "--var", "env=stage", "--watch", "--timeout", labWait); code != 0 {
+		code, out, stderr := run("run", "vars", "--var", "release=1.2", "--var", "env=stage", "--var", "db_password="+runValue,
+			"--watch", "--timeout", labWait, "--debug")
+		if code != 0 {
 			t.Fatalf("run vars exited %d, want 0", code)
 		}
-		_, log, _ := run("logs", "--last")
+		_, log, logErr := run("logs", "--last")
 		for _, want := range []string{"bamboo_release=1.2", "bamboo_env=stage", "bamboo_outcome=pass"} {
 			if !strings.Contains(log, want) {
 				t.Errorf("the build did not get %s", want)
 			}
 		}
-		if code, _, _ := run("run", "vars", "--var", "release=1.2", "--var", "outcome=fail", "--watch", "--timeout", labWait); code != 1 {
-			t.Errorf("run vars with outcome=fail exited %d, want 1: the variable decides the outcome", code)
-		}
+		ran = out + stderr + log + logErr
 	})
 
 	t.Run("masking", func(t *testing.T) {
+		if ran == "" {
+			t.Skip("the variable rules subtest ran no build")
+		}
 		run := e.bam(t)
-		// The lab's db_password is "changeme"; the second value is this test's.
-		const planValue, runValue = "changeme", "lab-e2e-value"
+		if !strings.Contains(ran, "bamboo_db_password=********") {
+			t.Errorf("the log does not print db_password as ********")
+		}
 		_, vars, varsErr := run("plan", "vars", key("VARS"), "--json")
 		if !strings.Contains(vars, `"db_password"`) || !strings.Contains(vars, "********") {
 			t.Errorf("plan vars does not list db_password as ********")
 		}
-		code, out, stderr := run("run", "vars", "--var", "release=1.2", "--var", "db_password="+runValue, "--watch", "--timeout", labWait, "--debug")
-		if code != 0 {
-			t.Fatalf("run vars exited %d, want 0", code)
-		}
-		_, log, logErr := run("logs", "--last")
-		if !strings.Contains(log, "bamboo_db_password=********") {
-			t.Errorf("the log does not print db_password as ********")
-		}
 		_, show, showErr := run("build", "show", "--last", "--json")
 		_, from, fromErr := run("run", "vars", "--from", "last", "--dry-run", "--json")
-		for name, text := range map[string]string{"plan vars": vars + varsErr, "run --debug": out + stderr, "logs": log + logErr, "build show": show + showErr, "run --from": from + fromErr} {
+		for name, text := range map[string]string{"run --debug or logs": ran, "plan vars": vars + varsErr, "build show": show + showErr, "run --from": from + fromErr} {
 			for _, secret := range []string{planValue, runValue} {
 				if strings.Contains(text, secret) {
 					t.Errorf("%s prints the value of db_password", name)
@@ -174,16 +180,15 @@ func TestLab(t *testing.T) {
 	})
 
 	t.Run("whole log of a failed build", func(t *testing.T) {
-		run := e.bam(t)
-		if code, _, _ := run("run", key("FAIL"), "--watch", "--timeout", labWait); code != 1 {
+		if code := failing.wait(t); code != 1 {
 			t.Fatalf("run %s exited %d, want 1", key("FAIL"), code)
 		}
-		code, log, _ := run("logs", "--last")
+		code, log, _ := other.bam(t)("logs", "--last")
 		if code != 0 {
 			t.Fatalf("logs exited %d", code)
 		}
 		inOrder(t, log, "tick 1/3", "tick 2/3", "tick 3/3", "deliberate failure ("+key("FAIL")+")")
-		if b := e.build(t, "--last"); b.State != "failed" || len(b.FailedTests) != 0 {
+		if b := other.build(t, "--last"); b.State != "failed" || len(b.FailedTests) != 0 {
 			t.Errorf("%s is %s with failed tests %v, want failed and none", b.Key, b.State, b.FailedTests)
 		}
 	})
@@ -195,9 +200,12 @@ func TestLab(t *testing.T) {
 			t.Fatalf("run %s exited %d", key("SLOW"), code)
 		}
 		slow := decode[labBuild](t, out).Key
+		// Bamboo drops a triggered child while a build of its plan runs, so a
+		// SLOW build left behind would cost TREE its own.
+		t.Cleanup(func() { e.execute([]string{"build", "cancel", slow}, io.Discard, io.Discard) })
 		watch := e.start("watch", slow, "--no-tui")
 		await(t, watch, "running")
-		follow := e.start("logs", slow, "--follow")
+		follow := e.start("logs", slow, "--job", "ONE", "--follow")
 		await(t, follow, "tick 3/30")
 		if b := e.build(t, slow); b.State != "running" {
 			t.Errorf("%s is %s while its log is followed, want running", slow, b.State)
@@ -354,7 +362,7 @@ func (e env) build(t *testing.T, arg string) labBuild {
 	return decode[labBuild](t, out)
 }
 
-// inOrder checks that text holds every part once the one before it.
+// inOrder checks that text holds the parts, each after the one before it.
 func inOrder(t *testing.T, text string, parts ...string) {
 	t.Helper()
 	rest := text

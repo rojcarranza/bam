@@ -69,9 +69,9 @@ func (m Model) openTree(key string) (tea.Model, tea.Cmd) {
 	return m.watchTree(false)
 }
 
-// watchTree starts a new watch on the screen's root. Unless fresh, it starts
-// from the scan of another build of the root's plan; fresh, it reads every
-// plan again, so builds a rerun restarted are read again.
+// watchTree starts a new watch on the screen's root. Unless fresh, it reads
+// through the index of the plan's trees; fresh, it reads every plan again, so
+// builds a rerun restarted are read again.
 func (m Model) watchTree(fresh bool) (tea.Model, tea.Cmd) {
 	m.stopTree()
 	m.buildTree.refreshing, m.buildTree.failed = m.buildTree.have, false
@@ -81,7 +81,7 @@ func (m Model) watchTree(fresh bool) (tea.Model, tea.Cmd) {
 	}
 	ctx, cancel := context.WithCancel(m.baseCtx())
 	m.treeCancel = cancel
-	m.treeCh = m.svc.WatchTree(ctx, m.buildTree.root, app.TreeOptions{Shared: !fresh})
+	m.treeCh = m.svc.WatchTree(ctx, m.buildTree.root, app.TreeOptions{Shared: true, Fresh: fresh})
 	return m, treeCmd(m.treeCh, m.treeGen)
 }
 

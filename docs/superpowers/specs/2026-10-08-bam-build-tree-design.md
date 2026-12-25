@@ -69,6 +69,7 @@ type Tree struct {
 	Root     *TreeNode
 	State    provider.State // §6.4
 	Warnings []string       // §5.4
+	Searched map[string]int // §5.2a: how far each candidate plan was searched
 }
 
 func (s *Service) BuildTree(ctx context.Context, key string, o TreeOptions) (Tree, error)
@@ -85,9 +86,28 @@ The candidate plans are, without duplicates, sorted:
 
 ### 5.2 Index
 
-For every candidate plan, `ListBuilds(plan, Limit: 25, Unfinished: true)`, at most 4 requests at a time. `Unfinished` matters: without `includeAllStates=true`, Bamboo's result list holds finished builds only, so a queued or running child would never reach the tree, and a watch would end as soon as the root finished. A plan that returned a full window whose oldest build started after the root started is read again, deeper: `Limit` 100, then 400, then 1600, re-reading from the newest build each time and stopping as soon as its oldest build started before the root or it returned fewer builds than asked for. A busy child plan can run more than 25 builds after the root started, which pushes the root's own child out of the newest 25. This deepening happens on a tree's first search only; when a watch lists the candidates again (§6.3), it reads each plan's newest 5, since a new child is always among them. A deeper read that fails keeps the window already read. Each build whose reason matches `^Child of ([A-Z][A-Z0-9]*-[A-Z][A-Z0-9]*-[0-9]+)$` is indexed under that parent key. A build that cannot be read for one plan (an error other than cancellation) leaves that plan out and adds a warning; the tree still renders.
+For every candidate plan, `ListBuilds(plan, Limit: 25, Unfinished: true)`, at most 4 requests at a time. `Unfinished` matters: without `includeAllStates=true`, Bamboo's result list holds finished builds only, so a queued or running child would never reach the tree, and a watch would end as soon as the root finished. A plan that returned a full window whose oldest build started after the root started is read again, deeper: `Limit` 100, then 400, then 1600, re-reading from the newest build each time and stopping as soon as its oldest build started before the root or it returned fewer builds than asked for. A busy child plan can run more than 25 builds after the root started, which pushes the root's own child out of the newest 25. When a watch lists the candidates again (§6.3), it reads each plan's newest 5, and its newest 25 when those 5 do not reach the builds already found. A deeper read that fails keeps the window already read. Each build whose reason matches `^Child of ([A-Z][A-Z0-9]*-[A-Z][A-Z0-9]*-[0-9]+)$` is indexed under that parent key. A build that cannot be read for one plan (an error other than cancellation) leaves that plan out and adds a warning; the tree still renders.
 
 A restart rewrites a child's reason to `Rebuilt by <user>`, so a restarted child no longer names its parent in the list. For each build whose reason matches `^Rebuilt\s+by\b`, one `GetBuild` (4 at a time) reads the parent from the build's metadata (`dependency.parent.0`, exposed as `provider.Build.Parent`), and the build is indexed under it. A build's parent never changes, so a watch asks each restarted build once; one whose parent cannot be read adds a warning and is asked again on the next refresh. While a restarted build's parent is unknown, a watch does not settle (§6.3), since the build may belong to the tree. After 3 failed reads in a row bam gives up on it: it is left out of the tree, and every later refresh warns `KEY: its parent could not be read, so it is left out`.
+
+### 5.2a Sharing the index
+
+The terminal UI reads many trees of one plan (`TreeOptions.Shared`), so the service keeps what each read found, per root plan and in memory (#82):
+
+- For each candidate plan it records the builds found and the stretch of build numbers it read without a gap.
+  A plan never read gets the 25 newest builds; one read before gets the 5 newest, or 25 when those do not reach the stretch.
+  A gap that stays starts the stretch again.
+- A plan is read deeper (§5.2) only when its stretch stops after the root started, so an older build reads deeper once, and only in the plans that need it.
+- Reads of one plan's trees list its candidates one at a time, so two reads never scan side by side.
+  A read that is cut short, by the Builds cursor moving on, leaves what it read for the next one.
+- The project list and the links found in finished jobs' logs are read again when they are 2 minutes old.
+  A project that cannot be listed then keeps the plans it had.
+- `Tree.Searched` says how far each candidate plan was searched for the tree's root: `0` for back to its start, or the number of builds read.
+  A settled tree saved on disk stands in for the older history it searched, so its deep read is not done again after a restart.
+  It does not when the root has run again since, or when the tree is less deep than the one asked for.
+- `Fresh` reads everything again and still leaves the result for the next read.
+
+`bam build tree` reads one tree and shares nothing.
 
 ### 5.3 Building the tree
 
@@ -173,10 +193,10 @@ LAB-NWINT-487                    ✓ success  1h18m
 
 `WatchTree` emits a `TreeEvent{Type: TreeUpdate|TreeDone|TreeError, Tree, Err}`:
 
-- The first tree at once, then every 10 seconds. A refresh first reads, with `GetBuild`, the root and every node the last tree held unfinished, and reuses finished nodes. It lists the candidates' newest builds again (§5.2) only when one of those builds has ended since, on the refresh after one ended (Bamboo may queue the children a moment after their parent ends), on every refresh while the tree is ended but not settled (below), or when the last listing is 5 minutes old, which catches a child Bamboo was slow to queue. Otherwise the tree grows from the builds already found, so a refresh costs a request per running build (and its job logs and estimate), not one per candidate plan. `GetBuild` also runs for new nodes. A listing lends the scan to the next tree of the plan's builds (`Shared`, as in the terminal UI); a refresh that did not list does not.
+- The first tree at once, then every 10 seconds. A refresh first reads, with `GetBuild`, the root and every node the last tree held unfinished, and reuses finished nodes. It lists the candidates' newest builds again (§5.2) only when one of those builds has ended since, on the refresh after one ended (Bamboo may queue the children a moment after their parent ends), on every refresh while the tree is ended but not settled (below), or when the last listing is 5 minutes old, which catches a child Bamboo was slow to queue. Otherwise the tree grows from the builds already found, so a refresh costs a request per running build (and its job logs and estimate), not one per candidate plan. `GetBuild` also runs for new nodes. With `Shared`, a listing adds to the index (§5.2a); a refresh that did not list does not.
 - Each refresh also reads the estimate of every running build, since Bamboo may have none when a build starts.
 - An update is sent only when a node's state, its stages' states, whether it has an estimate or the set of nodes changed. A newer estimate alone sends nothing: a live view moves the bars on by itself.
-- Every tree read has an end (`Tree.End`, set by `settle`): `running` while a build runs, `ended` once every build node has finished, and `settled` once the last of them finished a minute ago or more (by Bamboo's finish times; a finished build with no finish time is left out), since Bamboo queues children a moment after their parent ends. A tree with a restarted build whose parent is still unknown (§5.2) stays `ended`. The watch ends with `TreeDone` on the first settled tree, so watching an old build does not wait. The same rule decides what the terminal UI caches for the session and saves on disk, and when a pinned build's tree is kept; a tree saved without an end is read again.
+- Every tree read has an end (`Tree.End`, set by `settle`): `running` while a build runs, `ended` once every build node has finished, and `settled` once the last of them finished a minute ago or more (by Bamboo's finish times; a finished build with no finish time is left out), since Bamboo queues children a moment after their parent ends. A tree with a restarted build whose parent is still unknown (§5.2) stays `ended`. The watch ends with `TreeDone` on the first settled tree, so watching an old build does not wait. The same rule decides what the terminal UI caches for the session, which saved tree a read takes as complete, and when a pinned build's tree is kept.
 - A refresh that fails is retried; three in a row end with `TreeError`. A failed first refresh, or an error retrying cannot fix (a build that does not exist, a config error, a refused token), ends it at once.
 - Ending the context stops watching; no build is stopped.
 - Text on a TTY redraws the tree in place; on a pipe, one timestamped line per node whose state changed; `--json` writes one tree document per update (NDJSON).

@@ -2,9 +2,11 @@ package app
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -14,10 +16,11 @@ import (
 // treeTTL is how long a saved tree is drawn before it is dropped (#82).
 const treeTTL = 7 * 24 * time.Hour
 
-// TreeStore keeps finished build trees on disk, one file per server origin,
-// so the terminal UI draws a tree it has seen before at once, even after a
-// restart. It is a cache: a missing, corrupt or expired file is rebuilt,
-// never an error.
+// TreeStore keeps the last tree read of each build on disk, one file per
+// server origin, so the terminal UI draws a tree it has seen before at once,
+// even after a restart. A saved tree that had not settled is only for
+// drawing until it is read again: its reader must ask Tree.Settled. It is a
+// cache: a missing, corrupt or expired file is rebuilt, never an error.
 type TreeStore struct {
 	Dir string
 
@@ -58,7 +61,7 @@ func (s *TreeStore) trees(origin string, now time.Time) map[string]savedTree {
 			f = read
 		}
 		for k, t := range f.Trees {
-			if now.Sub(t.Saved) > treeTTL {
+			if now.Sub(t.Saved) > treeTTL || t.Tree.Root == nil {
 				delete(f.Trees, k)
 			}
 		}
@@ -110,22 +113,41 @@ func (s *TreeStore) GetAt(origin, key string, now time.Time) (Tree, time.Time, b
 	return t.Tree, t.Saved, true
 }
 
-// Keep saves t for key when it has settled, and otherwise forgets key: a rerun
-// makes a saved tree stale. A write error is dropped; the cache is only lost.
-func (s *TreeStore) Keep(origin, key string, t Tree, now time.Time) {
+// Keep saves t for key and returns the tree it saved: t, or the saved one
+// when t only confirms it (see confirms). A write error is dropped; the cache
+// is only lost.
+func (s *TreeStore) Keep(origin, key string, t Tree, now time.Time) Tree {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	trees := s.trees(origin, now)
-	_, had := trees[key]
-	if !t.Settled() {
-		if !had {
-			return
-		}
-		delete(trees, key)
-	} else {
-		trees[key] = savedTree{Saved: now, Tree: t}
+	if held, ok := trees[key]; ok && t.confirms(held.Tree) {
+		t = held.Tree
 	}
+	trees[key] = savedTree{Saved: now, Tree: t}
 	s.save(origin, trees)
+	return t
+}
+
+// confirms reports whether t, read fewer levels deep than held, finds held's
+// builds unchanged on the levels it read. The Tree panel reads one level, and
+// must not replace the full tree the tree screen saved (#82).
+func (t Tree) confirms(held Tree) bool {
+	if t.Depth == 0 || (held.Depth > 0 && held.Depth <= t.Depth) || (t.Settled() && !held.Settled()) {
+		return false
+	}
+	return slices.Equal(treeLevels(t.Root, t.Depth), treeLevels(held.Root, t.Depth))
+}
+
+// treeLevels is what identifies each node of the first depth levels below
+// root, and its result: a rerun keeps a build's key and moves its end.
+func treeLevels(root *TreeNode, depth int) []string {
+	var out []string
+	root.Walk(func(n *TreeNode, level int) {
+		if level <= depth {
+			out = append(out, fmt.Sprintf("%d %s %s %s %d", level, n.PlanKey, n.Build.Key, n.Build.State, n.Build.FinishedAt.UnixMilli()))
+		}
+	})
+	return out
 }
 
 // save writes origin's trees. The caller holds s.mu.
@@ -137,8 +159,9 @@ func (s *TreeStore) save(origin string, trees map[string]savedTree) {
 	_ = atomicfile.Write(s.path(origin), data, 0o600) // the cache is best effort
 }
 
-// CachedTree returns the tree saved for root key on this server, with no
-// request. It may be out of date; read it again to be sure.
+// CachedTree returns the last tree saved for root key on this server, with no
+// request. It may be out of date, and unless it has settled it may still
+// change: read it again to be sure.
 func (s *Service) CachedTree(key string) (Tree, bool) {
 	if s.Trees == nil {
 		return Tree{}, false
@@ -154,10 +177,11 @@ func (s *Service) TreeServer(version string) {
 	}
 }
 
-// KeepTree saves a final tree read for key, or forgets a saved one that runs
-// again.
-func (s *Service) KeepTree(key string, t Tree) {
-	if s.Trees != nil {
-		s.Trees.Keep(s.Origin, key, t, s.Clock.Now())
+// KeepTree saves t, read for key, and returns the tree to show for it: t, or
+// the deeper one already saved when t only confirms it.
+func (s *Service) KeepTree(key string, t Tree) Tree {
+	if s.Trees == nil {
+		return t
 	}
+	return s.Trees.Keep(s.Origin, key, t, s.Clock.Now())
 }

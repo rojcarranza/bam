@@ -40,7 +40,7 @@ type Service struct {
 	Clock  Clock
 	State  *StateStore
 	Sets   *SetStore
-	Trees  *TreeStore // settled trees seen before; nil keeps none
+	Trees  *TreeStore // the last tree read of each build; nil keeps none
 	// AgentJobs keeps the jobs each agent can run between runs; nil keeps
 	// them for this process only.
 	AgentJobs *AgentJobStore
@@ -56,7 +56,7 @@ type Service struct {
 	Head func() (sha string, pushed bool, err error)
 
 	estimates estimateCache  // medians of plan histories, for servers without progress
-	scans     scanCache      // the newest tree scan of each plan, for TreeOptions.Shared
+	scans     scanCache      // the index of what tree reads found, for TreeOptions.Shared
 	why       whyCache       // agent answers behind provider.Why
 	pinTrees  pinTreeCache   // the trees under the board's pins
 	work      agentWorkCache // which agent runs each job that runs now

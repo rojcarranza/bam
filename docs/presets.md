@@ -9,7 +9,8 @@ The examples use the plan `PROJ-DEPLOY` and the variables `target_env`, `region`
 
 ## 1. Create a personal preset
 
-A preset is a named entry in a **presets file** in your presets directory, `~/.config/bam/presets/`, one file per Bamboo project. Generate it from the plan instead of typing the variable names:
+A preset is a named entry in a **presets file** in your presets directory, `~/.config/bam/presets/`, one file per Bamboo project.
+Generate it from the plan instead of typing the variable names:
 
     bam preset add deploy-qa --plan PROJ-DEPLOY --branch main
 
@@ -38,8 +39,11 @@ The form and these questions never open with a pipe, `TERM` empty or `dumb`, `--
 
 - `deploy-qa` is a name you choose. It is what you type later in `bam run deploy-qa`, and what the terminal UI lists under presets. It is not a Bamboo name, and it can be anything that is not empty: `Deploy QA`, `qa.eu` and `2nd deploy` all work; quote a name with a space or `#` in the shell (`bam run "Deploy QA"`), and put `--` before one that starts with `-` (`bam run -- -x`). bam reads a preset name before it reads a Bamboo key, so if a preset is spelt like a plan key (`PROJ-DEPLOY`) it wins, and `bam preset add` warns. If two presets differ only in case, the exact spelling is the one you get; otherwise the only preset spelt in another case is used.
 - `--plan` is the Bamboo plan key. `--branch` is optional and sets the plan branch the preset runs.
-- By default bam writes the plan's project file, `~/.config/bam/presets/proj.yaml` for `PROJ-DEPLOY`, and creates the directory and file the first time. Its presets work from any directory. `bam preset list` shows which file each preset is in.
-- `--file NAME` writes `~/.config/bam/presets/NAME.yaml` instead, for presets that belong to no one project: `bam preset add deploy-package --plan PROJ-PKG --file custom-presets`. `NAME` is a plain file name (letters, digits, `-`, `_`, `.`); a path or `..` is refused.
+- By default bam writes the plan's project file, `~/.config/bam/presets/proj.yaml` for `PROJ-DEPLOY`, and creates the directory and file the first time.
+  Its presets work from any directory.
+  `bam preset list` shows which file each preset is in.
+- `--file NAME` writes `~/.config/bam/presets/NAME.yaml` instead, for presets that belong to no one project: `bam preset add deploy-package --plan PROJ-PKG --file custom-presets`.
+  `NAME` is a plain file name (letters, digits, `-`, `_`, `.`); a path or `..` is refused.
 - `--shared` writes `.bam.yaml` at the repository root instead, which is meant to be committed and shared with the team. Keep personal presets, and any plan key or host that should not enter the repository, in your presets directory.
 - `--print` shows the generated YAML and writes nothing. Use it to look first.
 
@@ -197,33 +201,50 @@ bam never saves the Repositories tab, edits the linked repository or restores th
 
 ### Move presets you already have
 
-Presets made with an older bam live in your machine config (`~/.config/bam/config.yaml`), and the ones under a `repos:` entry only work inside that repository. Move them all into your presets file, `~/.config/bam/presets.yaml`:
+Presets made with an older bam live in your machine config (`~/.config/bam/config.yaml`), and the ones under a `repos:` entry only work inside that repository.
+Move them all into your presets file, `~/.config/bam/presets.yaml`:
 
     bam preset migrate --dry-run     # what would move
     bam preset migrate
 
-Each preset keeps its values and comments; `defaults:` becomes `variables:`. A name that is already in your presets file or presets directory, or that appears in more than one place in the machine config, or that uses YAML anchors (`&name`, `*name`, `<<:`), stays where it is and the output says why. If your presets file is not valid, migrate stops and changes nothing. `.bam.yaml` is never touched. Afterwards `bam preset show <name>` says `Defined in ~/.config/bam/presets.yaml`.
+Each preset keeps its values and comments; `defaults:` becomes `variables:`.
+A name that is already in your presets file or presets directory, or that appears in more than one place in the machine config, or that uses YAML anchors (`&name`, `*name`, `<<:`), stays where it is and the output says why.
+If your presets file is not valid, migrate stops and changes nothing.
+`.bam.yaml` is never touched.
+Afterwards `bam preset show <name>` says `Defined in ~/.config/bam/presets.yaml`.
 
 ### Presets from bam 0.5.0 and older
 
-Older versions kept your presets in `~/bam/presets.yaml` and `~/bam/presets/`. The first run of a newer bam moves both to `~/.config/bam/`, with every other file in `presets/`, and prints a line for each:
+Older versions kept your presets in `~/bam/presets.yaml` and `~/bam/presets/`.
+The first run of a newer bam moves both to `~/.config/bam/`, with every other file in `presets/`, and prints a line for each:
 
     moved /home/jdoe/bam/presets to /home/jdoe/.config/bam/presets
     moved /home/jdoe/bam/presets.yaml to /home/jdoe/.config/bam/presets.yaml
 
-- **Linked presets stay where they are.** When `~/bam`, `presets.yaml`, `presets/` or a file in it is a symbolic link, as in a dotfiles setup, bam links the new path to the same files and prints `linked ...`. It does the same when `~/bam` is on another disk or read-only.
+- **Linked presets stay where they are.**
+  When `~/bam`, `presets.yaml`, `presets/` or a file in it is a symbolic link, as in a dotfiles setup, bam links the new path to the same files and prints `linked ...`.
+  It does the same when `~/bam` is on another disk or read-only.
 - **When a move fails,** bam prints a warning, reads all your presets from `~/bam/` as before, and tries again on the next run.
-- **When both places have presets,** for example because an older bam wrote one after the move, bam moves what is missing in `~/.config/bam/`. It never replaces a file or moves a preset name that is taken. It leaves the rest in `~/bam/`, does not read it, and names it with the reason on every run until you bring it over.
-- **Nothing moves** when `BAM_PRESETS` is set, or when `XDG_CONFIG_HOME` names a directory other than `~/.config`. bam then keeps reading `~/bam/` until `$XDG_CONFIG_HOME/bam/` has presets; move them there yourself.
-- **An older bam on the same computer** looks only in `~/bam/`. Upgrade it too, or set `BAM_PRESETS="$HOME/.config/bam/presets.yaml"` for it.
+- **When both places have presets,** for example because an older bam wrote one after the move, bam moves what is missing in `~/.config/bam/`.
+  It never replaces a file or moves a preset name that is taken.
+  It leaves the rest in `~/bam/`, does not read it, and names it with the reason on every run until you bring it over.
+- **Nothing moves** when `BAM_PRESETS` is set, or when `XDG_CONFIG_HOME` names a directory other than `~/.config`.
+  bam then keeps reading `~/bam/` until `$XDG_CONFIG_HOME/bam/` has presets; move them there yourself.
+- **An older bam on the same computer** looks only in `~/bam/`.
+  Upgrade it too, or set `BAM_PRESETS="$HOME/.config/bam/presets.yaml"` for it.
 
 ### One presets directory for Git Bash, WSL and macOS
 
 The paths are `~/.config/bam/presets.yaml` and `~/.config/bam/presets/` on every system, so one setup works everywhere:
 
 - **Git Bash** runs `bam.exe`, whose `~` is `C:\Users\<you>`. That file is the one to keep.
-- **WSL** has its own home. When neither `~/.config/bam/presets.yaml` nor `~/.config/bam/presets/` exists there, bam in WSL uses the ones in `/mnt/c/Users/<you>/.config/bam/`, the same ones Git Bash uses. If `preset add` creates the first presets file from WSL, it creates it in the Windows home. If several Windows users have presets, bam uses none of them and `bam preset list` asks you to set `BAM_PRESETS`. Presets still in `C:\Users\<you>\bam\` are shared too: bam in WSL reads them there, and the next run of a newer `bam.exe` moves them.
-- **Another machine, such as a Mac,** cannot reach that file directly. Keep them in a synced folder (OneDrive, iCloud, a dotfiles repository) and point bam at the presets file on each machine; the `presets/` directory beside it comes along, and `~/.config/bam/presets/` is then not read:
+- **WSL** has its own home.
+  When neither `~/.config/bam/presets.yaml` nor `~/.config/bam/presets/` exists there, bam in WSL uses the ones in `/mnt/c/Users/<you>/.config/bam/`, the same ones Git Bash uses.
+  If `preset add` creates the first presets file from WSL, it creates it in the Windows home.
+  If several Windows users have presets, bam uses none of them and `bam preset list` asks you to set `BAM_PRESETS`.
+  Presets still in `C:\Users\<you>\bam\` are shared too: bam in WSL reads them there, and the next run of a newer `bam.exe` moves them.
+- **Another machine, such as a Mac,** cannot reach that file directly.
+  Keep them in a synced folder (OneDrive, iCloud, a dotfiles repository) and point bam at the presets file on each machine; the `presets/` directory beside it comes along, and `~/.config/bam/presets/` is then not read:
 
       export BAM_PRESETS="$HOME/OneDrive/bam/presets.yaml"   # also reads $HOME/OneDrive/bam/presets/
 

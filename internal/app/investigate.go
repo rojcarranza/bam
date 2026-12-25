@@ -34,8 +34,10 @@ type Investigation struct {
 
 // Investigate reads the failed jobs' logs of b and finds their error lines.
 // The first error of the first failed job that has one is the likely cause.
+// Every excerpt it returns has its secrets hidden.
 func (s *Service) Investigate(ctx context.Context, b provider.Build, o InvestigateOptions) (Investigation, error) {
-	inv := Investigation{Build: b}
+	hide := s.redactor()
+	inv := Investigation{Build: hide.build(b)}
 	if b.State != provider.StateFailed {
 		return inv, nil
 	}
@@ -62,6 +64,10 @@ func (s *Service) Investigate(ctx context.Context, b provider.Build, o Investiga
 				je.Errors[i].Line += je.Skipped
 				je.Errors[i].Start += je.Skipped
 			}
+		}
+		// After the search, so a masked value cannot change what matches.
+		for i, e := range je.Errors {
+			je.Errors[i] = hide.block(e)
 		}
 		if inv.LikelyCause == "" && len(je.Errors) > 0 {
 			inv.LikelyCause = je.Errors[0].Text + " (job " + je.Short + ")"

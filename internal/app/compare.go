@@ -49,7 +49,7 @@ func (s *Service) CompareLastSuccess(ctx context.Context, b provider.Build) (Com
 	if c.Since, err = s.P.GetBuild(ctx, c.Since.Key); err != nil {
 		return c, err
 	}
-	c.Revisions = changes(revisionMap(c.Since.Revisions), revisionMap(b.Revisions), false)
+	c.Revisions = changes(revisionMap(c.Since.Revisions), revisionMap(b.Revisions), nil)
 	was, err := s.P.BuildVariables(ctx, c.Since.Key)
 	if errors.Is(err, errs.ErrUnsupported) {
 		return c, nil
@@ -61,7 +61,8 @@ func (s *Service) CompareLastSuccess(ctx context.Context, b provider.Build) (Com
 	if err != nil {
 		return c, err
 	}
-	c.Variables = changes(was, now, true)
+	hide := s.redactor()
+	c.Variables = changes(was, now, &hide)
 	return c, nil
 }
 
@@ -73,15 +74,17 @@ func revisionMap(rs []provider.Revision) map[string]string {
 	return m
 }
 
-// changes lists the names whose values differ, sorted by name.
-func changes(was, now map[string]string, mask bool) []Change {
+// changes lists the names whose values differ, sorted by name. With hide, a
+// secret on either side masks both: the other side is often the same secret
+// before it was rotated.
+func changes(was, now map[string]string, hide *redactor) []Change {
 	out := []Change{}
 	for name := range union(was, now) {
 		w, n := was[name], now[name]
 		if w == n {
 			continue
 		}
-		if mask && (IsSecretName(name) || w == MaskedDisplay || n == MaskedDisplay) {
+		if hide != nil && (hide.secret(name, w) || hide.secret(name, n) || w == MaskedDisplay || n == MaskedDisplay) {
 			w, n = maskSet(w), maskSet(n)
 		}
 		out = append(out, Change{Name: name, Was: w, Now: n})

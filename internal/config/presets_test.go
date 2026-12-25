@@ -11,56 +11,80 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func globOf(matches ...string) func(string) ([]string, error) {
-	return func(string) ([]string, error) { return matches, nil }
-}
-
+// Issue #121: "Move the default presets file and presets directory to
+// ~/.config/bam/ (BAM_PRESETS still overrides)."
 func TestLocatePresetsDefaultsToHome(t *testing.T) {
 	home := t.TempDir()
-	loc := LocatePresets(PresetsLookup{Home: home, Getenv: noEnv})
-	assert.Equal(t, filepath.Join(home, "bam", "presets.yaml"), loc.Path)
-	assert.False(t, loc.Exists)
-	assert.Empty(t, loc.Note)
+	loc := LocatePresets(homeLookup(home))
+	assert.Equal(t, PresetsLocation{Path: filepath.Join(home, ".config", "bam", "presets.yaml")}, loc)
+
+	l := homeLookup(home)
+	l.ConfigDir = filepath.Join(home, "xdg", "bam")
+	assert.Equal(t, filepath.Join(home, "xdg", "bam", "presets.yaml"), LocatePresets(l).Path)
 }
 
 func TestLocatePresetsEnvOverride(t *testing.T) {
 	home := t.TempDir()
-	writeFile(t, filepath.Join(home, "bam", "presets.yaml"), "presets: {}\n")
-	loc := LocatePresets(PresetsLookup{Home: home, Getenv: envOf(map[string]string{"BAM_PRESETS": "/sync/bam/presets.yaml"})})
-	assert.Equal(t, "/sync/bam/presets.yaml", loc.Path)
+	writeFile(t, DefaultPresetsPath(home), "presets: {}\n")
+	l := homeLookup(home)
+	l.Getenv = envOf(map[string]string{"BAM_PRESETS": "/sync/bam/presets.yaml"})
+	assert.Equal(t, "/sync/bam/presets.yaml", LocatePresets(l).Path)
 }
 
-func TestLocatePresetsWSLUsesTheWindowsHome(t *testing.T) {
-	home := t.TempDir()
-	win := filepath.Join(t.TempDir(), "Users", "jdoe", "bam", "presets.yaml")
-	writeFile(t, win, "presets: {}\n")
-	wsl := envOf(map[string]string{"WSL_DISTRO_NAME": "Ubuntu"})
+// wslLookup is the lookup of bam in WSL on a computer with these Windows homes.
+func wslLookup(home string, windowsHomes ...string) PresetsLookup {
+	l := homeLookup(home)
+	l.Getenv = envOf(map[string]string{"WSL_DISTRO_NAME": "Ubuntu"})
+	l.Glob = func(pattern string) ([]string, error) {
+		if pattern != "/mnt/c/Users/*" {
+			return nil, nil
+		}
+		return windowsHomes, nil
+	}
+	return l
+}
 
-	loc := LocatePresets(PresetsLookup{Home: home, Getenv: wsl, Glob: globOf(win)})
-	assert.Equal(t, win, loc.Path)
-	assert.True(t, loc.Exists)
+// Issue #121: "Git Bash and WSL can still share one presets directory." bam
+// in WSL reads the Windows home's presets where bam.exe has them: in
+// .config/bam, or in bam while no newer bam.exe has moved them.
+func TestLocatePresetsWSLUsesTheWindowsHome(t *testing.T) {
+	users := t.TempDir()
+	win, public := filepath.Join(users, "jdoe"), filepath.Join(users, "Public")
+	require.NoError(t, os.MkdirAll(public, 0o755))
+	l := wslLookup(t.TempDir(), win, public)
+
+	old, current := filepath.Join(win, "bam", "presets.yaml"), filepath.Join(win, ".config", "bam", "presets.yaml")
+	writeFile(t, old, "presets: {}\n")
+	assert.Equal(t, PresetsLocation{Path: old, Exists: true}, LocatePresets(l))
+	writeFile(t, current, "presets: {}\n")
+	assert.Equal(t, PresetsLocation{Path: current, Exists: true}, LocatePresets(l))
 
 	// A file in the WSL home wins over the Windows one.
-	own := filepath.Join(home, "bam", "presets.yaml")
+	own := DefaultPresetsPath(l.Home)
 	writeFile(t, own, "presets: {}\n")
-	loc = LocatePresets(PresetsLookup{Home: home, Getenv: wsl, Glob: globOf(win)})
-	assert.Equal(t, own, loc.Path)
+	assert.Equal(t, own, LocatePresets(l).Path)
 }
 
 func TestLocatePresetsWSLAmbiguous(t *testing.T) {
-	home := t.TempDir()
-	wsl := envOf(map[string]string{"WSL_DISTRO_NAME": "Ubuntu"})
-	loc := LocatePresets(PresetsLookup{Home: home, Getenv: wsl,
-		Glob: globOf("/mnt/c/Users/jdoe/bam/presets.yaml", "/mnt/c/Users/ops/bam/presets.yaml")})
-	assert.Equal(t, filepath.Join(home, "bam", "presets.yaml"), loc.Path)
-	assert.Contains(t, loc.Note, "/mnt/c/Users/jdoe/bam/presets.yaml")
+	users := t.TempDir()
+	jdoe, ops := filepath.Join(users, "jdoe"), filepath.Join(users, "ops")
+	writeFile(t, DefaultPresetsPath(jdoe), "presets: {}\n")
+	writeFile(t, filepath.Join(ops, "bam", "presets.yaml"), "presets: {}\n")
+	l := wslLookup(t.TempDir(), jdoe, ops)
+
+	loc := LocatePresets(l)
+	assert.Equal(t, DefaultPresetsPath(l.Home), loc.Path)
+	assert.Contains(t, loc.Note, DefaultPresetsPath(jdoe))
+	assert.Contains(t, loc.Note, filepath.Join(ops, "bam", "presets.yaml"))
 	assert.Contains(t, loc.Note, "BAM_PRESETS")
 }
 
 func TestLocatePresetsIgnoresTheGlobOutsideWSL(t *testing.T) {
-	home := t.TempDir()
-	loc := LocatePresets(PresetsLookup{Home: home, Getenv: noEnv, Glob: globOf("/mnt/c/Users/jdoe/bam/presets.yaml")})
-	assert.Equal(t, filepath.Join(home, "bam", "presets.yaml"), loc.Path)
+	win := filepath.Join(t.TempDir(), "jdoe")
+	writeFile(t, DefaultPresetsPath(win), "presets: {}\n")
+	l := wslLookup(t.TempDir(), win)
+	l.Getenv = noEnv
+	assert.Equal(t, DefaultPresetsPath(l.Home), LocatePresets(l).Path)
 }
 
 func TestLoadPresetsFileMergesBetweenMachineAndRepos(t *testing.T) {
@@ -198,30 +222,26 @@ func TestPresetsDirIsBesideThePresetsFile(t *testing.T) {
 }
 
 func TestLocatePresetsHomeDirectoryWithoutFile(t *testing.T) {
-	home := t.TempDir()
-	require.NoError(t, os.MkdirAll(filepath.Join(home, "bam", "presets"), 0o755))
-	win := "/mnt/c/Users/jdoe/bam/presets.yaml"
-	wsl := envOf(map[string]string{"WSL_DISTRO_NAME": "Ubuntu"})
-	loc := LocatePresets(PresetsLookup{Home: home, Getenv: wsl, Glob: globOf(win)})
-	assert.Equal(t, filepath.Join(home, "bam", "presets.yaml"), loc.Path, "a home presets directory wins over a Windows file")
-	assert.True(t, loc.Exists)
+	win := filepath.Join(t.TempDir(), "jdoe")
+	writeFile(t, DefaultPresetsPath(win), "presets: {}\n")
+	for _, place := range []string{".config/bam", "bam"} {
+		home := t.TempDir()
+		require.NoError(t, os.MkdirAll(filepath.Join(home, place, "presets"), 0o755))
+		loc := LocatePresets(wslLookup(home, win))
+		assert.Equal(t, filepath.Join(home, place, "presets.yaml"), loc.Path, "a home presets directory wins over a Windows file")
+		assert.True(t, loc.Exists)
+	}
 }
 
 func TestLocatePresetsWSLFindsAWindowsDirectory(t *testing.T) {
-	home := t.TempDir()
-	winBam := filepath.Join(t.TempDir(), "Users", "jdoe", "bam")
-	require.NoError(t, os.MkdirAll(filepath.Join(winBam, "presets"), 0o755))
-	wsl := envOf(map[string]string{"WSL_DISTRO_NAME": "Ubuntu"})
-	glob := func(p string) ([]string, error) {
-		if p == WSLPresetsDirGlob {
-			return []string{filepath.Join(winBam, "presets")}, nil
-		}
-		return nil, nil
+	for _, place := range []string{".config/bam", "bam"} {
+		win := filepath.Join(t.TempDir(), "jdoe")
+		require.NoError(t, os.MkdirAll(filepath.Join(win, place, "presets"), 0o755))
+		loc := LocatePresets(wslLookup(t.TempDir(), win))
+		assert.Equal(t, filepath.Join(win, place, "presets.yaml"), loc.Path)
+		assert.True(t, loc.Exists)
+		assert.Equal(t, filepath.Join(win, place, "presets"), PresetsDir(loc.Path))
 	}
-	loc := LocatePresets(PresetsLookup{Home: home, Getenv: wsl, Glob: glob})
-	assert.Equal(t, filepath.Join(winBam, "presets.yaml"), loc.Path)
-	assert.True(t, loc.Exists)
-	assert.Equal(t, filepath.Join(winBam, "presets"), PresetsDir(loc.Path))
 }
 
 func TestLoadPresetsDirectory(t *testing.T) {
@@ -303,10 +323,12 @@ func TestLoadPresetsDirectoryErrorsNameTheFile(t *testing.T) {
 
 func TestLoadPresetsDirectoryFollowsTheOverride(t *testing.T) {
 	home := t.TempDir()
-	writeFile(t, filepath.Join(home, "bam", "presets", "proj.yaml"), "presets:\n  home-only:\n    plan: PROJ-X\n")
+	writeFile(t, filepath.Join(PresetsDir(DefaultPresetsPath(home)), "proj.yaml"), "presets:\n  home-only:\n    plan: PROJ-X\n")
 	sync := t.TempDir()
 	writeFile(t, filepath.Join(sync, "presets", "ops.yaml"), "presets:\n  synced:\n    plan: OPS-X\n")
-	loc := LocatePresets(PresetsLookup{Home: home, Getenv: envOf(map[string]string{"BAM_PRESETS": filepath.Join(sync, "presets.yaml")})})
+	l := homeLookup(home)
+	l.Getenv = envOf(map[string]string{"BAM_PRESETS": filepath.Join(sync, "presets.yaml")})
+	loc := LocatePresets(l)
 	assert.True(t, loc.Exists, "the directory alone counts")
 	cfg, err := Load(LoadOptions{WorkDir: home, Home: home, MachineFile: filepath.Join(home, "m.yaml"), PresetsFile: loc.Path, Getenv: noEnv})
 	require.NoError(t, err)

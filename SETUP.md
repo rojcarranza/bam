@@ -304,7 +304,7 @@ what `bam watch` and the UI's watch view need. `bam build cancel` stops it.
 Presets are configuration, not server state, so `bam preset list` and
 `bam run <preset>` still need a presets file. Point `BAM_PRESETS` at a
 throwaway one written against the stub's keys (`PROJ-BUILD`, `OPS-BUILD`), so
-your real `~/bam/presets.yaml` stays untouched.
+your real `~/.config/bam/presets.yaml` stays untouched.
 
 ## Your Bamboo for development
 

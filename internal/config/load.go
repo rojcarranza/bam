@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"syscall"
 
 	"github.com/rojcarranza/bam/internal/errs"
 	"gopkg.in/yaml.v3"
@@ -352,7 +353,7 @@ func checkVersion(v int, path string) error {
 func loadPresets(path string) (*PresetsFile, error) {
 	data, err := os.ReadFile(path)
 	switch {
-	case errors.Is(err, fs.ErrNotExist):
+	case absent(err):
 		return &PresetsFile{}, nil
 	case err != nil:
 		return nil, errs.Configf("cannot read %s", path).Wrap(err)
@@ -374,13 +375,19 @@ func loadPresets(path string) (*PresetsFile, error) {
 	return &pf, nil
 }
 
+// absent reports whether err says that a path is not there. When ~/.config is
+// a file, Linux and macOS say so of a path below it with ENOTDIR.
+func absent(err error) bool {
+	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR)
+}
+
 // loadPresetsDir reads every *.yaml and *.yml in dir, sorted by name. A
 // missing directory has no presets; other files, subdirectories and hidden
 // files are ignored.
 func loadPresetsDir(dir string) ([]PresetsSource, error) {
 	entries, err := os.ReadDir(dir)
 	switch {
-	case errors.Is(err, fs.ErrNotExist):
+	case absent(err):
 		return nil, nil
 	case err != nil:
 		return nil, errs.Configf("cannot read the presets directory %s", dir).Wrap(err)

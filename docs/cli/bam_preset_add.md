@@ -5,7 +5,7 @@ Generate a run preset from a plan's declared variables
 ### Synopsis
 
 add reads the plan's declared variables from Bamboo and writes a preset named <name>.
-It writes the plan's project file in your presets directory (~/bam/presets/proj.yaml for
+It writes the plan's project file in your presets directory (~/.config/bam/presets/proj.yaml for
 PROJ-DEPLOY, or beside BAM_PRESETS), creating it if needed; those presets work in every
 directory. --file NAME writes NAME.yaml in that directory instead, for presets that belong to no
 one project; --shared writes the repository's .bam.yaml. Change values later with bam preset edit,

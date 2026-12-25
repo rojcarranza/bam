@@ -204,7 +204,13 @@ func saveDocMode(path string, doc *yaml.Node, newMode fs.FileMode) error {
 	return writeAtomic(path, buf.Bytes(), mode)
 }
 
+// writeAtomic writes the file that path names. The rename of an atomic write
+// would replace a symbolic link by a file of its own, and a file kept in a
+// dotfiles folder would stop following what bam writes.
 func writeAtomic(path string, data []byte, mode fs.FileMode) error {
+	if file, err := filepath.EvalSymlinks(path); err == nil {
+		path = file
+	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return errs.Configf("cannot create %s", filepath.Dir(path)).Wrap(err)
 	}

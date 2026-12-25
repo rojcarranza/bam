@@ -345,8 +345,10 @@ func exitCode(err error) int {
 }
 
 // presets locates the personal presets file.
-func (r *runtime) presets() config.PresetsLocation {
-	return config.LocatePresets(config.PresetsLookup{Home: r.env.Home, Getenv: r.env.Getenv, Glob: r.env.Glob})
+func (r *runtime) presets() config.PresetsLocation { return config.LocatePresets(presetsLookup(r.env)) }
+
+func presetsLookup(env Env) config.PresetsLookup {
+	return config.PresetsLookup{Home: env.Home, ConfigDir: env.Paths.ConfigDir, Getenv: env.Getenv, Glob: env.Glob}
 }
 
 // presetsWritePath is where preset add writes. In WSL, with no presets file

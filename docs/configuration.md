@@ -6,12 +6,14 @@ bam reads four layers. Only the last is secret.
 | --- | --- | --- | --- |
 | Project | `.bam.yaml` at the repository root | yes | servers, projects, team presets (`targets:`) |
 | Machine | `~/.config/bam/config.yaml` (`BAM_CONFIG` overrides) | no | your own servers, overrides, preferences |
-| Presets | `~/bam/presets/*.yaml` and `~/bam/presets.yaml` (`BAM_PRESETS` overrides) | no | your personal presets, usable in every directory |
+| Presets | `~/.config/bam/presets/*.yaml` and `~/.config/bam/presets.yaml` (`BAM_PRESETS` overrides) | no | your personal presets, usable in every directory |
 | Credentials | OS keychain, an env variable, or `~/.config/bam/credentials.yaml` (0600) | never | tokens only |
 
-The machine and credentials files live in `$XDG_CONFIG_HOME/bam` when that variable is an absolute path, and in `~/.config/bam` otherwise, on macOS too. Earlier bam versions kept them in `~/Library/Application Support/bam` on macOS (`%LOCALAPPDATA%\bam` on Windows); the first run of a newer bam moves them to the new directory and says so, and leaves a file alone if one of that name is already there. A file that `BAM_CONFIG` points at stays where it is. If a move fails, bam prints a warning and keeps reading that file from the old directory.
+The machine, presets and credentials files live in `$XDG_CONFIG_HOME/bam` when that variable is an absolute path, and in `~/.config/bam` otherwise, on macOS too. Earlier bam versions kept them in `~/Library/Application Support/bam` on macOS (`%LOCALAPPDATA%\bam` on Windows); the first run of a newer bam moves them to the new directory and says so, and leaves a file alone if one of that name is already there. A file that `BAM_CONFIG` points at stays where it is. If a move fails, bam prints a warning and keeps reading that file from the old directory.
 
-bam looks for `.bam.yaml` from the current directory up to the git root (or your home directory outside a repository). A file named `.bam.yml`, `bam.yaml` or `bam.yml` there instead is an error that tells you to rename it, rather than being silently ignored.
+bam 0.5.0 and older kept the presets in `~/bam/`; the first run of a newer bam moves them, as [Presets](presets.md#presets-from-bam-050-and-older) describes.
+
+bam looks for `.bam.yaml` from the current directory up to the git root (or your home directory outside a repository). A file named `.bam.yml` there instead is an error that tells you to rename it, rather than being silently ignored. A `bam.yaml` or `bam.yml` without the leading dot belongs to another tool, and bam ignores it.
 
 ## Project file
 
@@ -42,7 +44,7 @@ The server alias `env` is reserved for the server defined by `BAM_URL` and is re
 
 A preset is a plan plus the variable values you run it with. Personal presets live in your presets files; team presets live under `targets:` in `.bam.yaml`.
 
-    # ~/bam/presets/proj.yaml
+    # ~/.config/bam/presets/proj.yaml
     presets:
       deploy-qa:
         plan: PROJ-DEPLOY
@@ -65,8 +67,8 @@ A preset is a plan plus the variable values you run it with. Personal presets li
 
 Generate a preset from a plan's declared variables instead of typing it:
 
-    bam preset add mine --plan PROJ-PROV                        # personal: ~/bam/presets/proj.yaml
-    bam preset add pkg --plan PROJ-PKG --file custom-presets    # personal: ~/bam/presets/custom-presets.yaml
+    bam preset add mine --plan PROJ-PROV                        # personal: ~/.config/bam/presets/proj.yaml
+    bam preset add pkg --plan PROJ-PKG --file custom-presets    # personal: ~/.config/bam/presets/custom-presets.yaml
     bam preset add provision-lab --plan PROJ-PROV --branch develop --shared   # .bam.yaml, committed
     bam preset add x --plan PROJ-PROV --print                   # show only
 
@@ -79,9 +81,9 @@ Use them:
     bam run deploy-qa --dry-run        # resolve and check, trigger nothing
     bam run deploy-qa --var version=2.4.1 --watch
 
-**Where presets come from**, lowest to highest: `.bam.yaml` `targets`, machine file `targets`, the presets file and presets directory, machine file `repos.<root>.targets`. A preset with the same name in several of these layers is merged field by field. Within the presets layer no file outranks another: the same name in `~/bam/presets.yaml` and a file of `~/bam/presets/`, or in two files of the directory, is a config error naming both.
+**Where presets come from**, lowest to highest: `.bam.yaml` `targets`, machine file `targets`, the presets file and presets directory, machine file `repos.<root>.targets`. A preset with the same name in several of these layers is merged field by field. Within the presets layer no file outranks another: the same name in `presets.yaml` and a file of `presets/`, or in two files of the directory, is a config error naming both.
 
-**Where the presets files are**: the presets directory is always the `presets/` directory beside the presets file, and every `*.yaml` and `*.yml` in it is read (other and hidden files are ignored). The presets file is `BAM_PRESETS` if set; else `~/bam/presets.yaml`; in WSL with neither `~/bam/presets.yaml` nor `~/bam/presets/` in the Linux home, the ones in your Windows home, so Git Bash and WSL share them. `bam preset add` writes `presets/<project>.yaml` (or `presets/<NAME>.yaml` with `--file NAME`); `bam preset migrate` writes the presets file. See [Presets](presets.md#one-presets-directory-for-git-bash-wsl-and-macos).
+**Where the presets files are**: the presets directory is always the `presets/` directory beside the presets file, and every `*.yaml` and `*.yml` in it is read (other and hidden files are ignored). The presets file is `BAM_PRESETS` if set; else `~/.config/bam/presets.yaml`; in WSL with neither that file nor `~/.config/bam/presets/` in the Linux home, the ones in your Windows home, so Git Bash and WSL share them. `bam preset add` writes `presets/<project>.yaml` (or `presets/<NAME>.yaml` with `--file NAME`); `bam preset migrate` writes the presets file. See [Presets](presets.md#one-presets-directory-for-git-bash-wsl-and-macos).
 
 When the plan's variables change later, bring the preset up to date:
 

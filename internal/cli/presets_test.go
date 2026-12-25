@@ -61,12 +61,12 @@ func TestTargetAddPrintWritesNothing(t *testing.T) {
 	assert.True(t, strings.HasPrefix(h.stdout.String(), "targets:\n  x:\n    plan: PROJ-PROV\n"), h.stdout.String())
 	after, _ := os.ReadFile(filepath.Join(h.root, ".bam.yaml"))
 	assert.Equal(t, before, after)
-	assert.NoFileExists(t, filepath.Join(h.home, "bam", "presets.yaml"))
+	assert.NoFileExists(t, filepath.Join(h.home, ".config", "bam", "presets.yaml"))
 }
 
 func TestPresetAddWritesTheProjectFileInThePresetsDirectory(t *testing.T) {
 	h := newHarness(t)
-	path := filepath.Join(h.home, "bam", "presets", "proj.yaml")
+	path := filepath.Join(h.home, ".config", "bam", "presets", "proj.yaml")
 	assert.Equal(t, 0, h.run("preset", "add", "mine", "--plan", "PROJ-PROV"))
 	assert.Contains(t, h.stdout.String(), "added preset mine to "+path)
 	data, err := os.ReadFile(path)
@@ -86,16 +86,16 @@ func TestPresetAddWritesTheProjectFileInThePresetsDirectory(t *testing.T) {
 	assert.Equal(t, 0, h.run("preset", "show", "mine"))
 	assert.Contains(t, h.stdout.String(), path)
 	assert.Equal(t, 0, h.run("run", "mine", "--var", "cluster_name=x", "--dry-run"), h.stderr.String())
-	assert.NoFileExists(t, filepath.Join(h.home, "bam", "presets.yaml"))
+	assert.NoFileExists(t, filepath.Join(h.home, ".config", "bam", "presets.yaml"))
 }
 
 func TestPresetAddFileFlag(t *testing.T) {
 	h := newHarness(t)
 	assert.Equal(t, 0, h.run("preset", "add", "deploy-package", "--plan", "PROJ-PROV", "--file", "custom-presets"))
-	path := filepath.Join(h.home, "bam", "presets", "custom-presets.yaml")
+	path := filepath.Join(h.home, ".config", "bam", "presets", "custom-presets.yaml")
 	assert.Contains(t, h.stdout.String(), "added preset deploy-package to "+path)
 	assert.FileExists(t, path)
-	assert.NoFileExists(t, filepath.Join(h.home, "bam", "presets", "proj.yaml"))
+	assert.NoFileExists(t, filepath.Join(h.home, ".config", "bam", "presets", "proj.yaml"))
 
 	for _, bad := range []string{"../ops", "a/b", "..", ".hidden"} {
 		assert.Equal(t, 2, h.run("preset", "add", "x", "--plan", "PROJ-PROV", "--file", bad), bad)
@@ -107,13 +107,13 @@ func TestPresetAddFileFlag(t *testing.T) {
 
 func TestPresetAddRefusesANameInAnotherPresetsFile(t *testing.T) {
 	h := newHarness(t)
-	old := filepath.Join(h.home, "bam", "presets.yaml")
+	old := filepath.Join(h.home, ".config", "bam", "presets.yaml")
 	require.NoError(t, os.MkdirAll(filepath.Dir(old), 0o700))
 	require.NoError(t, os.WriteFile(old, []byte("presets:\n  mine:\n    plan: PROJ-BUILD\n"), 0o600))
 
 	assert.Equal(t, 2, h.run("preset", "add", "mine", "--plan", "PROJ-PROV", "--force"))
 	assert.Contains(t, h.stderr.String(), old)
-	assert.NoFileExists(t, filepath.Join(h.home, "bam", "presets", "proj.yaml"))
+	assert.NoFileExists(t, filepath.Join(h.home, ".config", "bam", "presets", "proj.yaml"))
 
 	// The same file is fine with --force.
 	assert.Equal(t, 0, h.run("preset", "add", "other", "--plan", "PROJ-PROV"))
@@ -129,7 +129,7 @@ func TestPresetAddRefusesANameInAnotherPresetsFile(t *testing.T) {
 func TestPresetRm(t *testing.T) {
 	h := newHarness(t)
 	assert.Equal(t, 0, h.run("preset", "add", "build", "--plan", "PROJ-BUILD", "--file", "mine"))
-	personal := filepath.Join(h.home, "bam", "presets", "mine.yaml")
+	personal := filepath.Join(h.home, ".config", "bam", "presets", "mine.yaml")
 
 	assert.Equal(t, 0, h.run("preset", "rm", "build"), h.stderr.String())
 	shared := filepath.Join(h.root, ".bam.yaml")
@@ -176,22 +176,25 @@ func TestPresetAddInWSLCreatesTheFileInTheWindowsHome(t *testing.T) {
 	h.vars["WSL_DISTRO_NAME"] = "Ubuntu"
 	h.env.WindowsHome = func() (string, error) { return win, nil }
 	assert.Equal(t, 0, h.run("preset", "add", "mine", "--plan", "PROJ-BUILD"))
-	assert.FileExists(t, filepath.Join(win, "bam", "presets", "proj.yaml"))
+	assert.FileExists(t, filepath.Join(win, ".config", "bam", "presets", "proj.yaml"))
 
 	// Next time the glob finds it, and list says where it is.
 	h.env.WindowsHome = func() (string, error) { return "", errors.New("must not be asked again") }
-	h.env.Glob = func(string) ([]string, error) { return []string{filepath.Join(win, "bam", "presets.yaml")}, nil }
+	h.env.Glob = func(string) ([]string, error) { return []string{win}, nil }
 	assert.Equal(t, 0, h.run("preset", "list"))
 	assert.Regexp(t, `mine\s+PROJ-BUILD`, h.stdout.String())
-	assert.Contains(t, h.stderr.String(), "presets file: "+filepath.Join(win, "bam", "presets.yaml"))
+	assert.Contains(t, h.stderr.String(), "presets file: "+filepath.Join(win, ".config", "bam", "presets.yaml"))
 }
 
 func TestPresetListExplainsAmbiguousWSLFiles(t *testing.T) {
 	h := newHarness(t)
 	h.vars["WSL_DISTRO_NAME"] = "Ubuntu"
-	h.env.Glob = func(string) ([]string, error) {
-		return []string{"/mnt/c/Users/jdoe/bam/presets.yaml", "/mnt/c/Users/ops/bam/presets.yaml"}, nil
+	users := t.TempDir()
+	homes := []string{filepath.Join(users, "jdoe"), filepath.Join(users, "ops")}
+	for _, home := range homes {
+		require.NoError(t, os.MkdirAll(filepath.Join(home, ".config", "bam", "presets"), 0o700))
 	}
+	h.env.Glob = func(string) ([]string, error) { return homes, nil }
 	assert.Equal(t, 0, h.run("preset", "list"))
 	assert.Contains(t, h.stderr.String(), "BAM_PRESETS")
 }
@@ -323,7 +326,7 @@ func TestTargetSyncAddsThenUpToDate(t *testing.T) {
 
 func TestPresetSyncKeepsALeanPresetLean(t *testing.T) {
 	h := newHarness(t)
-	path := filepath.Join(h.home, "bam", "presets", "proj.yaml")
+	path := filepath.Join(h.home, ".config", "bam", "presets", "proj.yaml")
 	assert.Equal(t, 0, h.run("preset", "add", "lean", "--plan", "PROJ-PROV"))
 	before, err := os.ReadFile(path)
 	require.NoError(t, err)
@@ -407,7 +410,7 @@ repos:
       prov-mine:
         plan: PROJ-PROV
 `), 0o644))
-	presets := filepath.Join(h.home, "bam", "presets.yaml")
+	presets := filepath.Join(h.home, ".config", "bam", "presets.yaml")
 
 	assert.Equal(t, 0, h.run("preset", "migrate", "--dry-run"))
 	assert.Contains(t, h.stdout.String(), "would move  pkg-a")
@@ -437,7 +440,7 @@ func TestPresetMigrateJSONAndSkips(t *testing.T) {
 	h := newHarness(t)
 	require.NoError(t, os.MkdirAll(filepath.Dir(h.env.Paths.MachineConfig), 0o755))
 	require.NoError(t, os.WriteFile(h.env.Paths.MachineConfig, []byte("version: 1\ntargets:\n  pkg-a:\n    plan: PROJ-BUILD\n"), 0o644))
-	presets := filepath.Join(h.home, "bam", "presets.yaml")
+	presets := filepath.Join(h.home, ".config", "bam", "presets.yaml")
 	require.NoError(t, os.MkdirAll(filepath.Dir(presets), 0o755))
 	require.NoError(t, os.WriteFile(presets, []byte("presets:\n  pkg-a:\n    plan: PROJ-PROV\n"), 0o600))
 
@@ -455,7 +458,7 @@ func TestPresetMigrateJSONAndSkips(t *testing.T) {
 
 func TestPresetListAndSyncUseThePresetsDirectory(t *testing.T) {
 	h := newHarness(t)
-	dir := filepath.Join(h.home, "bam", "presets")
+	dir := filepath.Join(h.home, ".config", "bam", "presets")
 	path := filepath.Join(dir, "proj.yaml")
 	require.NoError(t, os.MkdirAll(dir, 0o700))
 	require.NoError(t, os.WriteFile(path, []byte(`# PROJ presets
@@ -658,7 +661,7 @@ func TestPresetAddFromBranchKeyUsesShortName(t *testing.T) {
 		Key: "PROJ-PROV12", Name: "Example Project - Provision lab - develop", ShortName: "develop", PlanKey: "PROJ-PROV",
 	}}
 	require.Equal(t, 0, h.run("preset", "add", "dev", "--plan", "PROJ-PROV12"), h.stderr.String())
-	data, err := os.ReadFile(filepath.Join(h.home, "bam", "presets", "proj.yaml"))
+	data, err := os.ReadFile(filepath.Join(h.home, ".config", "bam", "presets", "proj.yaml"))
 	require.NoError(t, err)
 	assert.Contains(t, string(data), "plan: PROJ-PROV\n")
 	assert.Contains(t, string(data), `branch: "develop"`)
@@ -717,7 +720,7 @@ func TestPresetAddFromLeavesBuildGlobalsOutUnlessAsked(t *testing.T) {
 // spelling, and read back as the same name.
 func TestPresetAddAcceptsAnyName(t *testing.T) {
 	h := newHarness(t)
-	path := filepath.Join(h.home, "bam", "presets", "proj.yaml")
+	path := filepath.Join(h.home, ".config", "bam", "presets", "proj.yaml")
 	names := []string{"Deploy QA", "qa.eu", "2nd deploy", "2024", "yes", "Ünï: prod #1", "PROJ-BUILD", "null", "NULL"}
 	for _, name := range names {
 		require.Equal(t, 0, h.run("preset", "add", name, "--plan", "PROJ-PROV"), name+": "+h.stderr.String())

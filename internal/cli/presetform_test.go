@@ -38,7 +38,9 @@ func recentProv(h *harness) {
 	h.fake.BuildVars["PROJ-PROV12-9"] = map[string]string{"cluster_type": "k8s", "cluster_name": "beta"}
 }
 
-func provFile(h *harness) string { return filepath.Join(h.home, "bam", "presets", "proj.yaml") }
+func provFile(h *harness) string {
+	return filepath.Join(h.home, ".config", "bam", "presets", "proj.yaml")
+}
 
 // On a terminal the values chosen in the form are what the file holds, and
 // the recent-values box, whose values were in the form, is not printed.

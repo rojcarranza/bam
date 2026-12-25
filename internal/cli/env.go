@@ -29,6 +29,7 @@ type Backend interface {
 
 // Paths are bam's files outside the repository.
 type Paths struct {
+	ConfigDir     string // bam's config directory, with the presets
 	MachineConfig string
 	Credentials   string
 	Capabilities  string
@@ -85,8 +86,8 @@ type Env struct {
 	Ask        func(ctx context.Context, in io.Reader, out io.Writer, prompt, initial string) (string, error)
 	EditPreset func(ctx context.Context, in io.Reader, out io.Writer, form app.PresetForm, load func(context.Context) []app.RecentVar) (app.PresetForm, error)
 	GOOS       string
-	// Glob is filepath.Glob; nil matches nothing. It finds the Windows
-	// presets file from WSL.
+	// Glob is filepath.Glob; nil matches nothing. It finds the Windows homes
+	// from WSL.
 	Glob func(pattern string) ([]string, error)
 	// WindowsHome returns the Windows home as a WSL path. It is asked only in
 	// WSL, when bam creates the presets file.
@@ -132,6 +133,7 @@ func SystemEnv() Env {
 		Glob:        filepath.Glob,
 		WindowsHome: wslWindowsHome,
 		Paths: Paths{
+			ConfigDir:       dirs.Config,
 			MachineConfig:   machine,
 			Credentials:     filepath.Join(dirs.Config, "credentials.yaml"),
 			Capabilities:    filepath.Join(dirs.Cache, "capabilities.json"),

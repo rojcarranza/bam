@@ -28,7 +28,7 @@ func pinnedPreset(t *testing.T, h *harness) string {
 // Only y or yes removes it.
 func TestPresetRmAsksOnATerminal(t *testing.T) {
 	h := newHarness(t)
-	personal := filepath.Join(h.home, "bam", "presets", "mine.yaml")
+	personal := filepath.Join(h.home, ".config", "bam", "presets", "mine.yaml")
 	require.Equal(t, 0, h.run("preset", "add", "build", "--plan", "PROJ-BUILD", "--file", "mine"), h.stderr.String())
 	h.stderr.Reset()
 	h.tty = true

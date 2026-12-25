@@ -332,7 +332,8 @@ func TestMovePresetsStaysOutOf(t *testing.T) {
 }
 
 // Issue #121: several shells or a set run can start bam at the same moment
-// after an upgrade; together they move each path once and report no trouble.
+// after an upgrade. Together they lose no preset; on Linux and macOS they also
+// move each path once and report no trouble.
 func TestMovePresetsFromSeveralProcessesAtOnce(t *testing.T) {
 	for range 25 {
 		home := t.TempDir()
@@ -346,15 +347,24 @@ func TestMovePresetsFromSeveralProcessesAtOnce(t *testing.T) {
 			wg.Go(func() { results[i], errs[i] = MovePresets(l) })
 		}
 		wg.Wait()
-		moved := map[string]int{}
-		for i := range results {
-			require.NoError(t, errs[i])
-			for _, m := range results[i] {
-				require.Empty(t, m.Left)
-				moved[filepath.Base(m.From)]++
+		// Windows renames no file that another process reads. There a process
+		// may say so, or repeat a notice, and the next run moves the rest.
+		if runtime.GOOS != "windows" {
+			moved := map[string]int{}
+			for i := range results {
+				require.NoError(t, errs[i])
+				for _, m := range results[i] {
+					require.Empty(t, m.Left)
+					moved[filepath.Base(m.From)]++
+				}
 			}
+			assert.Equal(t, map[string]int{"presets": 1, "presets.yaml": 1}, moved)
 		}
-		assert.Equal(t, map[string]int{"presets": 1, "presets.yaml": 1}, moved)
+		next, err := MovePresets(l)
+		require.NoError(t, err)
+		for _, m := range next {
+			require.Empty(t, m.Left)
+		}
 		assert.Equal(t, map[string]string{"smoke": "OPS-SMOKE", "deploy-qa": "PROJ-DEPLOY"}, plansRead(t, l))
 	}
 }

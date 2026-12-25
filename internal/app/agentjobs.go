@@ -97,11 +97,11 @@ func (s *AgentJobStore) Load(origin string, now time.Time) map[string]agentJobs 
 	return out
 }
 
-// Save writes what origin's agents said. A write error is dropped; the
-// cache is only lost.
-func (s *AgentJobStore) Save(origin string, agents map[string]agentJobs) {
+// Save writes what origin's agents said, keeping what another bam saved. A
+// write error is dropped; the cache is only lost.
+func (s *AgentJobStore) Save(origin string, agents map[string]agentJobs, now time.Time) {
 	_ = filelock.Do(cacheWait, func() error {
-		s.save(origin, s.withOthers(origin, agents))
+		s.save(origin, s.withOthers(origin, agents, now))
 		return nil
 	}, s.path(origin))
 }
@@ -109,14 +109,8 @@ func (s *AgentJobStore) Save(origin string, agents map[string]agentJobs) {
 // withOthers is agents with the lists another bam saved: of an agent both
 // name, the one read later, and an agent only the file names while its list
 // is still fresh.
-func (s *AgentJobStore) withOthers(origin string, agents map[string]agentJobs) map[string]agentJobs {
-	var newest time.Time
-	for _, a := range agents {
-		if a.Read.After(newest) {
-			newest = a.Read
-		}
-	}
-	out := s.Load(origin, newest)
+func (s *AgentJobStore) withOthers(origin string, agents map[string]agentJobs, now time.Time) map[string]agentJobs {
+	out := s.Load(origin, now)
 	for name, a := range agents {
 		if saved, ok := out[name]; !ok || !saved.Read.After(a.Read) {
 			out[name] = a

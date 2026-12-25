@@ -237,8 +237,8 @@ func (r *runtime) connectServer(server config.ResolvedServer) (*app.Service, Bac
 		Token:   token,
 		Logger:  r.logger(),
 		Caps:    caps,
-		SaveCaps: func(c bamboo.Capabilities) {
-			_ = bamboo.SaveCapabilities(r.env.Paths.Capabilities, origin, c)
+		SaveCaps: func(change func(*bamboo.Capabilities)) {
+			_ = bamboo.UpdateCapabilities(r.env.Paths.Capabilities, origin, change)
 		},
 	})
 	if err != nil {

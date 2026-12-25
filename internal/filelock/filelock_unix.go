@@ -36,6 +36,16 @@ func release(f *os.File, path string) {
 	_ = f.Close()
 }
 
-func transient(error) bool { return false }
+// Transient reports a refusal worth trying again, which only Windows gives.
+func Transient(error) bool { return false }
 
-func readOnly(err error) bool { return errors.Is(err, syscall.EROFS) }
+// unlockable is a read-only file system, or one without flock, such as an NFS
+// mount with no lock service.
+func unlockable(err error) bool {
+	for _, is := range []error{syscall.EROFS, syscall.ENOLCK, syscall.ENOTSUP, syscall.EOPNOTSUPP, syscall.ENOSYS} {
+		if errors.Is(err, is) {
+			return true
+		}
+	}
+	return false
+}

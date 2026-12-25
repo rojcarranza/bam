@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -22,4 +23,26 @@ func TestCapabilitiesSavedByTwoBamsBothStay(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, all, 2)
 	}
+}
+
+// Intent: the same for two bams on one server, which each hold the entry they
+// read when they connected.
+func TestWhatTwoBamsLearnAboutOneServerAllStays(t *testing.T) {
+	p, origin := filepath.Join(t.TempDir(), "capabilities.json"), "https://bamboo.example.com"
+	known := Capabilities{Version: "9.6.4", CheckedAt: time.Now()}
+	require.NoError(t, SaveCapabilities(p, origin, known))
+	bam := func() *Client {
+		c, err := New(Options{BaseURL: origin, Token: "t", Caps: known,
+			SaveCaps: func(change func(*Capabilities)) { require.NoError(t, UpdateCapabilities(p, origin, change)) }})
+		require.NoError(t, err)
+		return c
+	}
+	a, b := bam(), bam()
+	a.learn(t.Context(), func(c *Capabilities) { c.Rerun = "no" })
+	b.learn(t.Context(), func(c *Capabilities) { c.Stop = "yes" })
+
+	got, err := LoadCapabilities(p, origin)
+	require.NoError(t, err)
+	require.Equal(t, "no", got.Rerun)
+	require.Equal(t, "yes", got.Stop)
 }

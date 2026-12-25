@@ -13,7 +13,8 @@ linters:
       # atomicfile is allowed in config, credential, provider/bamboo, app and
       # usage, which import it for their state, cache, config, token and tally
       # files. filelock is allowed in the same packages, which hold its locks
-      # while they change those files. usage is imported by cli alone.
+      # while they change those files, and in atomicfile, which retries the
+      # refusals filelock names. usage is imported by cli alone.
       rules:
         atomicfile:
           files:
@@ -21,8 +22,6 @@ linters:
             - "**/internal/atomicfile/**"
           list-mode: lax
           deny:
-            - pkg: "github.com/rojcarranza/bam/internal/filelock"
-              desc: "atomicfile may not import filelock"
             - pkg: "github.com/rojcarranza/bam/internal/errs"
               desc: "atomicfile may not import errs"
             - pkg: "github.com/rojcarranza/bam/internal/config"

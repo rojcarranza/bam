@@ -123,8 +123,9 @@ type SetStore struct {
 	Dir  string
 	Host func() (string, error)
 	PID  func() int
-	// Alive says whether a process on this computer runs; nil counts every
-	// process as alive, so no lock is ever taken for stale.
+	// Alive says whether a process on this computer runs. It is asked only
+	// about a lock an older release left; nil counts every process as alive,
+	// so no such lock is taken for stale.
 	Alive func(pid int) bool
 }
 
@@ -288,8 +289,17 @@ func (s *SetStore) remove(id string) error {
 // TrainLockName names the lock of one repository's train, so that trains of
 // the same name in two repositories run independently.
 func TrainLockName(repo, set string) string {
-	sum := sha256.Sum256([]byte(repo))
+	sum := sha256.Sum256([]byte(repoFolder(repo)))
 	return set + "." + hex.EncodeToString(sum[:6])
+}
+
+// repoFolder is the folder repo names, links resolved: a shell that entered
+// through a link passes the link's path, and it is still one repository.
+func repoFolder(repo string) string {
+	if dir, err := filepath.EvalSymlinks(repo); err == nil {
+		return dir
+	}
+	return repo
 }
 
 func (s *SetStore) lockPath(name string) string { return filepath.Join(s.Dir, name+".lock") }
@@ -415,20 +425,30 @@ func (s *SetStore) lockTrain(repo, set string, force bool, now time.Time) (*SetL
 	if err != nil {
 		return nil, err
 	}
-	if p, held, ok := s.olderHolder(repo, set); ok {
+	for {
+		p, held, ok := s.olderHolder(repo, set)
+		if !ok {
+			return l, nil
+		}
 		if !force {
 			l.Release()
 			return nil, inProgress(p, held, "pass --force if that process is gone")
 		}
-		_ = os.Remove(p)
+		if err := os.Remove(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			l.Release()
+			return nil, err
+		}
 	}
-	return l, nil
 }
 
 // olderHolder finds a run of repo's train that an older release holds.
 func (s *SetStore) olderHolder(repo, set string) (string, lockInfo, bool) {
-	recs, _ := s.History(repo, set)
+	recs, _ := s.all()
+	folder := repoFolder(repo)
 	for _, r := range recs {
+		if r.Set != set || repoFolder(r.Repo) != folder {
+			continue
+		}
 		p := s.lockPath(r.ID)
 		held, err := readLockInfo(p)
 		if err != nil || held.OSLock {

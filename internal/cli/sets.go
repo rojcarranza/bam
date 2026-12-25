@@ -221,7 +221,10 @@ func newSetStatusCmd(r *runtime) *cobra.Command {
 			if rec.Origin != svc.Origin {
 				fmt.Fprintf(r.env.Stderr, "note: build states not read: the run was on %s, not %s\n", rec.Origin, svc.Origin)
 			}
-			return r.show(view.SetRecordJSON(rec, builds), func(o view.Out) error { return view.SetStatusView(o, rec, builds, svc.CannotRestart(cmd.Context())) })
+			// The run's own server says whether it restarts builds, not the one asked.
+			caps, _ := bamboo.LoadCapabilities(r.env.Paths.Capabilities, rec.Origin)
+			noRerun := caps.CannotRestart(r.env.Clock.Now())
+			return r.show(view.SetRecordJSON(rec, builds), func(o view.Out) error { return view.SetStatusView(o, rec, builds, noRerun) })
 		}),
 	}
 }

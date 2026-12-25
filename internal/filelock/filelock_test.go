@@ -2,6 +2,7 @@ package filelock
 
 import (
 	"bufio"
+	"errors"
 	"io"
 	"os"
 	"os/exec"
@@ -9,7 +10,9 @@ import (
 	"runtime"
 	"strconv"
 	"sync"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -67,12 +70,13 @@ func TestATakerTakesTheFileThatIsThereNow(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "release.lock")
 	holder, err := Acquire(path, 0)
 	require.NoError(t, err)
-	opened = func() { holder.Release() }
-	t.Cleanup(func() { opened = func() {} })
+	opened = func() error { holder.Release(); return nil }
+	restore := opened
+	t.Cleanup(func() { opened = restore })
 	l, err := Acquire(path, Wait)
 	require.NoError(t, err)
 	defer l.Release()
-	opened = func() {}
+	opened = restore
 
 	require.True(t, l.Current(), "the path names the locked file")
 	_, err = Acquire(path, 0)
@@ -112,5 +116,43 @@ func TestDoRunsWhereTheFolderRefusesTheLockFile(t *testing.T) {
 	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
 	ran := false
 	require.NoError(t, Do(Wait, func() error { ran = true; return nil }, filepath.Join(dir, "presets.yaml")))
+	require.True(t, ran)
+}
+
+// Intent: at most one bam holds a lock: a refusal that passes, after a long
+// wait for a busy lock, is waited out and never read as a folder to write in
+// without it.
+func TestAPassingRefusalAfterABusyWaitIsWaitedOut(t *testing.T) {
+	restore, was, is := opened, refused, passing
+	t.Cleanup(func() { opened, refused, passing = restore, was, is })
+	refused = 20 * time.Millisecond
+	errPassing := errors.New("the file is open elsewhere")
+	passing = func(err error) bool { return errors.Is(err, errPassing) }
+	start, answered := time.Now(), false
+	opened = func() error {
+		switch {
+		case time.Since(start) < 2*refused:
+			return ErrBusy
+		case !answered:
+			answered = true
+			return errPassing
+		}
+		return nil
+	}
+	l, err := Acquire(filepath.Join(t.TempDir(), "release.lock"), Wait)
+	require.NoError(t, err)
+	l.Release()
+}
+
+// Intent: a save still works on a file system that has no such lock.
+func TestDoRunsWhereTheFileSystemHasNoLocks(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows answers with other errors")
+	}
+	restore := opened
+	t.Cleanup(func() { opened = restore })
+	opened = func() error { return syscall.ENOLCK }
+	ran := false
+	require.NoError(t, Do(Wait, func() error { ran = true; return nil }, filepath.Join(t.TempDir(), "config.yaml")))
 	require.True(t, ran)
 }

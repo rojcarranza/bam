@@ -147,7 +147,8 @@ func (s *Service) jobListsLocked(ctx context.Context, agents []provider.Agent, n
 			}
 			maps.DeleteFunc(c.jobs, func(name string, _ agentJobs) bool { return !listed[name] })
 			if s.AgentJobs != nil {
-				s.AgentJobs.Save(s.Origin, c.jobs)
+				// Another bam may have saved since now was read.
+				s.AgentJobs.Save(s.Origin, c.jobs, s.Clock.Now())
 			}
 			c.jobsOK, c.jobsWait = true, whyTTL
 		case errors.Is(err, errs.ErrUnsupported):

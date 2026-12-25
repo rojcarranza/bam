@@ -35,10 +35,13 @@ func release(f *os.File, path string) {
 	_ = os.Remove(path)
 }
 
-// transient is the refusal Windows gives for a file that is just being
-// removed, or that a virus scanner holds.
-func transient(err error) bool {
+// Transient is the refusal Windows gives for a file that another process has
+// open or is just removing, such as one a virus scanner reads.
+func Transient(err error) bool {
 	return errors.Is(err, windows.ERROR_ACCESS_DENIED) || errors.Is(err, windows.ERROR_SHARING_VIOLATION)
 }
 
-func readOnly(error) bool { return false }
+// unlockable is a file system without LockFileEx, such as some network shares.
+func unlockable(err error) bool {
+	return errors.Is(err, windows.ERROR_NOT_SUPPORTED) || errors.Is(err, windows.ERROR_INVALID_FUNCTION)
+}

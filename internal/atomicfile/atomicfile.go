@@ -6,7 +6,14 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"time"
+
+	"github.com/rojcarranza/bam/internal/filelock"
 )
+
+// readerWait is how long Write waits for a reader to close the file it
+// replaces.
+const readerWait = 2 * time.Second
 
 // Write replaces path with data, readable with perm. It creates the parent
 // directory (0700) when missing, writes a uniquely named temporary file next
@@ -30,7 +37,20 @@ func Write(path string, data []byte, perm fs.FileMode) error {
 		err = os.Chmod(tmp.Name(), perm)
 	}
 	if err == nil {
-		err = os.Rename(tmp.Name(), path)
+		err = replace(tmp.Name(), path)
 	}
 	return err
+}
+
+// replace renames from over to. Windows refuses that while any process has to
+// open, also one that only reads it, so it tries again.
+func replace(from, to string) error {
+	start := time.Now()
+	for {
+		err := os.Rename(from, to)
+		if err == nil || !filelock.Transient(err) || time.Since(start) > readerWait {
+			return err
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
 }

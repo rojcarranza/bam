@@ -26,12 +26,14 @@ const maxAttempts = 3
 
 // Options configures a Client. Zero values get sensible defaults.
 type Options struct {
-	BaseURL  string
-	Token    string
-	HTTP     *http.Client
-	Logger   *slog.Logger
-	Caps     Capabilities       // cached capabilities for this server
-	SaveCaps func(Capabilities) // called when a capability is learned
+	BaseURL string
+	Token   string
+	HTTP    *http.Client
+	Logger  *slog.Logger
+	Caps    Capabilities // cached capabilities for this server
+	// SaveCaps is called when a capability is learned, with the change to
+	// make to the saved entry.
+	SaveCaps func(change func(saved *Capabilities))
 	Now      func() time.Time
 	Sleep    func(ctx context.Context, d time.Duration) error
 }
@@ -44,7 +46,7 @@ type Client struct {
 	log      *slog.Logger
 	now      func() time.Time
 	sleep    func(ctx context.Context, d time.Duration) error
-	saveCaps func(Capabilities)
+	saveCaps func(func(*Capabilities))
 
 	mu             sync.Mutex
 	caps           Capabilities
@@ -87,7 +89,7 @@ func New(o Options) (*Client, error) {
 		}
 	}
 	if c.saveCaps == nil {
-		c.saveCaps = func(Capabilities) {}
+		c.saveCaps = func(func(*Capabilities)) {}
 	}
 	return c, nil
 }

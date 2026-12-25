@@ -23,9 +23,11 @@ const Wait = 5 * time.Second
 
 const retry = 5 * time.Millisecond
 
-// refused bounds the retries of a transient refusal, which Windows also gives
-// for a folder that will never allow the file.
-const refused = time.Second
+// refused is how long a transient refusal may repeat before it counts as a
+// real one: Windows also answers so for a folder that never allows the file.
+// It is under every wait bam uses to write, so such a folder is told apart
+// from a busy lock.
+var refused = 500 * time.Millisecond
 
 // ErrBusy means another holder has the lock.
 var ErrBusy = errors.New("another bam process holds the lock")
@@ -48,11 +50,26 @@ func Acquire(path string, wait time.Duration) (*Lock, error) {
 		return nil, err
 	}
 	start := time.Now()
+	var refusing time.Time // since when every answer was a transient refusal
+	others := false        // whether any answer was something else
 	for {
 		l, err := try(path)
-		spent := time.Since(start)
-		if err == nil || !retryable(err) || spent > wait || (transient(err) && spent > refused) {
+		if err == nil || !retryable(err) {
 			return l, err
+		}
+		switch {
+		case !passing(err):
+			refusing, others = time.Time{}, true
+		case refusing.IsZero():
+			refusing = time.Now()
+		case time.Since(refusing) > refused:
+			return nil, err
+		}
+		if time.Since(start) > wait {
+			if others && passing(err) {
+				err = ErrBusy // not a folder to write in without the lock
+			}
+			return nil, err
 		}
 		time.Sleep(retry)
 	}
@@ -65,8 +82,11 @@ func try(path string) (*Lock, error) {
 	if err != nil {
 		return nil, err
 	}
-	opened()
-	if err := lockFile(f, true); err != nil {
+	err = opened()
+	if err == nil {
+		err = lockFile(f, true)
+	}
+	if err != nil {
 		_ = f.Close()
 		return nil, err
 	}
@@ -78,13 +98,17 @@ func try(path string) (*Lock, error) {
 }
 
 // opened runs between opening the lock file and locking it, where another
-// holder can remove it; a test releases one there.
-var opened = func() {}
+// holder can remove it; a test releases one there, or answers as the system
+// would.
+var opened = func() error { return nil }
+
+// passing is Transient, which a test replaces to have refusals on every system.
+var passing = Transient
 
 var errGone = errors.New("the lock file was removed while being taken")
 
 func retryable(err error) bool {
-	return errors.Is(err, ErrBusy) || errors.Is(err, errGone) || transient(err)
+	return errors.Is(err, ErrBusy) || errors.Is(err, errGone) || passing(err)
 }
 
 // still reports whether path names the open file f.
@@ -152,13 +176,14 @@ func (l *Lock) Close() {
 // reads and then writes is not changed by another bam in between. The locks
 // are taken in one order, so two callers never wait for each other. Where the
 // folder refuses the lock file, fn runs without it: nothing can be written
-// there, and fn's own write says so.
+// there, and fn's own write says so. So does a file system that has no such
+// lock, where a save must still work.
 func Do(wait time.Duration, fn func() error, paths ...string) error {
 	paths = slices.Compact(slices.Sorted(slices.Values(paths)))
 	for _, p := range paths {
 		l, err := Acquire(Beside(p), wait)
 		switch {
-		case errors.Is(err, fs.ErrPermission) || readOnly(err):
+		case errors.Is(err, fs.ErrPermission) || unlockable(err):
 			continue
 		case err != nil:
 			return &Error{Path: p, Err: err}

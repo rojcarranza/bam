@@ -77,14 +77,22 @@ func (c Capabilities) CannotStop(now time.Time) bool {
 
 // SaveCapabilities writes the capabilities of origin into path, keeping other origins.
 func SaveCapabilities(path, origin string, c Capabilities) error {
-	return filelock.Do(filelock.Wait, func() error { return saveCapabilities(path, origin, c) }, path)
+	return UpdateCapabilities(path, origin, func(saved *Capabilities) { *saved = c })
 }
 
-func saveCapabilities(path, origin string, c Capabilities) error {
+// UpdateCapabilities changes the saved capabilities of origin, read and
+// written in one step.
+func UpdateCapabilities(path, origin string, change func(saved *Capabilities)) error {
+	return filelock.Do(filelock.Wait, func() error { return updateCapabilities(path, origin, change) }, path)
+}
+
+func updateCapabilities(path, origin string, change func(saved *Capabilities)) error {
 	all, err := readCapsFile(path)
 	if err != nil {
 		all = map[string]Capabilities{} // a corrupt cache is rebuilt, not fatal
 	}
+	c := all[origin]
+	change(&c)
 	all[origin] = c
 	data, err := json.MarshalIndent(all, "", "  ")
 	if err != nil {
@@ -152,15 +160,27 @@ func (c *Client) learn(ctx context.Context, set func(*Capabilities)) {
 			version = info.Version
 		}
 	}
-	c.mu.Lock()
-	set(&c.caps)
-	if version != "" {
-		c.caps.Version = version
+	now := c.now()
+	apply := func(caps *Capabilities) {
+		set(caps)
+		if version != "" {
+			caps.Version = version
+		}
+		caps.CheckedAt = now
 	}
-	c.caps.CheckedAt = c.now()
+	c.mu.Lock()
+	apply(&c.caps)
 	snapshot := c.caps
 	c.mu.Unlock()
-	c.saveCaps(snapshot)
+	c.saveCaps(func(saved *Capabilities) {
+		// What another bam saved stays, unless it is too old to trust or was
+		// learned from another version of the server.
+		if now.Sub(saved.CheckedAt) > capsMaxAge || snapshot.Version != "" && saved.Version != snapshot.Version {
+			*saved = snapshot
+			return
+		}
+		apply(saved)
+	})
 }
 
 // isUnsupportedStatus reports statuses that mean "this endpoint does not exist here".

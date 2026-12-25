@@ -73,6 +73,22 @@ func TestPruneLeavesAnotherRepositorysRuns(t *testing.T) {
 	require.True(t, ok, "app-a's interrupted run is still there to resume")
 }
 
+// Intent: at most one bam holds a train, also one started through a link to
+// the repository.
+func TestATrainStartedThroughALinkIsTheSameTrain(t *testing.T) {
+	repo, link := t.TempDir(), filepath.Join(t.TempDir(), "app")
+	if err := os.Symlink(repo, link); err != nil {
+		t.Skip("this account makes no symbolic links")
+	}
+	s := &SetStore{Dir: t.TempDir(), Host: func() (string, error) { return "laptop", nil }, PID: func() int { return 1 }}
+	at := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	_, held, err := s.lockRun(repo, "release", NewSetID("release", at), false, at)
+	require.NoError(t, err)
+	defer held.Release()
+	_, _, err = s.lockRun(link, "release", NewSetID("release", at.Add(time.Minute)), false, at)
+	require.Equal(t, errs.KindUsage, errs.KindOf(err))
+}
+
 // Intent: a train lock is named by repository and set.
 func TestATrainOfAnotherRepositoryRuns(t *testing.T) {
 	a := setService(t, trainBamboo(nil))
@@ -138,10 +154,16 @@ func TestTreesSavedByTwoBamsBothStay(t *testing.T) {
 // Intent: the same for the agent job lists.
 func TestAgentJobListsSavedByTwoBamsBothStay(t *testing.T) {
 	s, now := &AgentJobStore{Dir: t.TempDir()}, time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
-	s.Save("https://bamboo.example.com", map[string]agentJobs{"agent-1": {Read: now, Jobs: []string{"PROJ-BUILD-JOB1"}}})
-	s.Save("https://bamboo.example.com", map[string]agentJobs{"agent-2": {Read: now, Jobs: []string{"PROJ-PROV-JOB1"}}})
-	got := s.Load("https://bamboo.example.com", now)
+	later, saved := now.Add(time.Minute), now.Add(2*time.Minute)
+	s.Save("https://bamboo.example.com", map[string]agentJobs{
+		"agent-1": {Read: later, Jobs: []string{"PROJ-BUILD-JOB1"}},
+		"agent-2": {Read: later, Jobs: []string{"PROJ-PROV-JOB1"}},
+	}, saved)
+	// This one asked about agent-1 before the other did, and saves after it.
+	s.Save("https://bamboo.example.com", map[string]agentJobs{"agent-1": {Read: now, Jobs: []string{"PROJ-BUILD-JOB2"}}}, saved)
+	got := s.Load("https://bamboo.example.com", saved)
 	require.Len(t, got, 2)
+	require.Equal(t, []string{"PROJ-BUILD-JOB1"}, got["agent-1"].Jobs, "the later read stays")
 }
 
 // Intent: the same for which agent ran each job.
@@ -237,4 +259,22 @@ func TestAgentNamesAnotherBamSavedMeanwhileStay(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, seen, "team-a-agent-9")
 	require.Contains(t, seen, "team-a-agent-0")
+}
+
+// Intent: --force is one way out of every lock an older release left on a
+// train.
+func TestForceFreesEveryLockAnOlderReleaseLeft(t *testing.T) {
+	s := &SetStore{Dir: t.TempDir(), Host: func() (string, error) { return "laptop", nil }, PID: func() int { return 1 }}
+	at := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	for i := range 2 {
+		started := at.Add(time.Duration(i) * time.Minute)
+		id := NewSetID("release", started)
+		require.NoError(t, s.Save(SetRecord{Version: 1, ID: id, Set: "release", Repo: "/src/app", Status: SetRunning, StartedAt: started}))
+		require.NoError(t, os.WriteFile(filepath.Join(s.Dir, id+".lock"), []byte(`{"pid":9,"host":"laptop"}`), 0o600))
+	}
+	_, l, err := s.lockRun("/src/app", "release", NewSetID("release", at.Add(time.Hour)), true, at)
+	require.NoError(t, err)
+	l.Release()
+	st, _ := s.LockOfTrain("/src/app", "release")
+	require.Equal(t, LockFree, st)
 }

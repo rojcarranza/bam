@@ -149,6 +149,9 @@ func (f *presetAddFlags) target(r *runtime, d config.TargetDraft) (string, []str
 	return path, []string{"presets"}, nil
 }
 
+// envSet reports whether the shell bam runs in sets name to something.
+func (r *runtime) envSet(name string) bool { return r.env.Getenv(name) != "" }
+
 // fillForm opens the form of d's variables and returns d with the values the
 // person chose. It writes nothing.
 func (f *presetAddFlags) fillForm(r *runtime, cmd *cobra.Command, svc *app.Service, d config.TargetDraft) (config.TargetDraft, error) {
@@ -164,8 +167,9 @@ func (f *presetAddFlags) fillForm(r *runtime, cmd *cobra.Command, svc *app.Servi
 	ctx := cmd.Context()
 	form := app.NewPresetForm(d, svc.PlanDefaults(ctx, d))
 	form.Path = path
+	form.EnvSet = r.envSet
 	edited, err := r.env.EditPreset(ctx, r.env.Stdin, r.env.Stdout, form, func(ctx context.Context) []app.RecentVar {
-		return svc.RecentValues(ctx, d)
+		return svc.RecentChoices(ctx, d)
 	})
 	if err != nil {
 		return d, askedCanceled(r, err)

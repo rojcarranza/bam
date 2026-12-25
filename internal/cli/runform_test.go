@@ -97,6 +97,7 @@ func TestRunPlanPicksPlanAndBranchFromLists(t *testing.T) {
 	assert.Equal(t, []string{"run which plan?", "which branch of PROJ-PROV?"}, prompts)
 	assert.Equal(t, "PROJ-PROV", (*offered)[0].Plan)
 	assert.Equal(t, "develop", (*offered)[0].Branch)
+	assert.Equal(t, []string{"", "beta"}, (*offered)[0].Rows[0].Choices, "docs/presets.md: arrows offer the last builds' values, also one they all ran with")
 	assert.Contains(t, h.stdout.String(), "bam run PROJ-PROV --branch develop")
 }
 

@@ -302,24 +302,30 @@ func repoNames(b provider.Build) []string {
 	return out
 }
 
-// RecentLimit is how many of the newest builds RecentValues reads, and
+// RecentLimit is how many of the newest builds RecentChoices reads, and
 // RecentShown how many values it keeps per variable.
 const (
 	RecentLimit = 10
 	RecentShown = 3
 )
 
-// RecentVar is a variable that ran with more than one value lately.
+// RecentVar is a variable and the values recent builds ran with.
 type RecentVar struct {
 	Name   string
 	Values []string // newest first, at most RecentShown
 }
 
-// RecentValues returns, for each variable of d that the last RecentLimit
-// builds of its plan ran with more than one value, up to RecentShown of those
-// values, newest first. Secrets are never listed. A build whose variables
-// cannot be read is skipped; a server that cannot read them gives nothing.
+// RecentValues is RecentChoices without the variables that kept one value: a
+// printed list helps only where recent builds differ.
 func (s *Service) RecentValues(ctx context.Context, d config.TargetDraft) []RecentVar {
+	return slices.DeleteFunc(s.RecentChoices(ctx, d), func(v RecentVar) bool { return len(v.Values) < 2 })
+}
+
+// RecentChoices returns, for each variable of d, up to RecentShown values the
+// last RecentLimit builds of its plan ran with, newest first. Secrets are
+// never listed. A build whose variables cannot be read is skipped; a server
+// that cannot read them gives nothing.
+func (s *Service) RecentChoices(ctx context.Context, d config.TargetDraft) []RecentVar {
 	if d.BuildPlan == "" || len(d.Vars) == 0 {
 		return nil
 	}
@@ -348,7 +354,7 @@ func (s *Service) RecentValues(ctx context.Context, d config.TargetDraft) []Rece
 	var out []RecentVar
 	for _, v := range d.Vars {
 		vals := seen[v.Name]
-		if isSecretDraft(v) || len(vals) < 2 {
+		if isSecretDraft(v) || len(vals) == 0 {
 			continue
 		}
 		out = append(out, RecentVar{Name: v.Name, Values: vals[:min(len(vals), RecentShown)]})

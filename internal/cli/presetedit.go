@@ -550,6 +550,7 @@ func (f *presetEditFlags) fillForm(r *runtime, cmd *cobra.Command, cfg *config.C
 	}
 	form := app.NewPresetEditForm(t, planVars)
 	form.Path = path
+	form.EnvSet = r.envSet
 	form.TakenNames, form.TakenElsewhere = takenNames(cfg, scope)
 	form.RenameBlocked = formText(renameBlocked(cfg, t, scope))
 	if svc != nil {

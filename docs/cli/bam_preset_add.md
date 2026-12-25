@@ -19,11 +19,11 @@ the build ran with, which Bamboo fills with every global.
 values into the new preset, matched by name to the variables --plan declares; --plan is still
 required, and branch and repositories come from it. Bamboo never returns a secret's value, so a
 secret keeps the plan's own treatment. Variables only the source has are left out and listed.
-On a terminal, add first opens a form with one row per variable: type a value, step through
-the plan default and up to three values the last 10 builds ran with with the left and right
-arrows, ctrl-s writes the file, esc writes nothing. With no name, or no --plan, it asks for
-them first. With a pipe, --no-tui, --json or --print there is no form: add writes the plan's
-values and prints a box, in the terminal only, with those recent values for each variable that varied.
+On a terminal, add asks for a missing name or --plan, then opens a form with one row per variable.
+Type a value, or step with ←→ through the plan default and up to three values of the last 10 builds.
+ctrl-s writes the file, esc writes nothing, and a secret's row takes only a variable name your shell sets.
+With a pipe, --no-tui, --json or --print there is no form: add writes the plan's values and prints a
+box, in the terminal only, with those recent values for each variable that varied.
 
 ```
 bam preset add <name> --plan KEY [flags]

@@ -267,6 +267,13 @@ func (m presetFormModel) editKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, tea.Quit
 	case tea.KeyEnter:
 		text := m.input.Value()
+		if r := m.row(); r != nil && r.Secret && !m.adding && !m.options {
+			if err := m.form.CheckSecretName(*r, text); err != nil {
+				m.err = err.Error()
+				m.input.SetValue("") // it may be a secret, so it leaves the screen
+				return m, nil
+			}
+		}
 		before := m.branchValue()
 		switch r, fl := m.row(), m.field(); {
 		case m.adding:
@@ -281,9 +288,6 @@ func (m presetFormModel) editKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			r.Choices = optionChoices(*r)
 		case fl != nil:
 			fl.Value = text
-		case r.Secret && !app.ValidEnvName(text):
-			m.err = "an environment variable name is letters, digits and _, not starting with a digit"
-			return m, nil
 		case r.Secret:
 			r.Value, r.Commented, r.Removed = "${"+text+"}", false, false
 		default:

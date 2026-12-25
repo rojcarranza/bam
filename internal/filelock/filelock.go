@@ -75,9 +75,15 @@ func Acquire(path string, wait time.Duration) (*Lock, error) {
 	}
 }
 
-// try takes the lock if it is free. It returns errGone when the file it locked
-// was removed meanwhile, which Acquire retries.
-func try(path string) (*Lock, error) {
+// try takes the lock if it is free. It returns errGone when the lock file was
+// removed meanwhile, which Acquire retries. A Windows drive under WSL answers
+// the open itself with "no such file" while another bam removes it.
+func try(path string) (_ *Lock, err error) {
+	defer func() {
+		if errors.Is(err, fs.ErrNotExist) {
+			err = errGone
+		}
+	}()
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return nil, err

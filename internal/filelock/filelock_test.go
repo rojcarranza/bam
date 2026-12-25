@@ -176,3 +176,22 @@ func TestLastingRefusalsAfterABusyAnswerStayBusy(t *testing.T) {
 	_, err := Acquire(filepath.Join(t.TempDir(), "release.lock"), 4*refused)
 	require.ErrorIs(t, err, ErrBusy)
 }
+
+// Intent: no save is lost to another bam's save. On a Windows drive under WSL,
+// opening a lock file while another bam removes it answers that there is no
+// such file.
+func TestALockFileBeingRemovedIsWaitedOut(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "release.lock")
+	answers := 3
+	restore := opened
+	opened = func() error {
+		if answers--; answers >= 0 {
+			return &os.PathError{Op: "open", Path: path, Err: syscall.ENOENT}
+		}
+		return nil
+	}
+	t.Cleanup(func() { opened = restore })
+	l, err := Acquire(path, Wait)
+	require.NoError(t, err)
+	l.Release()
+}

@@ -19,6 +19,8 @@ func unansweredRecord(t *testing.T, h *harness) string {
 	t.Helper()
 	sent := fixedNow.Add(-time.Minute)
 	h.fake.History = map[string][]provider.Build{"PROJ-BUILD": {{Key: "PROJ-BUILD-1", PlanKey: "PROJ-BUILD", State: provider.StateRunning, QueuedAt: sent}}}
+	h.fake.ListsNoQueueTime = true
+	h.fake.Sequences["PROJ-BUILD-1"][0].QueuedAt = sent // reading a build reports it
 	id := app.NewSetID("release", sent)
 	require.NoError(t, (&app.SetStore{Dir: h.env.Paths.Sets}).Save(app.SetRecord{Version: 1, ID: id, Set: "release", Origin: workOrigin, Repo: h.root,
 		StartedAt: sent, Status: app.SetInterrupted, VarNames: []string{},

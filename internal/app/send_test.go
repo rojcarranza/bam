@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -236,6 +237,10 @@ func killedAfterTheTrigger(t *testing.T) (*fake.Provider, *Service, string) {
 	// The first stage's build only; the rest of that run never happened.
 	fp.Triggered = fp.Triggered[:1]
 	svc.P = fp
+	fp.ListsNoQueueTime = true
+	for i := range fp.Sequences["PROJ-BUILD-1"] {
+		fp.Sequences["PROJ-BUILD-1"][i].QueuedAt = q.at // reading a build reports it
+	}
 	return fp, svc, id
 }
 
@@ -306,6 +311,7 @@ func TestResumeLooksBackToTheTimeTheTriggerWasSent(t *testing.T) {
 	}
 	history = append(history, provider.Build{Key: "PROJ-BUILD-100", PlanKey: "PROJ-BUILD", State: provider.StateSuccess, QueuedAt: sent.Add(-time.Hour)})
 	fp.History = map[string][]provider.Build{"PROJ-BUILD": history}
+	fp.ListsNoQueueTime = true
 
 	_, err := svc.ResumeSet(context.Background(), rec.ID, SetOptions{}, SetLockOptions{})
 	var ask *UnansweredError
@@ -344,6 +350,7 @@ func TestResumeAsksOnlyAboutBuildsThatCouldBeTheRuns(t *testing.T) {
 				saveRecord(t, svc, SetRecord{Status: SetSuccessful, Stages: twoStages("PROJ-BUILD-9")})
 				svc.Clock.After(time.Second) // so the two records have their own ids
 			}
+			fp.ListsNoQueueTime = true
 			sent := newClock().now
 			stages := twoStages("")
 			stages[0].Runs[0].TriggerSent = &sent
@@ -457,4 +464,108 @@ func TestARestartNeverSentIsNotCounted(t *testing.T) {
 	var unanswered *NoAnswerError
 	require.False(t, errors.As(err, &unanswered), "it was not sent")
 	require.ErrorIs(t, err, context.Canceled)
+}
+
+// Bamboo lists a queued build with no time and another with only when it
+// started; reading each tells which was queued when the trigger went out.
+func TestResumeSuggestsByQueueTimeNotStartTime(t *testing.T) {
+	sent := newClock().now
+	// The run's own build waited for an agent; another, queued well after,
+	// started at once.
+	listed := []provider.Build{
+		{Key: "PROJ-BUILD-9", PlanKey: "PROJ-BUILD", State: provider.StateRunning, StartedAt: sent.Add(3 * time.Minute)},
+		{Key: "PROJ-BUILD-8", PlanKey: "PROJ-BUILD", State: provider.StateQueued},
+	}
+	for name, tc := range map[string]struct {
+		queued9, queued8 time.Time // as reading each build reports it
+		suggest          string
+		builds           int // that may be the run's
+	}{
+		"both read with a queue time": {queued9: sent.Add(time.Minute), queued8: sent.Add(time.Second), suggest: "PROJ-BUILD-8", builds: 2},
+		"one still with none":         {queued9: sent.Add(time.Minute), builds: 2},
+		"one with only a start time":  {queued8: sent.Add(time.Hour), builds: 2},
+		"one queued before it":        {queued9: sent.Add(time.Minute), queued8: sent.Add(-time.Hour), suggest: "PROJ-BUILD-9", builds: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fp, svc, _ := release(t)
+			full := slices.Clone(listed)
+			full[0].QueuedAt, full[1].QueuedAt = tc.queued9, tc.queued8
+			fp.History = map[string][]provider.Build{"PROJ-BUILD": listed}
+			fp.Sequences["PROJ-BUILD-9"], fp.Sequences["PROJ-BUILD-8"] = full[:1], full[1:]
+			stages := twoStages("")
+			stages[0].Runs[0].TriggerSent = &sent
+			rec := saveRecord(t, svc, SetRecord{Stages: stages})
+
+			_, err := svc.ResumeSet(context.Background(), rec.ID, SetOptions{}, SetLockOptions{})
+			var ask *UnansweredError
+			require.ErrorAs(t, err, &ask)
+			require.Len(t, ask.Run.Builds, tc.builds)
+			require.NotContains(t, errTry(err)+err.Error(), "queued "+listed[0].StartedAt.Local().Format("Jan 2 15:04:05"),
+				"a start time is never called a queue time")
+			if tc.suggest == "" {
+				require.Equal(t, -1, ask.Run.Nearest())
+				require.Contains(t, errTry(err), "--build KEY to watch")
+				return
+			}
+			require.Contains(t, errTry(err), "--build "+tc.suggest+" to watch")
+		})
+	}
+}
+
+// The run stops a build of the wrong commit, and says so, though Ctrl-C came
+// while Bamboo answered the trigger.
+func TestAnIgnoredRevisionIsStillStoppedAfterAnInterrupt(t *testing.T) {
+	for name, tc := range map[string]struct {
+		cut  bool // the wait runs out before the stop is answered
+		says string
+	}{
+		"stopped":               {says: "PROJ-BUILD-1 was stopped"},
+		"the stop not answered": {cut: true, says: "bam build cancel PROJ-BUILD-1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fp := trainBamboo(map[string]provider.State{"PROJ-BUILD": provider.StateSuccess})
+			svc := setService(t, fp)
+			clock := holdGrace(svc)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			f := &InFlight{}
+			bamboo := &ignoresRevision{Provider: fp, cancel: cancel}
+			if tc.cut {
+				bamboo.cutOff = clock.runOut
+			}
+			svc.P = bamboo
+
+			_, err := svc.Run(WithInFlight(ctx, f), PlanRef{PlanKey: "PROJ-BUILD", Revision: "abc1234"}, VarSet{})
+
+			require.False(t, errors.Is(err, context.Canceled), "an interrupt is not printed, and this must be")
+			require.Contains(t, errTry(err)+err.Error(), tc.says)
+			require.Len(t, f.Late(), 1)
+			require.Equal(t, []string{"PROJ-BUILD-1"}, bamboo.stops)
+		})
+	}
+}
+
+type ignoresRevision struct {
+	*fake.Provider
+	cancel context.CancelFunc
+	cutOff func()
+	stops  []string
+}
+
+func (i *ignoresRevision) Trigger(ctx context.Context, req provider.TriggerRequest) (provider.Build, error) {
+	i.cancel()
+	b, err := i.Provider.Trigger(ctx, req)
+	if err != nil {
+		return b, err
+	}
+	return b, errs.Bamboof("Bamboo ignored the revision").Wrap(errs.ErrUnsupported)
+}
+
+func (i *ignoresRevision) StopBuild(ctx context.Context, key string) error {
+	i.stops = append(i.stops, key)
+	if i.cutOff != nil {
+		i.cutOff()
+		<-ctx.Done()
+	}
+	return ctx.Err()
 }

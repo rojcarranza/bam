@@ -11,10 +11,14 @@ import (
 func (m Model) askUnsent(e *app.UnansweredError) Model {
 	run := e.Run
 	nearest := run.Nearest()
-	items := make([]pickerItem, 0, len(run.Builds)+1)
+	items := make([]pickerItem, 0, len(run.Builds)+2)
+	if nearest < 0 {
+		// With no likely build, Enter must not adopt one by itself.
+		items = append(items, pickerItem{Label: "Move to a build to choose it"})
+	}
 	for i, b := range run.Builds {
 		detail := string(b.State)
-		if when := app.QueuedText(b); when != "" {
+		if when := app.WhenText(b); when != "" {
 			detail += "  " + when
 		}
 		if i == nearest {
@@ -25,13 +29,16 @@ func (m Model) askUnsent(e *app.UnansweredError) Model {
 	items = append(items, pickerItem{Label: "Start another build", Value: app.NewBuild})
 	m.picker.setQuery("")
 	m.picker.setItems(items)
-	m.picker.cursor = nearest
+	m.picker.cursor = max(nearest, 0)
 	m.overlay, m.status = overlayUnsent, ""
 	m.unsent = run
 	return m
 }
 
 func (m Model) answerUnsent(choice string) (tea.Model, tea.Cmd) {
+	if choice == "" {
+		return m, nil
+	}
 	m.overlay, m.unsent = overlayNone, app.UnansweredRun{}
 	return m.startTrainWith(choice)
 }

@@ -40,7 +40,12 @@ func (s *Service) Run(ctx context.Context, ref PlanRef, vs VarSet) (provider.Bui
 	b, err := s.P.Trigger(send, provider.TriggerRequest{PlanKey: ref.PlanKey, Variables: vs.Changed(), Secret: vs.Secret(), Revision: ref.Revision})
 	if err != nil {
 		if ref.Revision != "" && b.Key != "" && errors.Is(err, errs.ErrUnsupported) {
-			return b, s.stopIgnoredRevision(send, b.Key)
+			err = s.stopIgnoredRevision(send, b.Key)
+			var told *errs.Error
+			if ctx.Err() != nil && errors.As(err, &told) {
+				f.note("%s; %s", told.What, told.Try)
+			}
+			return b, err
 		}
 		if send.Err() != nil {
 			e := &NoAnswerError{What: ref.PlanKey + " was sent to Bamboo, which had not answered when bam stopped; it may be building",
@@ -103,10 +108,14 @@ func (s *Service) stopIgnoredRevision(ctx context.Context, key string) error {
 		}
 	}
 	if err != nil {
-		return errs.Bamboof("Bamboo ignored the revision; %s is building the newest commit", key).
+		e := errs.Bamboof("Bamboo ignored the revision; %s is building the newest commit", key).
 			WithWhy("this Bamboo does not support building a chosen revision over REST").
-			WithTry("bam build cancel " + key).
-			Wrap(err)
+			WithTry("bam build cancel " + key)
+		// An error wrapping an interrupt is not printed, and this one must be.
+		if !errors.Is(err, context.Canceled) {
+			e = e.Wrap(err)
+		}
+		return e
 	}
 	return errs.Bamboof("Bamboo ignored the revision; %s was stopped", key).
 		WithWhy("this Bamboo does not support building a chosen revision over REST").

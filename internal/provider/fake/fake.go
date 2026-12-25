@@ -31,12 +31,15 @@ type Provider struct {
 	Variables    map[string][]provider.Variable // by plan key
 	VariablesErr error
 	History      map[string][]provider.Build // by plan key, newest first
-	Sequences    map[string][]provider.Build // by build key; GetBuild walks it and repeats the last entry
-	BuildVars    map[string]map[string]string
-	BuildVarsErr error
-	Logs         map[string][]string // by job result key
-	LogStderr    map[string][]bool   // by job result key: which Logs lines are error output; none when absent
-	LogSkipped   map[string]int      // by job result key: lines before Logs that a long log's read left out
+	// ListsNoQueueTime lists builds as Bamboo's result list does, with no
+	// queue time: only GetBuild reports one.
+	ListsNoQueueTime bool
+	Sequences        map[string][]provider.Build // by build key; GetBuild walks it and repeats the last entry
+	BuildVars        map[string]map[string]string
+	BuildVarsErr     error
+	Logs             map[string][]string // by job result key
+	LogStderr        map[string][]bool   // by job result key: which Logs lines are error output; none when absent
+	LogSkipped       map[string]int      // by job result key: lines before Logs that a long log's read left out
 	// LogGrowth is a log that grows: the n-th FetchLog of a key sees the n-th
 	// snapshot of the whole log, the last one repeating. It wins over Logs.
 	LogGrowth     map[string][][]string // by job result key
@@ -203,6 +206,9 @@ func (f *Provider) ListBuilds(_ context.Context, key string, o provider.ListOpti
 			continue
 		}
 		b.Parent = "" // like Bamboo's result list; GetBuild reports it
+		if f.ListsNoQueueTime {
+			b.QueuedAt = time.Time{}
+		}
 		out = append(out, b)
 		if o.Limit > 0 && len(out) == o.Limit {
 			break

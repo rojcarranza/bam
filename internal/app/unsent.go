@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -24,6 +25,10 @@ const (
 	sentDeep    = 1600
 )
 
+// sentRead is how many of the oldest listed builds are read in full: the list
+// carries no queue time.
+const sentRead = 25
+
 // UnansweredRun is a run whose trigger was sent and never answered, with the
 // builds of its plan that could be the one it started, newest first.
 type UnansweredRun struct {
@@ -37,26 +42,30 @@ type UnansweredRun struct {
 func (r UnansweredRun) Sent() string { return clockTime(r.SentAt) }
 
 // Nearest is the index of the build queued closest to the time the trigger
-// was sent: the likeliest to be the run's. Builds with no time give way to
-// timed ones, and among themselves the oldest wins.
+// was sent, the likeliest to be the run's. It is -1 when one of the builds
+// read in full has no queue time: that one could be the run's as well.
 func (r UnansweredRun) Nearest() int {
-	best, gap := len(r.Builds)-1, time.Duration(-1)
-	for i, b := range r.Builds {
-		at := queuedAt(b)
+	best, gap := -1, time.Duration(0)
+	for i := max(0, len(r.Builds)-sentRead); i < len(r.Builds); i++ {
+		at := r.Builds[i].QueuedAt
 		if at.IsZero() {
-			continue
+			return -1
 		}
-		if d := at.Sub(r.SentAt).Abs(); gap < 0 || d < gap {
+		if d := at.Sub(r.SentAt).Abs(); best < 0 || d < gap {
 			best, gap = i, d
 		}
 	}
 	return best
 }
 
-// QueuedText is when b was queued, or "" when Bamboo does not say.
-func QueuedText(b provider.Build) string {
-	if at := queuedAt(b); !at.IsZero() {
-		return "queued " + clockTime(at)
+// WhenText is when b was queued or else started, or "" when Bamboo says
+// neither.
+func WhenText(b provider.Build) string {
+	switch {
+	case !b.QueuedAt.IsZero():
+		return "queued " + clockTime(b.QueuedAt)
+	case !b.StartedAt.IsZero():
+		return "started " + clockTime(b.StartedAt)
 	}
 	return ""
 }
@@ -85,15 +94,19 @@ func (e *UnansweredError) Unwrap() error {
 	var builds []string
 	for _, b := range r.Builds {
 		state := string(b.State)
-		if when := QueuedText(b); when != "" {
+		if when := WhenText(b); when != "" {
 			state += ", " + when
 		}
 		builds = append(builds, fmt.Sprintf("%s (%s)", b.Key, state))
 	}
+	try := fmt.Sprintf("bam set resume %s --build KEY to watch one of these builds, or --build %s to start another", e.ID, NewBuild)
+	if i := r.Nearest(); i >= 0 {
+		try = fmt.Sprintf("bam set resume %s --build %s to watch the build nearest that time, or --build %s to start another",
+			e.ID, r.Builds[i].Key, NewBuild)
+	}
 	return errs.Usagef("set run %s sent a build of %s and never recorded Bamboo's answer", e.ID, r.PlanKey).
 		WithWhy(fmt.Sprintf("bam sent it %s; %s may be %s", r.Sent(), r.Name, strings.Join(builds, ", "))).
-		WithTry(fmt.Sprintf("bam set resume %s --build %s to watch the build nearest that time, or --build %s to start another",
-			e.ID, r.Builds[r.Nearest()].Key, NewBuild))
+		WithTry(try)
 }
 
 // settleUnanswered gives a run whose trigger went unanswered its build before
@@ -190,9 +203,37 @@ func (s *Service) buildsSince(ctx context.Context, plan string, sent time.Time, 
 			}
 		}
 		if reached || limit >= sentDeep {
-			return out, nil
+			return s.readOldest(ctx, out, sent)
 		}
 	}
+}
+
+// readOldest reads the oldest listed builds in full and leaves out those that
+// turn out to have been queued before the trigger, reading newer ones until as
+// many as Nearest looks at have been read.
+func (s *Service) readOldest(ctx context.Context, listed []provider.Build, sent time.Time) ([]provider.Build, error) {
+	var kept []provider.Build // newest first
+	n := len(listed)
+	for n > 0 && len(kept) < sentRead {
+		batch := listed[max(0, n-(sentRead-len(kept))):n]
+		n -= len(batch)
+		reads := s.readBuilds(ctx, batch)
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		var read []provider.Build
+		for _, b := range batch {
+			if r := reads[b.Key]; r.err == nil {
+				b = r.b
+			}
+			if !b.QueuedAt.IsZero() && b.QueuedAt.Before(sent.Add(-sentMargin)) {
+				continue
+			}
+			read = append(read, b)
+		}
+		kept = append(read, kept...)
+	}
+	return append(slices.Clone(listed[:n]), kept...), nil
 }
 
 func (s *Service) checkChosen(ctx context.Context, plan, key string, taken map[string]bool) error {

@@ -55,3 +55,16 @@ func TestARestartIsNotSentOnceInterrupted(t *testing.T) {
 	require.ErrorIs(t, err, context.Canceled)
 	require.Len(t, rec.all(), 1, "the version was read and no restart followed")
 }
+
+// Intent: a run stops the build of the wrong commit though Ctrl-C came while
+// Bamboo answered the trigger.
+func TestAStopStillGoesOutOnceInterrupted(t *testing.T) {
+	c, rec := newTestServer(t, map[string]*route{
+		"DELETE /rest/api/latest/queue/PROJ-BUILD-1": {status: 204},
+	})
+	knownCaps(c, Capabilities{})
+	interrupted, cancel := context.WithCancel(context.Background())
+	cancel()
+	require.NoError(t, c.StopBuild(provider.WithRetryUntil(context.Background(), interrupted), "PROJ-BUILD-1"))
+	require.Len(t, rec.all(), 1)
+}

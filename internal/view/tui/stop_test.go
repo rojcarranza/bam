@@ -152,6 +152,10 @@ func TestResumeAsksWhichBuildAnUnansweredTriggerStarted(t *testing.T) {
 		StartedAt: sent, Status: app.SetInterrupted, VarNames: []string{},
 		Stages: []app.StageRecord{{Runs: []app.RunRecord{{Target: "build", PlanKey: "PROJ-BUILD", TriggerSent: &sent}}}}}
 	require.NoError(t, m.svc.Sets.Save(rec))
+	f.ListsNoQueueTime = true
+	for i := range f.Sequences["PROJ-BUILD-50"] {
+		f.Sequences["PROJ-BUILD-50"][i].QueuedAt = sent.Add(2 * time.Second) // reading a build reports it
+	}
 	m.setView.rec = &rec
 
 	m, cmd := send(m, mkKey("U"))
@@ -170,4 +174,16 @@ func TestResumeAsksWhichBuildAnUnansweredTriggerStarted(t *testing.T) {
 	m = pump(t, m, cmd)
 	require.Contains(t, m.status, "release succeeded")
 	require.Empty(t, f.Triggered, "the chosen build is watched and nothing is started")
+}
+
+// With no build queued at a known time there is none to suggest, and Enter
+// must not adopt one.
+func TestResumeWithNoSuggestionWaitsForAChoice(t *testing.T) {
+	m := trainModel(t)
+	m = m.askUnsent(&app.UnansweredError{ID: "release-20260912T120000Z", Run: app.UnansweredRun{Name: "build", PlanKey: "PROJ-BUILD",
+		SentAt: goldenNow, Builds: []provider.Build{{Key: "PROJ-BUILD-50", State: provider.StateQueued}}}})
+
+	m, cmd := send(m, mkKey("enter"))
+	require.Nil(t, cmd)
+	require.Equal(t, overlayUnsent, m.overlay)
 }

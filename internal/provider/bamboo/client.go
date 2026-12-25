@@ -183,13 +183,6 @@ type request struct {
 func (c *Client) do(ctx context.Context, r request) ([]byte, error) {
 	var lastStatus int
 	var lastBody []byte
-	// A write may run on a context that outlives the interrupt, and a read
-	// ahead of it can still be running when the interrupt comes.
-	if r.method != http.MethodGet && r.method != http.MethodHead {
-		if err := provider.RetryUntil(ctx).Err(); err != nil {
-			return nil, fmt.Errorf("%w: %w", provider.ErrNotSent, err)
-		}
-	}
 	for attempt := 1; attempt <= maxAttempts; attempt++ {
 		status, body, header, err := c.once(ctx, r)
 		if err != nil {

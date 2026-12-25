@@ -55,7 +55,7 @@ func (r *runtime) askBuild(ctx context.Context, in *bufio.Reader, run app.Unansw
 	nearest := run.Nearest()
 	for i, b := range run.Builds {
 		line := fmt.Sprintf("  %d  %s  %s", i+1, b.Key, b.State)
-		if when := app.QueuedText(b); when != "" {
+		if when := app.WhenText(b); when != "" {
 			line += "  " + when
 		}
 		if i == nearest {

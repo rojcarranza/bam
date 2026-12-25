@@ -258,10 +258,12 @@ If a write fails before a trigger, the set ends with `set_error` and that trigge
 2. Checks that the current server's origin equals the record's origin, and that the set's stages in the configuration still list the same presets, in the same stages and order, as the record. Otherwise a config error, with a try line of `bam set run <set>`.
 3. Checks that every name in `var_names` is given again with `--var`. A missing one is a usage error naming it; values are never stored.
 4. Runs `PlanSet` again to resolve the variables of the runs that have not triggered, takes the locks, and reads the record again: one that changed meanwhile is a usage error pointing at `bam set status`.
-5. For the run with `trigger_sent_at` and no build key, lists the plan's newest builds back to 5 minutes before that time (clocks differ; a queued build may carry no time), 25 and then four times deeper up to 1600, leaving out builds a set run already holds.
+5. For the run with `trigger_sent_at` and no build key, lists the plan's newest builds back to 5 minutes before that time (clocks differ; a listed build may carry only its start time, or none), 25 and then four times deeper up to 1600, leaving out builds a set run already holds.
    None: the run is triggered.
    Otherwise the user chooses a listed build or a new one: on a terminal by answering, in the UI from a list, else exit 2 naming when the trigger went out and each build, answered with `--build KEY|new`.
-   The build queued nearest that time is marked or suggested.
+   The list carries no queue time, so the oldest 25 listed builds are read in full, and one queued before those 5 minutes is left out.
+   The build queued nearest that time is marked or suggested; none is when one of those read has no queue time.
+   A time that is only when a build started is shown as that.
 6. In the first stage that is not finished, watches each run that has a build key (a build that finished while bam was away yields its `run_done` at once) and triggers each run that has none. The following stages run as in §4.2.
 7. The set timeout, if any, starts again from the resume.
 

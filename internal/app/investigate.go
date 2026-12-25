@@ -53,7 +53,7 @@ func (s *Service) Investigate(ctx context.Context, b provider.Build, o Investiga
 	}
 	inv.NoRerun = s.CannotRestart(ctx)
 	for _, l := range logs {
-		je := JobErrors{Job: l.Job, Stage: l.Stage, Short: ShortJobKey(b, l.Job), Errors: ErrorBlocks(l.Lines, o.Context)}
+		je := JobErrors{Job: l.Job, Stage: l.Stage, Short: ShortJobKey(b, l.Job), Errors: jobErrorBlocks(l, o.Context)}
 		if o.Max > 0 && len(je.Errors) > o.Max {
 			je.Hidden, je.Errors = len(je.Errors)-o.Max, je.Errors[:o.Max]
 		}

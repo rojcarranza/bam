@@ -35,6 +35,7 @@ type Provider struct {
 	BuildVars    map[string]map[string]string
 	BuildVarsErr error
 	Logs         map[string][]string // by job result key
+	LogStderr    map[string][]bool   // by job result key: which Logs lines are error output; none when absent
 	LogSkipped   map[string]int      // by job result key: lines before Logs that a long log's read left out
 	// LogGrowth is a log that grows: the n-th FetchLog of a key sees the n-th
 	// snapshot of the whole log, the last one repeating. It wins over Logs.
@@ -367,7 +368,11 @@ func (f *Provider) FetchLog(_ context.Context, key string, o provider.LogOptions
 	}
 	skipped := f.LogSkipped[key]
 	from := min(max(o.Offset-skipped, 0), len(lines))
-	return provider.LogChunk{Lines: lines[from:], Next: skipped + len(lines)}, nil
+	chunk := provider.LogChunk{Lines: lines[from:], Next: skipped + len(lines)}
+	if marks := f.LogStderr[key]; marks != nil {
+		chunk.Stderr = marks[from:]
+	}
+	return chunk, nil
 }
 
 // CannotRestart reports NoRestart.

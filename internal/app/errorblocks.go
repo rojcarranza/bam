@@ -33,8 +33,13 @@ var logPatterns = []struct {
 	{"panic", regexp.MustCompile(`^panic: `)},
 	{"traceback", regexp.MustCompile(`^Traceback \(most recent call last\):`)},
 	{"exception", regexp.MustCompile(`\b[\w.$]*(Exception|Error)(: |$)`)},
-	{"bamboo-task", regexp.MustCompile(`^Failing task since return code`)},
+	{bambooTask, regexp.MustCompile(`^Failing task since return code`)},
 }
+
+const (
+	bambooTask  = "bamboo-task"  // Bamboo's own line that a task failed
+	bambooError = "bamboo-error" // a line Bamboo recorded as error output, named by no tool
+)
 
 var ansiRe = regexp.MustCompile("\x1b\\[[0-9;]*[A-Za-z]")
 
@@ -42,11 +47,7 @@ var ansiRe = regexp.MustCompile("\x1b\\[[0-9;]*[A-Za-z]")
 // block is the likely cause. A text seen again only raises the first block's
 // Count. Each block has n lines of context either side.
 func ErrorBlocks(lines []string, n int) []ErrorBlock {
-	n = max(n, 0) // a negative context would slice backwards and panic
-	clean := make([]string, len(lines))
-	for i, l := range lines {
-		clean[i] = ansiRe.ReplaceAllString(l, "")
-	}
+	clean := withoutColors(lines)
 	var out []ErrorBlock
 	seen := map[string]int{}
 	for i, l := range clean {
@@ -59,14 +60,67 @@ func ErrorBlocks(lines []string, n int) []ErrorBlock {
 			out[j].Count++
 			continue
 		}
-		from, to := max(0, i-n), min(len(clean), i+n+1)
 		seen[text] = len(out)
-		out = append(out, ErrorBlock{
-			Line: i + 1, Text: text, Pattern: name,
-			Start: from + 1, Context: clean[from:to], Count: 1,
-		})
+		out = append(out, newErrorBlock(clean, i, n, name))
 	}
 	return out
+}
+
+func withoutColors(lines []string) []string {
+	clean := make([]string, len(lines))
+	for i, l := range lines {
+		clean[i] = ansiRe.ReplaceAllString(l, "")
+	}
+	return clean
+}
+
+// newErrorBlock is the error on line i of clean, with n lines either side.
+func newErrorBlock(clean []string, i, n int, pattern string) ErrorBlock {
+	n = max(n, 0) // a negative context would slice backwards and panic
+	from, to := max(0, i-n), min(len(clean), i+n+1)
+	return ErrorBlock{
+		Line: i + 1, Text: strings.TrimSpace(clean[i]), Pattern: pattern,
+		Start: from + 1, Context: clean[from:to], Count: 1,
+	}
+}
+
+// jobErrorBlocks is ErrorBlocks of a job's log, led by the job's error output
+// when no tool named the error. Only then: tools also write progress and
+// warnings there, and the whole of it would bury the line that matters.
+func jobErrorBlocks(l JobLog, n int) []ErrorBlock {
+	blocks := ErrorBlocks(l.Lines, n)
+	end := len(l.Lines)
+	for _, b := range blocks {
+		if b.Pattern != bambooTask {
+			return blocks
+		}
+		end = min(end, b.Line-1)
+	}
+	i := lastErrorOutput(l, end)
+	if i < 0 {
+		return blocks
+	}
+	clean := withoutColors(l.Lines)
+	cause := newErrorBlock(clean, i, n, bambooError)
+	for j, line := range clean {
+		if j != i && strings.TrimSpace(line) == cause.Text {
+			cause.Count++
+		}
+	}
+	return append([]ErrorBlock{cause}, blocks...)
+}
+
+// lastErrorOutput is the index of the last error output line before end, the
+// closest to the failure, or -1. A blank line says nothing, and neither does
+// a "+ command" line, which is a shell's trace (set -x).
+func lastErrorOutput(l JobLog, end int) int {
+	for i := min(end, len(l.Stderr)) - 1; i >= 0; i-- {
+		line := strings.TrimSpace(ansiRe.ReplaceAllString(l.Lines[i], ""))
+		if l.Stderr[i] && line != "" && !strings.HasPrefix(line, "+ ") {
+			return i
+		}
+	}
+	return -1
 }
 
 func matchPattern(line string) string {

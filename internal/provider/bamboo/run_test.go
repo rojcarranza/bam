@@ -66,6 +66,7 @@ func TestFetchLogFromEntries(t *testing.T) {
 	chunk, err := c.FetchLog(ctx, "PROJ-BUILD12-INT-44", provider.LogOptions{})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"Starting integration tests", "FAIL: TestLogin <timeout>", "Failing task since return code of [go test] was 1"}, chunk.Lines)
+	assert.Equal(t, []bool{false, false, false}, chunk.Stderr, "issue #59: a line Bamboo gives no error style is not error output")
 	assert.Equal(t, 3, chunk.Next)
 	assert.Equal(t, "entries", (*saved)[len(*saved)-1].Log)
 }
@@ -82,6 +83,7 @@ func TestFetchLogFallsBackToDownload(t *testing.T) {
 	chunk, err := c.FetchLog(ctx, "PROJ-BUILD12-INT-44", provider.LogOptions{Offset: 1})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"FAIL: TestLogin <timeout>", "Failing task"}, chunk.Lines)
+	assert.Equal(t, []bool{true, false}, chunk.Stderr, "issue #59: the download's error lines are the job's error output")
 	assert.Equal(t, 3, chunk.Next)
 	assert.Equal(t, "download", (*saved)[len(*saved)-1].Log)
 
@@ -113,6 +115,7 @@ func TestRecordedLogEntriesDecode(t *testing.T) {
 	chunk, err := c.FetchLog(ctx, "REC-PLAN-JOB1-1", provider.LogOptions{})
 	require.NoError(t, err)
 	assert.NotEmpty(t, chunk.Lines)
+	assert.Equal(t, []bool{true, true, true, true, true}, chunk.Stderr, "issue #59: Bamboo recorded all five lines as error output")
 }
 
 // TestRecordedLogDownloadDecode runs a recording of the raw log download

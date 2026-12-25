@@ -281,18 +281,19 @@ func (c *Client) logFrom(ctx context.Context, caps Capabilities, jobKey string, 
 func (c *Client) logTail(ctx context.Context, caps Capabilities, jobKey string, offset int) (provider.LogChunk, bool, error) {
 	n := min(logStep, logMax)
 	for {
-		lines, size, err := c.readLogEntries(ctx, jobKey, n)
+		page, err := c.readLogEntries(ctx, jobKey, n)
 		if err != nil {
 			return provider.LogChunk{}, false, err
 		}
-		if size <= len(lines) { // the whole log
-			return provider.LogChunk{Lines: lines[min(offset, len(lines)):], Next: len(lines)}, true, nil
+		got, size := len(page.lines), page.size
+		if size <= got { // the whole log
+			return page.from(min(offset, got), got), true, nil
 		}
-		if len(lines) == 0 {
+		if got == 0 {
 			return provider.LogChunk{}, false, nil
 		}
 		if caps.LogEnd == "" {
-			end, err := c.logEnd(ctx, jobKey, lines, size)
+			end, err := c.logEnd(ctx, jobKey, page)
 			if err != nil || end == "" {
 				return provider.LogChunk{}, false, err
 			}
@@ -301,10 +302,9 @@ func (c *Client) logTail(ctx context.Context, caps Capabilities, jobKey string, 
 				return provider.LogChunk{}, false, nil
 			}
 		}
-		base := size - len(lines)
+		base := size - got
 		if base <= offset || n >= logMax {
-			from := min(max(offset, base), size) - base
-			return provider.LogChunk{Lines: lines[from:], Next: size}, true, nil
+			return page.from(min(max(offset, base), size)-base, size), true, nil
 		}
 		n = min(logMax, max(2*n, size-offset+logStep))
 	}
@@ -313,16 +313,16 @@ func (c *Client) logTail(ctx context.Context, caps Capabilities, jobKey string, 
 // logEnd tells which end of a log page holds, by asking for a few entries
 // only: "last" when they end page, "first" when they start it, "" when a
 // log that grew in between or repeated lines leave it unclear.
-func (c *Client) logEnd(ctx context.Context, jobKey string, page []string, size int) (string, error) {
+func (c *Client) logEnd(ctx context.Context, jobKey string, page logPage) (string, error) {
 	const k = 3
-	if len(page) <= k {
+	if len(page.lines) <= k {
 		return "", nil
 	}
-	probe, again, err := c.readLogEntries(ctx, jobKey, k)
-	if err != nil || again != size || len(probe) != k {
+	probe, err := c.readLogEntries(ctx, jobKey, k)
+	if err != nil || probe.size != page.size || len(probe.lines) != k {
 		return "", err
 	}
-	last, first := slices.Equal(probe, page[len(page)-k:]), slices.Equal(probe, page[:k])
+	last, first := slices.Equal(probe.lines, page.lines[len(page.lines)-k:]), slices.Equal(probe.lines, page.lines[:k])
 	switch {
 	case last && !first:
 		return "last", nil
@@ -335,10 +335,11 @@ func (c *Client) logEnd(ctx context.Context, jobKey string, page []string, size 
 // logEntries reads a job's whole log, up to its last logMax entries, and
 // returns its lines from offset on.
 func (c *Client) logEntries(ctx context.Context, jobKey string, offset int) (provider.LogChunk, error) {
-	lines, size, err := c.readLogEntries(ctx, jobKey, logMax)
+	page, err := c.readLogEntries(ctx, jobKey, logMax)
 	if err != nil {
 		return provider.LogChunk{}, err
 	}
+	got, size := len(page.lines), page.size
 	// base is the line number of the first entry read. A log longer than one
 	// read comes back as one end of it; one entry more tells which end, so
 	// offsets stay right and a follow neither repeats nor stalls. The lines
@@ -346,54 +347,79 @@ func (c *Client) logEntries(ctx context.Context, jobKey string, offset int) (pro
 	// not used here: it counts agent lines the entries leave out, so an
 	// offset from one is wrong in the other.
 	base := 0
-	if size > len(lines) && len(lines) > 0 {
-		last, _, err := c.readLogEntries(ctx, jobKey, 1)
+	if size > got && got > 0 {
+		last, err := c.readLogEntries(ctx, jobKey, 1)
 		if err != nil {
 			return provider.LogChunk{}, err
 		}
-		if len(last) == 1 && last[0] == lines[len(lines)-1] {
-			base = size - len(lines)
+		if len(last.lines) == 1 && last.lines[0] == page.lines[got-1] {
+			base = size - got
 		}
 	}
-	from := min(max(offset, base), base+len(lines)) - base
-	return provider.LogChunk{Lines: lines[from:], Next: base + len(lines)}, nil
+	return page.from(min(max(offset, base), base+got)-base, base+got), nil
 }
+
+// logPage is the lines one read of a job's log returned.
+type logPage struct {
+	lines  []string
+	stderr []bool // beside lines: the job wrote the line to its error output
+	size   int    // how many lines the whole log holds
+}
+
+func (p *logPage) add(line string, stderr bool) {
+	p.lines = append(p.lines, line)
+	p.stderr = append(p.stderr, stderr)
+}
+
+// from is the page from its line i on, and next the offset to read after it.
+func (p logPage) from(i, next int) provider.LogChunk {
+	return provider.LogChunk{Lines: p.lines[i:], Stderr: p.stderr[i:], Next: next}
+}
+
+// Bamboo marks a line of a job's error output with this style in the log
+// entries, and with this type at the start of the line in the download.
+const (
+	stderrStyle = "errorOutputLog"
+	stderrType  = "error"
+)
 
 // readLogEntries reads up to n log entries of a job result, and how many
 // the log holds.
-func (c *Client) readLogEntries(ctx context.Context, jobKey string, n int) ([]string, int, error) {
+func (c *Client) readLogEntries(ctx context.Context, jobKey string, n int) (logPage, error) {
 	var r struct {
 		LogEntries *envelope `json:"logEntries"`
 	}
 	q := url.Values{"expand": {"logEntries"}, "max-result": {strconv.Itoa(n)}}
 	if err := c.getJSON(ctx, api+"/result/"+url.PathEscape(jobKey), q, &r); err != nil {
-		return nil, 0, err
+		return logPage{}, err
 	}
 	if r.LogEntries == nil {
-		return nil, 0, errs.ErrUnsupported
+		return logPage{}, errs.ErrUnsupported
 	}
 	var entries []struct {
 		Log      string `json:"log"`
 		Unstyled string `json:"unstyledLog"`
+		Style    string `json:"cssStyle"`
 	}
 	if len(r.LogEntries.Items) > 0 {
 		if err := json.Unmarshal(r.LogEntries.Items, &entries); err != nil {
-			return nil, 0, err
+			return logPage{}, err
 		}
 	}
-	lines := make([]string, 0, len(entries))
+	page := logPage{lines: make([]string, 0, len(entries)), stderr: make([]bool, 0, len(entries)), size: r.LogEntries.Size}
 	for _, e := range entries {
 		line := e.Unstyled
 		if line == "" {
 			line = html.UnescapeString(e.Log)
 		}
-		lines = append(lines, line)
+		page.add(line, e.Style == stderrStyle)
 	}
-	return lines, r.LogEntries.Size, nil
+	return page, nil
 }
 
 // logDownload reads the raw log artifact. Its lines look like
-// "type<TAB>date<TAB>message"; only the message is kept.
+// "type<TAB>date<TAB>message"; the message is kept, and whether the type is
+// error output.
 func (c *Client) logDownload(ctx context.Context, jobResultKey string, offset int) (provider.LogChunk, error) {
 	i := strings.LastIndex(jobResultKey, "-")
 	if i <= 0 {
@@ -408,17 +434,18 @@ func (c *Client) logDownload(ctx context.Context, jobResultKey string, offset in
 	if len(all) == 1 && all[0] == "" {
 		all = nil
 	}
-	for n, l := range all {
+	page := logPage{lines: make([]string, 0, len(all)), stderr: make([]bool, 0, len(all))}
+	for _, l := range all {
 		l = strings.TrimRight(l, "\r")
+		stderr := false
 		if parts := strings.SplitN(l, "\t", 3); len(parts) == 3 {
-			l = parts[2]
+			l, stderr = parts[2], parts[0] == stderrType
 		}
-		all[n] = l
+		page.add(l, stderr)
 	}
 	// Keep at most the last logMax lines, as the entries do, so a huge log
 	// reads the same whichever path a server offers.
-	from := min(max(offset, len(all)-logMax), len(all))
-	return provider.LogChunk{Lines: all[from:], Next: len(all)}, nil
+	return page.from(min(max(offset, len(all)-logMax), len(all)), len(all)), nil
 }
 
 // agentLineRe matches the line Bamboo writes at the start of a job's log

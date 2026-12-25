@@ -346,6 +346,9 @@ type formLoadedMsg struct {
 // when a run is built, so a run never goes out with a copy the panel read
 // before an edit, or from a save that no longer parses.
 //
+// A build of a plan branch names the branch plan, which opens on its main plan
+// and branch: Bamboo lists plan variables on the main plan only.
+//
 // from prefills the form from a previous build. It is a convenience, not a
 // requirement: a server that cannot read a build's variables, or a repository
 // with no last build, opens the form on the plan's own values instead.
@@ -363,7 +366,14 @@ func openFormCmd(ctx context.Context, svc *app.Service, planKey string, target *
 			// that no longer parses, and a run must not send either.
 			ref, err = svc.ResolvePlanToRun(ctx, target.Name, "")
 		} else {
-			ref, err = svc.ResolvePlanToRun(ctx, planKey, "")
+			plan, branch, mainErr := svc.MainPlan(ctx, planKey)
+			// On the branch key alone every value of the selected build would
+			// look undeclared and be dropped, so no form opens. "last" picks no
+			// build, and its form opens all the same.
+			if mainErr != nil && app.IsBuildKey(from) {
+				return errMsg{Err: mainErr, Where: "run", Stream: streamRun, Gen: gen}
+			}
+			ref, err = svc.ResolvePlanToRun(ctx, plan, branch)
 		}
 		if err != nil {
 			return errMsg{Err: err, Where: "run", Stream: streamRun, Gen: gen}

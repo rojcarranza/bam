@@ -290,6 +290,7 @@ To see what a build used before choosing:
 
 1. **From the last build.** Press `:` and type `presets` (or `plans`) and `enter`, move to your preset or plan, and press `R`. The run form opens filled from the last build.
 2. **From a specific build.** Open the plan with `enter`, move to the build in the Builds panel, and press `R`. The form opens filled from the selected build, and the header says which one.
+   A build of a plan branch opens the form on the main plan and that branch, with the build's values, as `bam run --from` does.
 3. In the form:
 
    | Key | Does |

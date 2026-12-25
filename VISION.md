@@ -45,7 +45,7 @@ Intent is resolved and validated before anything is sent: missing variables, bad
 Secret values print as `********` everywhere, including JSON and `--debug`.
 A token is keyed by its server origin and is never sent to another host.
 Credentials live in the OS keychain, a named environment variable, or a 0600 file, and nowhere else.
-This repository is private for now. It becomes public only after its history is scanned for work names (hosts, project keys, plan keys and user names) and the scan finds none; until then, code, fixtures, docs and commits still use placeholder hosts, keys and users only, because that history is what would be published.
+This repository is public. No scan of its history for work names (hosts, project keys, plan keys and user names) is recorded from before it became public. Code, fixtures, docs and commits use placeholder hosts, keys and users only, because everything committed here is published.
 
 ## Scope
 

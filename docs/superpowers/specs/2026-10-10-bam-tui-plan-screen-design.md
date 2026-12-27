@@ -2,7 +2,7 @@
 
 **Status:** Implemented | **Date:** 2026-10-10
 **Issue:** [#54](https://github.com/rojcarranza/bam/issues/54)
-**Product requirements:** [`docs/prd.md`](../../prd.md) "Next (v0.2): terminal UI"
+**Product requirements:** [`docs/PRD.md`](../../PRD.md) "Next (v0.2): terminal UI"
 **Builds on:** [`2026-10-08-bam-tui-k9s-look-design.md`](2026-10-08-bam-tui-k9s-look-design.md) (Home's header, title rule, selected-row bar), [`2026-10-08-bam-build-tree-design.md`](2026-10-08-bam-build-tree-design.md) (`app.BuildTree`, the tree screen)
 **Related:** [#53](https://github.com/rojcarranza/bam/issues/53) live stage logs, [#55](https://github.com/rojcarranza/bam/issues/55) undeclared variables in the run form
 
@@ -177,7 +177,7 @@ All changes are in `internal/view/tui`; `app`, `provider` and the CLI are unchan
 - `detail.go`: `detailBody` loses its header line when drawn in Stages.
 - `form.go` and `logs.go`: the line-1 header (§5), shared with the plan screen through one helper, `nameLine(width, planKey)`.
 - `keys.go`: help rows for `1 2 3`, `tab`, Home's `enter`.
-- Docs: `README.md`'s TUI section and screenshot, and `docs/prd.md`'s description of the UI ("stacked side panels for … presets") are updated in the same branch, deliberately.
+- Docs: `README.md`'s TUI section and screenshot, and `docs/PRD.md`'s description of the UI ("stacked side panels for … presets") are updated in the same branch, deliberately.
 
 ## 7. Tests
 

@@ -5,7 +5,7 @@ Module github.com/rojcarranza/bam, binary `bam` from `cmd/bam`.
 
 Source of truth, read before changing behaviour:
 
-- `docs/prd.md` - scope, what is out of scope, and the roadmap
+- `docs/PRD.md` - scope, what is out of scope, and the roadmap
 - `docs/superpowers/specs/2026-09-12-bam-cli-mvp-design.md` - the v0.1 design: commands, config, exit codes, JSON contract, architecture
 - `SETUP.md` - toolchain install for macOS and Linux
 - `VISION.md` - what bam accepts and resists; judge a change against it before the PRD's older scope lists
@@ -60,7 +60,7 @@ In non-interactive shells Go may not be on PATH; prefix commands with `export PA
 
 Makefile recipe lines must start with a TAB (macOS ships GNU make 3.81; no `.RECIPEPREFIX`).
 
-Before every push, run `go test -race ./...`; `.githooks/pre-push` then runs `make check` on the commits being pushed.
+Before every push, run `go test -race ./...`; `.githooks/pre-push` then runs `make check` on the commits being pushed, and `scripts/plan-first.sh guard` and `scripts/proofs.sh` once the project has them.
 `make nightly` runs the full suite on main.
 
 ## Working rules

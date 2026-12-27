@@ -1,7 +1,7 @@
 # bam: run sets core (release trains)
 
 **Status:** Implemented | **Date:** 2026-09-29
-**Product requirements:** [`docs/prd.md`](../../prd.md) §7 "Future", "Run sets"
+**Product requirements:** [`docs/PRD.md`](../../PRD.md) §7 "Future", "Run sets"
 **Builds on:** [`2026-09-12-bam-cli-mvp-design.md`](2026-09-12-bam-cli-mvp-design.md) (config layers, targets, exit codes, JSON contract), [`2026-09-20-bam-v0.3-estimator-design.md`](2026-09-20-bam-v0.3-estimator-design.md) (watch events and progress)
 
 All hosts, keys, user names and paths are placeholders.
@@ -408,7 +408,7 @@ No test sleeps or touches the network outside the e2e suite; `go test -race ./..
 - `README.md` gains a "Release trains" section with the §3.1 example and the §7.1 block.
 - `docs/configuration.md` documents `sets:`, layering and the §3.3 rules.
 - `docs/json.md` documents the §7.2 documents.
-- `docs/prd.md` §7 marks the run sets core as done and keeps the rest under Future.
+- `docs/PRD.md` §7 marks the run sets core as done and keeps the rest under Future.
 
 ## 12. Out of scope
 

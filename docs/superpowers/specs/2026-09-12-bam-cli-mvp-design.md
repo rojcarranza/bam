@@ -1,7 +1,7 @@
 # Bam CLI - MVP Design (v0.1)
 
 **Status:** Implemented | **Date:** 2026-09-12
-**Product requirements:** [`docs/prd.md`](../../prd.md)
+**Product requirements:** [`docs/PRD.md`](../../PRD.md)
 
 This spec is the input to the v0.1 implementation plan. It refines the earlier design notes kept outside this repository; section 14 lists every change from those notes. All hosts, keys and user names are placeholders.
 

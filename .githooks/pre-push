@@ -1,6 +1,7 @@
 #!/bin/sh
 # Refuses a push to any remote but origin and any branch not named <type>/<topic>,
-# then runs `make check` on each new commit being pushed.
+# then runs `make check` on each new commit being pushed, and the stage and proof
+# checks once the project has them.
 # Git passes the remote name as $1 and one line per ref on stdin.
 [ "$1" = origin ] || {
   echo "pre-push: push to '$1' refused; push to origin." >&2
@@ -47,11 +48,28 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM
+# The default branch's copies of the scripts judge a push, so a branch that edits
+# one gains nothing. The branch that brings them is judged by its own.
+planned() {
+  rm -rf "$scratch/check"
+  mkdir "$scratch/check" || return 1
+  for script in plan-first.sh proofs.sh; do
+    git show "origin/main:scripts/$script" >"$scratch/check/$script" 2>/dev/null ||
+      cp "$tree/scripts/$script" "$scratch/check/$script" 2>/dev/null ||
+      rm -f "$scratch/check/$script"
+  done
+  [ -f "$scratch/check/plan-first.sh" ] || return 0
+  (cd "$tree" && sh "$scratch/check/plan-first.sh" guard origin/main && sh "$scratch/check/proofs.sh") >&2
+}
 for commit in $commits; do
   echo "pre-push: make check on $commit" >&2
   if ! git worktree add --quiet --detach "$tree" "$commit" >&2 ||
     ! make --no-print-directory -C "$tree" check >&2; then
     echo "pre-push: push refused; 'make check' did not pass on $commit." >&2
+    exit 1
+  fi
+  if ! planned; then
+    echo "pre-push: push refused; the stage check or a proof did not pass on $commit." >&2
     exit 1
   fi
   git worktree remove --force "$tree" || exit 1

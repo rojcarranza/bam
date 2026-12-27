@@ -5,7 +5,7 @@ Run `docs/models/check.sh` after changing the code a spec names; it downloads a 
 
 | Spec | Rules |
 | --- | --- |
-| `SetRun.tla` | A run of a train starts one build and one `rerun --failed` restarts it at most once, whatever interrupts or kills bam; once bam has stopped, its record names every build it started or says a trigger went unanswered; a stage waits for the ones before it; two bams never work on one run; a successful train is not reopened; a run is recorded failed only when its build failed, Bamboo refused it or its preset timeout ran out, not for an unreachable Bamboo or a lost answer. |
+| `SetRun.tla` | A run of a train starts one build and one `rerun --failed` restarts it at most once, whatever interrupts or kills bam; once bam has stopped, its record names every build it started or says a trigger went unanswered; a stage waits for the ones before it; two bams never work on one run; a successful train is not reopened; a run is recorded failed only when its build failed, Bamboo refused it, asking again could not help or its preset timeout ran out, not for an unreachable Bamboo or a lost answer. |
 | `FileLock.tla` | At most one bam holds a lock on a train or a saved file; a change one bam saved is not lost because another saved; a killed bam's lock never blocks the next. This also between `bam.exe` in Git Bash and bam in WSL, which do not see each other's locks. |
 | `UiSwitch.tla` | In the terminal UI, yes on a question acts on the server the question was asked on, and what the UI shows came from the server it names. |
 

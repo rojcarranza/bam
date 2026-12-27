@@ -234,8 +234,8 @@ Also used later:
 
 ### Before you push
 
-Pushes go to `origin`. There is no GitHub Actions CI, so the checks run on your
-machine.
+Pushes go to `origin`. GitHub Actions runs only the `plan-first` check on a pull
+request, so the other checks run on your machine.
 
 Turn on the pre-push hook once per clone:
 

@@ -1,6 +1,9 @@
 # Bam CLI - Product Requirements
 
-**Status:** Approved for MVP (v0.1) | **Date:** 2026-09-12
+Status: approved 2026-12-27
+
+First written 2026-09-12 for the MVP (v0.1).
+
 **Design spec:** [`docs/superpowers/specs/2026-09-12-bam-cli-mvp-design.md`](superpowers/specs/2026-09-12-bam-cli-mvp-design.md)
 
 All hostnames, project keys, plan keys and user names in this repository are placeholders. This repository is public, and no scan of its history for work names is recorded from before it became public (see [`VISION.md`](../VISION.md#secrets-and-publishing)).
@@ -11,7 +14,7 @@ Bam is the command line for Atlassian Bamboo: trigger, watch and diagnose builds
 
 Bam is a native developer tool, not a REST API wrapper. It is organised around what a user intends ("run my pipeline", "why did it fail"), not around Bamboo's endpoints.
 
-Bam has two faces over one core. Typing `bam` alone opens a terminal UI (a k9s-style plans table with a plan screen for each pipeline) to navigate servers, projects, plans, builds, stages and logs, and to run presets with a keystroke. Typing `bam <command>` gives scriptable commands for speed, scripts and CI. Both call the same use cases, so they cannot disagree. See [`VISION.md`](../VISION.md) for refined scope, including Bamboo agents as a coming feature. Plan creation and editing, and a web dashboard, are out of scope.
+Bam has two faces over one core. Typing `bam` alone opens a terminal UI (a k9s-style plans table with a plan screen for each pipeline) to navigate servers, projects, plans, builds, stages and logs, and to run presets with a keystroke. Typing `bam <command>` gives scriptable commands for speed, scripts and CI. Both call the same use cases, so they cannot disagree. See [`VISION.md`](../VISION.md) for refined scope, including Bamboo agents. Plan creation and editing, and a web dashboard, are out of scope.
 
 ## 2. Problem
 
@@ -43,7 +46,7 @@ Adoption path: the author first, on a personal Bamboo and a work Bamboo; then wo
 
 - **Developer first.** Optimise for people who live in the terminal.
 - **CLI-native.** Standard flags, stdout for data, stderr for messages, pipes and pagers behave as in `git` and `gh`.
-- **Scriptable.** Every command works without a prompt. The only prompt in the command set is the hidden token prompt in `bam login`, and `--with-token` replaces it with stdin. The terminal UI is interactive by nature, and it opens only when `bam` is run alone on a terminal. The other places bam asks you to choose are `bam run` with no name and no `--from` build, a small picker of your presets, `bam preset add`, which asks for a missing plan, branch or name and then shows a form of the preset's variable values, and `bam preset edit`, which shows that form filled with a saved preset. They open only on a terminal: with a pipe, `--json` or `--no-tui`, `bam run` exits 2 and names `bam preset list`, `bam preset add` writes the plan's values at once, and `bam preset edit` takes its changes from flags and never asks, so a script never waits on a key.
+- **Scriptable.** Every command works without a prompt. `bam login` asks for the token without showing it, and `--with-token` replaces that with stdin. A command that restarts builds or takes an agent in or out of rotation asks first, and `--yes` answers it. The terminal UI is interactive by nature, and it opens only when `bam` is run alone on a terminal. The other places bam asks you to choose are `bam run` with no name and no `--from` build, a small picker of your presets, `bam preset add`, which asks for a missing plan, branch or name and then shows a form of the preset's variable values, and `bam preset edit`, which shows that form filled with a saved preset. They open only on a terminal: with a pipe, `--json` or `--no-tui`, `bam run` exits 2 and names `bam preset list`, `bam preset add` writes the plan's values at once, and `bam preset edit` takes its changes from flags and never asks, so a script never waits on a key.
 - **Discoverable.** `bam --help`, `bam build --help` and shell completion teach the tool. Commands are grouped by the Bamboo noun they act on.
 - **Fast.** No request that the output does not need. No output that the user did not ask for.
 - **Predictable.** One command returns one output shape. Exit codes mean the same thing everywhere.
@@ -92,7 +95,7 @@ Adoption path: the author first, on a personal Bamboo and a work Bamboo; then wo
 
 ### Explicitly out of scope
 
-**Note:** [`VISION.md`](../VISION.md) is the authoritative scope. Bamboo agents are coming into scope (see VISION.md). The list below is what is out of scope.
+**Note:** [`VISION.md`](../VISION.md) is the authoritative scope. Bamboo agents are in scope (see VISION.md). The list below is what is out of scope.
 
 - Replacing the Bamboo web UI, or exposing every REST endpoint.
 - Creating or editing Bamboo plans, and a web dashboard.

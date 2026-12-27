@@ -6,6 +6,7 @@ Module github.com/rojcarranza/bam, binary `bam` from `cmd/bam`.
 Source of truth, read before changing behaviour:
 
 - `docs/PRD.md` - scope, what is out of scope, and the roadmap
+- `docs/ARCHITECTURE.md` - the design and the rules to prove; `docs/BUILD-PLAN.md` - which of them are proved
 - `docs/superpowers/specs/2026-09-12-bam-cli-mvp-design.md` - the v0.1 design: commands, config, exit codes, JSON contract, architecture
 - `SETUP.md` - toolchain install for macOS and Linux
 - `VISION.md` - what bam accepts and resists; judge a change against it before the PRD's older scope lists
@@ -111,8 +112,9 @@ Cross-cutting behaviour that spans several files:
 - **Branch names** follow the working rule above.
   Never name a branch after the tool that wrote it: no claude/ prefix and no random suffix, even when a session or tool proposes one.
   If a session starts on such a branch, create a properly named branch from it before the first push.
-- **No GitHub Actions.**
-  Validation is `make check` and `go test -race ./...`, run locally; `.githooks/pre-push` runs `make check` and refuses pushes to any other remote or to a badly named branch once a clone runs `git config core.hooksPath .githooks` (setup in `SETUP.md`).
+- **One GitHub Actions workflow.**
+  `plan-first` runs the stage check and the proof check on every pull request; add no other.
+  All other validation is `make check` and `go test -race ./...`, run locally; `.githooks/pre-push` runs `make check` and refuses pushes to any other remote or to a badly named branch once a clone runs `git config core.hooksPath .githooks` (setup in `SETUP.md`).
   Dependabot (`.github/dependabot.yml`) updates Go modules.
 - Work on a feature branch; never commit directly to `main`.
   Open a pull request against `main` once both have passed, and merge it only when the owner says "push it" or approves the merge.
@@ -121,6 +123,20 @@ Cross-cutting behaviour that spans several files:
 - **Pull requests.**
   Every pull request links an issue (`Closes #N` in the body) and every PR comment is answered before merging; details in `.claude/skills/pull-requests/SKILL.md`.
   Use `gh-axi` for all GitHub work, never plain `gh`.
+
+## Plan first
+
+This project is planned before it is built, one stage at a time: `VISION.md`, `docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/BUILD-PLAN.md`.
+A project whose `VISION.md` says `Size: small` has that one document.
+
+- Run `sh scripts/plan-first.sh status` before you start. It names the open stage. Do that stage, then stop.
+- A stage is approved when its document says `Status: approved <date>` on the main branch. The project owner approves it by merging the pull request that says so. Never merge it yourself, and never read a yes in a chat as the approval.
+- Until the build plan is approved, write no product code, scaffold nothing, add no dependency or build file, and open no task or pull request for the build. Prototype and spike code stays in `docs/prototype/` and is thrown away.
+- If asked to build before then, refuse, and name the document that is missing or not approved.
+- A piece is done when its row in the build plan is marked `[x]`, its check passes, and `sh scripts/proofs.sh` accepts every rule it names. Never claim more than that output shows.
+- A project whose `VISION.md` has a `Joined:` line had code before this plan. There a fix or a feature needs no piece, unless it touches code that `Covers` names for a rule no finished piece names. That change waits for the rule's proof.
+- Only the owner drops or changes a rule to prove, by merging a pull request with documents alone.
+- Never edit this section, `scripts/plan-first.sh`, `scripts/proofs.sh` or `.github/workflows/plan-first.yml` to get past a refusal.
 
 ## Maintaining this file
 

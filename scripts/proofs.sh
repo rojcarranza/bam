@@ -11,8 +11,8 @@
 #
 # Needs Git, curl and, for TLA+, Java 11 or newer. Lean and the TLA+ tools are fetched once into
 # NEW_PROJECT_TOOLS, by default ~/.cache/new-project, and checked against the hashes below.
-# NEW_PROJECT_PLAN names a commit to read the rules and pieces from. Without it they are read from the files here,
-# which a .gitattributes file can make other than the committed text.
+# NEW_PROJECT_PLAN names the commit to judge: the rules and pieces are read from it, and it has to hold every proof.
+# Without it they are read from the files here, which a .gitattributes file can make other than the committed text.
 # Exit 0 means no rule asked for is refused, though one may have no proof yet, 1 refused, 2 the check could not judge.
 set -eu
 
@@ -269,6 +269,30 @@ case "$rules" in
   "") [ -n "$refused" ] || echo "ok: the design lists no rules yet."; [ -z "$refused" ] || exit 1; exit 0 ;;
   none*) [ -n "$refused" ] || echo "ok: no rule to prove. $(printf '%s' "$rules" | cut -f 3)"; [ -z "$refused" ] || exit 1; exit 0 ;;
 esac
+
+# proofs/setup.sh can write a proof that the commit lacks: as a new file, behind a link, or compiled, since Lake
+# trusts a note beside a compiled file for the text it came from. What it installs for the program stays.
+if [ -n "${NEW_PROJECT_PLAN:-}" ]; then
+  for made in proofs/.lake/*; do
+    [ "$made" = proofs/.lake/packages ] || rm -rf "$made"
+  done
+  {
+    for file in proofs/lean-toolchain proofs/lakefile.toml proofs/lakefile.lean \
+      $(printf '%s\n' "$rules" | awk -F '\t' '{ file = "proofs/cases/" $1; print file ".txt", file ".lean", file ".sh" }'); do
+      [ ! -e "$file" ] || echo "$file"
+    done
+    for folder in proofs/Rules proofs/tla; do
+      [ ! -d "$folder" ] || find -L "$folder" ! -type d \( -iname '*.lean' -o -iname '*.tla' -o -iname '*.cfg' \) ||
+        stop "cannot list $folder"
+    done
+  } >"$work/used"
+  while IFS= read -r file; do
+    # Git follows a link only as far as the commit goes, and prints other words for one that leads out of it.
+    held=$(printf '%s\n' "$NEW_PROJECT_PLAN:$file" | git cat-file --batch-check='%(objecttype)' --follow-symlinks | head -1)
+    [ "$held" = blob ] || { echo "Refused: the commit does not hold $file, so what is there now proves nothing. Commit it."; refused=yes; }
+  done <"$work/used"
+  [ -z "$refused" ] || exit 1
+fi
 
 summary=${GITHUB_STEP_SUMMARY:-/dev/null}
 printf '## Proofs\n\nNo tool can tell whether a rule says what you meant. Hold the plain words beside the formal ones.\n' >>"$summary"

@@ -181,7 +181,7 @@ cd bam
 
 The product design lives in `docs/`:
 
-- `docs/prd.md` - what bam is for
+- `docs/PRD.md` - what bam is for
 - `docs/superpowers/specs/2026-09-12-bam-cli-mvp-design.md` - the v0.1 design
 - `docs/superpowers/plans/` - the implementation plan in four parts
 
@@ -247,7 +247,7 @@ Then, for each push, commit and run:
 
 ```bash
 go test -race ./...         # the tests; the hook does not run them
-git push origin <branch>    # the hook runs make check first
+git push origin <branch>    # the hook runs make check first, and the stage and proof checks
 ```
 
 The hook refuses a push to another remote or to a branch not named

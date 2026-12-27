@@ -171,3 +171,60 @@ func TestSeveralRefsAndUncommittedFiles(t *testing.T) {
 		t.Errorf("the hook left a checkout behind:\n%s", list)
 	}
 }
+
+// The owner's ask: the push hook runs the new-project skill's stage check and proof check once the
+// project has them, since a push is where bam is checked. The skill's workflow takes both scripts
+// from the default branch, so a branch cannot free itself by editing one.
+//
+// Stand-ins for the two scripts, as for make: the stage check refuses a commit that holds a file
+// named unplanned, the proof check one that holds unproved.
+func TestStageAndProofChecks(t *testing.T) {
+	c, _, good, _ := newClone(t)
+	guard := `[ "$1 $2" = "guard origin/main" ] || exit 2
+test ! -e unplanned
+`
+	proofs := "test ! -e unproved\n"
+
+	// commit returns a commit on a new branch from base that adds the files.
+	commit := func(base, branch string, files map[string]string) string {
+		t.Helper()
+		c.git("switch", "-qc", branch, base)
+		for name, body := range files {
+			c.write(name, body)
+		}
+		c.git("add", "-A")
+		c.git("commit", "-qm", branch)
+		return c.git("rev-parse", "HEAD")
+	}
+	push := func(sha string) (bool, string) {
+		t.Helper()
+		out, err := c.try("push", "--dry-run", "origin", sha+":refs/heads/feat/a")
+		return err == nil, out
+	}
+	expect := func(what, sha string, accepted bool) {
+		t.Helper()
+		if got, out := push(sha); got != accepted {
+			t.Errorf("%s: accepted %v, want %v\n%s", what, got, accepted, out)
+		}
+	}
+
+	scripts := map[string]string{"scripts/plan-first.sh": guard, "scripts/proofs.sh": proofs}
+	bring := commit(good, "bring", scripts)
+	expect("the branch that brings the scripts", bring, true)
+	expect("its own stage check", commit(bring, "bring-unplanned", map[string]string{"unplanned": ""}), false)
+
+	c.git("push", "-q", "--no-verify", "origin", bring+":main")
+	c.git("fetch", "-q", "origin")
+	expect("a change both checks accept", commit(bring, "fine", map[string]string{"note": "fine"}), true)
+	expect("a change the stage check refuses", commit(bring, "unplanned", map[string]string{"unplanned": ""}), false)
+	expect("a change the proof check refuses", commit(bring, "unproved", map[string]string{"unproved": ""}), false)
+	expect("a branch that loosens both scripts", commit(bring, "loosened", map[string]string{
+		"scripts/plan-first.sh": "exit 0\n", "scripts/proofs.sh": "exit 0\n", "unplanned": "", "unproved": "",
+	}), false)
+	c.git("switch", "-qc", "removed", bring)
+	c.git("rm", "-qr", "scripts")
+	c.write("unplanned", "")
+	c.git("add", "-A")
+	c.git("commit", "-qm", "removed")
+	expect("a branch that removes both scripts", c.git("rev-parse", "HEAD"), false)
+}

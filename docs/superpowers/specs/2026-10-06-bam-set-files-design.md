@@ -1,7 +1,7 @@
 # bam: run a set from a file (`bam set run -f`)
 
 **Status:** Implemented | **Date:** 2026-10-06
-**Product requirements:** [`docs/prd.md`](../../prd.md) §7 "Future", "Run sets" (batch files)
+**Product requirements:** [`docs/PRD.md`](../../PRD.md) §7 "Future", "Run sets" (batch files)
 **Builds on:** [`2026-09-29-bam-run-sets-core-design.md`](2026-09-29-bam-run-sets-core-design.md) (configuration §3, record §5, resume §5.3), [`2026-10-05-bam-set-matrix-design.md`](2026-10-05-bam-set-matrix-design.md), [`2026-10-05-bam-set-rerun-failed-design.md`](2026-10-05-bam-set-rerun-failed-design.md)
 
 All hosts, keys, user names and paths are placeholders.

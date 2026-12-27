@@ -3,7 +3,7 @@
 `bam` is a Go CLI that drives Atlassian Bamboo Data Center over REST with a
 personal access token. Module `github.com/rojcarranza/bam`, binary `bam` from
 `cmd/bam`. The design lives in `docs/superpowers/specs/` and the scope in
-`docs/prd.md`; if code and spec disagree, the spec wins.
+`docs/PRD.md`; if code and spec disagree, the spec wins.
 
 Review Go diffs for correctness first, then for the repository rules below.
 These rules are not visible from the diff alone, so check them explicitly.
@@ -110,5 +110,5 @@ no "Generated with Claude Code" line, in either commit messages or PR bodies.
 
 - Formatting: `gofmt` and `golangci-lint` already gate it in `make check`.
 - Style preferences that match the surrounding code.
-- Missing features that `docs/prd.md` lists as out of scope or as a later
+- Missing features that `docs/PRD.md` lists as out of scope or as a later
   version.

@@ -1,7 +1,7 @@
 # bam: Kubernetes rollout status after a deploy
 
 **Status:** Rejected | **Date:** 2026-10-07
-**Product requirements:** [`docs/prd.md`](../../prd.md) §7 "Future" (Kubernetes: read-only rollout status per environment)
+**Product requirements:** [`docs/PRD.md`](../../PRD.md) §7 "Future" (Kubernetes: read-only rollout status per environment)
 **Builds on:** [`2026-09-12-bam-cli-mvp-design.md`](2026-09-12-bam-cli-mvp-design.md) (§5 exit codes, §7 JSON), [`2026-09-29-bam-run-sets-core-design.md`](2026-09-29-bam-run-sets-core-design.md) (set runs), [`2026-10-05-bam-set-rerun-failed-design.md`](2026-10-05-bam-set-rerun-failed-design.md)
 
 All hosts, keys, contexts, namespaces, user names and paths are placeholders.
@@ -13,7 +13,7 @@ The owner decided not to build this design. It stays here as the record of what 
 - **Pipelines already wait.** Teams that deploy to Kubernetes from Bamboo usually make the deploy job wait: `helm upgrade --wait` or `--atomic`, a `kubectl rollout status` step, or an Argo CD sync that waits for healthy. Their green build already means the deploy landed, and this feature would check it a second time.
 - **It narrows who can use bam.** Everything else in bam needs a Bamboo URL and a token. This needs `kubectl`, a kubeconfig and cluster access on each user's machine; many people who trigger deploys have none.
 - **It serves one platform.** Teams on ECS, virtual machines, Nomad or serverless gain nothing, while bam would carry a Kubernetes package, its states and its JSON fields for good (JSON fields are never removed).
-- **It is outside bam's scope.** bam is a remote control for Bamboo (`docs/prd.md`); reading a second system is another product.
+- **It is outside bam's scope.** bam is a remote control for Bamboo (`docs/PRD.md`); reading a second system is another product.
 
 If users ask for "wait until the deploy has landed", the broader answer is a generic post-build check: a command the preset names (`curl -f …/health`, `kubectl rollout status …`), run after a green build, its exit code deciding the run. Because a committed `.bam.yaml` must never run commands on whoever runs bam, that setting could only live in the machine config. It gets its own design if the need appears.
 
@@ -211,7 +211,7 @@ Test first. No test runs kubectl, touches a cluster, or sleeps.
 - `docs/configuration.md`: the `rollout` block.
 - `docs/json.md`: the new events and fields.
 - `docs/cli/` regenerated (`make docs`).
-- `docs/prd.md`: the Kubernetes item points here.
+- `docs/PRD.md`: the Kubernetes item points here.
 - `CHANGELOG.md` `[Unreleased]`: one line.
 - CLAUDE.md: the layering table rows (§8).
 

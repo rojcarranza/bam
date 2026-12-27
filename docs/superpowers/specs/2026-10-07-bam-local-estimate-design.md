@@ -1,7 +1,7 @@
 # bam: a local duration estimate when Bamboo has none
 
 **Status:** Implemented | **Date:** 2026-10-07
-**Product requirements:** [`docs/prd.md`](../../prd.md) §7 "Future" (local duration estimator)
+**Product requirements:** [`docs/PRD.md`](../../PRD.md) §7 "Future" (local duration estimator)
 **Builds on:** [`2026-09-20-bam-v0.3-estimator-design.md`](2026-09-20-bam-v0.3-estimator-design.md) (§2 rejected alternative, §5 progress on every poll, §8 JSON)
 
 All hosts, keys, user names and paths are placeholders.

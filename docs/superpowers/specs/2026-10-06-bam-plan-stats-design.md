@@ -1,7 +1,7 @@
 # bam: plan statistics (`bam plan stats`)
 
 **Status:** Implemented | **Date:** 2026-10-06
-**Product requirements:** [`docs/prd.md`](../../prd.md) §7 "Future", "Run sets" (plan statistics)
+**Product requirements:** [`docs/PRD.md`](../../PRD.md) §7 "Future", "Run sets" (plan statistics)
 **Builds on:** [`2026-09-12-bam-cli-mvp-design.md`](2026-09-12-bam-cli-mvp-design.md) §2.2 (argument resolution), §7 (JSON contract)
 
 All hosts, keys, user names and paths are placeholders.

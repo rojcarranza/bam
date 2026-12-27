@@ -35,7 +35,8 @@ jobs:
 
       # proofs/setup.sh installs what the shipped program needs to answer the cases. It comes from the
       # pull request and can write any file here, so this shell holds the check while that script runs,
-      # and every committed file goes back to its commit before the check reads it. New files stay.
+      # and every committed file goes back to its commit before the check reads it. New files stay, and the
+      # check refuses one that stands in for a proof.
       # The script can also make Git skip or change a file, by a flag, a hook, a filter, an attribute or
       # a replaced commit. So a new repository, with none of the person's settings and only the commit's
       # own attributes, fetches the commit and writes the files. A fetch works out each object's hash

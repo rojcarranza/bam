@@ -520,6 +520,10 @@ EOF
 }
 
 ref=${2:-}
+# read_at finds nothing at a ref that is no commit, which would read as a design with no rules.
+case "${1:-status}" in rules | pieces | due)
+  [ -z "$ref" ] || git rev-parse -q --verify "$ref^{commit}" >/dev/null || stop "$ref is not a commit" ;;
+esac
 case "${1:-status}" in
   status) status "$ref" ;;
   guard) guard "$ref" ;;

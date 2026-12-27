@@ -11,6 +11,8 @@
 #
 # Needs Git, curl and, for TLA+, Java 11 or newer. Lean and the TLA+ tools are fetched once into
 # NEW_PROJECT_TOOLS, by default ~/.cache/new-project, and checked against the hashes below.
+# NEW_PROJECT_PLAN names a commit to read the rules and pieces from. Without it they are read from the files here,
+# which a .gitattributes file can make other than the committed text.
 # Exit 0 means no rule asked for is refused, though one may have no proof yet, 1 refused, 2 the check could not judge.
 set -eu
 
@@ -24,7 +26,7 @@ ALLOWED_AXIOMS="propext Classical.choice Quot.sound"
 stop() { echo "proofs: $*" >&2; exit 2; }
 
 here=$(cd "$(dirname "$0")" && pwd)
-plan() { sh "$here/plan-first.sh" "$@"; }
+plan() { sh "$here/plan-first.sh" "$1" "${NEW_PROJECT_PLAN:-}"; }
 cd "$(git rev-parse --show-toplevel)" || stop "this is not a Git repository"
 tools=${NEW_PROJECT_TOOLS:-${XDG_CACHE_HOME:-$HOME/.cache}/new-project}
 # macOS's mktemp ignores TMPDIR unless it is given a path, and a sandbox may allow no other temporary folder.
@@ -118,6 +120,34 @@ need_tla() {
   java -version >"$work/java.log" 2>&1 || { why="Java is missing; TLA+ needs Java 11 or newer"; return 1; }
   file=$tools/tla2tools-$TLA_VERSION.jar
   [ -f "$file" ] || fetch "https://github.com/tlaplus/tlaplus/releases/download/v$TLA_VERSION/tla2tools.jar" "$TLA_SHA256" "$file" || return 1
+  # Each set of seen states in this TLC opens a port for TLC on other computers, which nothing here uses and
+  # Claude Code's sandbox refuses on a Mac. This start of TLC gives it one that never opens. Java compiles it
+  # on the way, which a Java without a compiler cannot, so there TLC starts as it is.
+  cat >"$work/NoPort.java" <<'JAVA'
+import java.io.IOException;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.rmi.server.RMISocketFactory;
+import java.util.concurrent.locks.LockSupport;
+
+class NoPort {
+  public static void main(String[] args) throws Exception {
+    RMISocketFactory.setSocketFactory(new RMISocketFactory() {
+      public Socket createSocket(String host, int port) throws IOException {
+        throw new IOException("TLC runs on this computer alone");
+      }
+      public ServerSocket createServerSocket(int port) throws IOException {
+        return new ServerSocket() {
+          public Socket accept() { while (true) LockSupport.park(); }
+        };
+      }
+    });
+    tlc2.TLC.main(args);
+  }
+}
+JAVA
+  tlc=tlc2.TLC
+  if java --list-modules 2>/dev/null | grep -q '^jdk\.compiler'; then tlc=$work/NoPort.java; fi
   jar=$file
 }
 
@@ -169,7 +199,7 @@ lean_cases() {
 run_tlc() { # config, log
   rm -rf "$work/tla"; mkdir "$work/tla"
   cp proofs/tla/*.tla "$work/tla/"; cp "proofs/tla/$1" "$work/tla/run.cfg"
-  (cd "$work/tla" && java -XX:+UseParallelGC -Djava.io.tmpdir="$work" -cp "$jar" tlc2.TLC -workers auto -metadir "$work/tla/states" -config run.cfg "$spec") >"$2" 2>&1
+  (cd "$work/tla" && java -XX:+UseParallelGC -Djava.io.tmpdir="$work" -cp "$jar" "$tlc" -workers auto -metadir "$work/tla/states" -config run.cfg "$spec") >"$2" 2>&1
 }
 
 tla_proof() {
@@ -188,7 +218,11 @@ tla_proof() {
   run_tlc "$1.cfg" "$work/good.log" && code=0 || code=$?
   states=$(sed -n 's/.* \([0-9][0-9]*\) distinct states found, 0 states left on queue.*/\1/p' "$work/good.log" | tail -1)
   if [ "$code" != 0 ] || ! grep -q 'Model checking completed. No error has been found' "$work/good.log" || [ -z "$states" ]; then
-    why="TLC refused it: $(grep -m1 '^Error' "$work/good.log" || tail -1 "$work/good.log")"; return 1
+    if grep -q 'Listen failed on port' "$work/good.log"; then
+      why="TLC could not start: it opens a local port, and this session's sandbox or system refuses that. The spec was not checked. Install a full JDK, version 11 or newer, with which this check needs no port. Or, in Claude Code's sandbox, the owner can set sandbox.network.allowLocalBinding to true in their settings"
+    else why="TLC refused it: $(grep -m1 '^Error' "$work/good.log" || tail -1 "$work/good.log")"
+    fi
+    return 1
   fi
   [ "$states" -gt 1 ] || { why="the spec has one state, so nothing ever happens in it"; return 1; }
   run_tlc "$1.broken.cfg" "$work/broken.log" || true

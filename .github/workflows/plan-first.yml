@@ -36,6 +36,13 @@ jobs:
       # proofs/setup.sh installs what the shipped program needs to answer the cases. It comes from the
       # pull request and can write any file here, so this shell holds the check while that script runs,
       # and every committed file goes back to its commit before the check reads it. New files stay.
+      # The script can also make Git skip or change a file, by a flag, a hook, a filter, an attribute or
+      # a replaced commit. So a new repository, with none of the person's settings and only the commit's
+      # own attributes, fetches the commit and writes the files. A fetch works out each object's hash
+      # again and brings no flag, hook or setting along. Of the old repository only the tags come too.
+      #
+      # An attributes file in the pull request can still write a document as other text than its commit
+      # holds, by an encoding or "ident". So the rules and pieces are read from the commit, not from the files.
       - name: Proof check
         run: |
           commit=$(git rev-parse HEAD)
@@ -43,9 +50,17 @@ jobs:
           proofs=$(cat "$RUNNER_TEMP/check/proofs.sh")
           if [ -f proofs/setup.sh ]; then
             sh proofs/setup.sh
-            git reset -q --hard "$commit"
+            used=$(mktemp -d "$RUNNER_TEMP/used.XXXXXX")
+            mv .git "$used/.git"
+            (
+              export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ATTR_NOSYSTEM=1 GIT_ATTR_SOURCE="$commit"
+              git init -q --template= &&
+                git config core.attributesFile /dev/null &&
+                git fetch -q --tags "$used/.git" "$commit" &&
+                git reset -q --hard "$commit"
+            ) || { echo "Refused: the committed files cannot be read back after proofs/setup.sh."; exit 1; }
           fi
           check=$(mktemp -d "$RUNNER_TEMP/check.XXXXXX")
           printf '%s\n' "$stages" > "$check/plan-first.sh"
           printf '%s\n' "$proofs" > "$check/proofs.sh"
-          sh "$check/proofs.sh"
+          NEW_PROJECT_PLAN=$commit sh "$check/proofs.sh"

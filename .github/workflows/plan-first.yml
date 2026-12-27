@@ -1,0 +1,40 @@
+# The new-project skill's stage check and proof check, on every pull request.
+# Turn on "require status checks" for plan-first on the base branch; without that GitHub only
+# shows a failure and still lets the pull request merge.
+name: plan-first
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  plan-first:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      BASE: origin/${{ github.base_ref }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The base branch's copy judges the change, so a pull request that edits a script gains nothing.
+      - name: Take the check from the base branch
+        run: |
+          mkdir -p "$RUNNER_TEMP/check"
+          for script in plan-first.sh proofs.sh; do
+            git show "$BASE:scripts/$script" > "$RUNNER_TEMP/check/$script" 2>/dev/null ||
+              cp "scripts/$script" "$RUNNER_TEMP/check/$script"
+          done
+
+      - name: Stage check
+        run: sh "$RUNNER_TEMP/check/plan-first.sh" guard "$BASE"
+
+      # proofs/setup.sh installs what the shipped program needs to answer the cases.
+      - name: Proof check
+        run: |
+          if [ -f proofs/setup.sh ]; then sh proofs/setup.sh; fi
+          sh "$RUNNER_TEMP/check/proofs.sh"

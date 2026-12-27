@@ -1,5 +1,9 @@
 # Vision
 
+Status: approved 2026-12-27
+Size: medium
+Joined: 2026-12-27
+
 `bam` exists so that a developer spends less manual effort on Bamboo pipelines, from triggering them while building features to building, testing and improving them, and gets insight into how to make them better.
 It is built for its author and their team, who run Bamboo Data Center plans with variables, often many at once, and it turns their intent ("build my branch", "test these pipelines", "why did it fail") into the right REST calls, readable output and stable exit codes.
 It owns exactly one thing: the command line for working with Bamboo pipelines, from intent to the Bamboo link when the browser is needed.
@@ -50,7 +54,7 @@ This repository is public. No scan of its history for work names (hosts, project
 ## Scope
 
 `bam` is not a REST wrapper that exposes every endpoint, and it is organised around what a person intends, not around Bamboo's endpoints.
-Bamboo agents are coming into scope. It does not create or edit Bamboo plans, and it has no web dashboard.
+Bamboo agents are in scope. It does not create or edit Bamboo plans, and it has no web dashboard.
 It does not handle deployment projects, Bamboo Server, basic authentication or Bamboo before 9.x.
 It does not run Terraform, Ansible, Helm or kubectl, and it does not read clusters; deploy pipelines already wait for their own rollouts.
 Features come from a written user story and a design, and a rejected design stays on record with its reason.

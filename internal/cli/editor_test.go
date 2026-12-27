@@ -67,15 +67,13 @@ func TestRunEditorCancelled(t *testing.T) {
 }
 
 func TestRunEditorNotFound(t *testing.T) {
-	// Every bam test run on the computer shares the default temp folder, so
-	// look for leftovers in one that only this test writes to.
-	tmp := t.TempDir()
-	t.Setenv("TMPDIR", tmp)
-	t.Setenv("TMP", tmp) // what Windows reads
-	require.Equal(t, tmp, os.TempDir())
+	// The default temp folder is shared with other bam test runs, and Windows
+	// ignores TMP for the SYSTEM account, so a leftover is recognized by a
+	// marker only this test writes instead of by a folder of its own.
+	marker := t.TempDir()
 
 	for _, cmd := range []string{"bam-no-such-editor-xyz", filepath.Join(t.TempDir(), "missing")} {
-		_, err := runEditor(cmd, []byte("a=1\n"))
+		_, err := runEditor(cmd, []byte("a="+marker+"\n"))
 		require.Error(t, err, cmd)
 		assert.Equal(t, errs.KindConfig, errs.KindOf(err), cmd)
 		var e *errs.Error
@@ -83,7 +81,12 @@ func TestRunEditorNotFound(t *testing.T) {
 		assert.Equal(t, "set BAM_EDITOR or EDITOR", e.Try)
 	}
 
-	left, err := filepath.Glob(filepath.Join(tmp, "bam-run-*.env"))
+	paths, err := filepath.Glob(filepath.Join(os.TempDir(), "bam-run-*.env"))
 	require.NoError(t, err)
-	assert.Empty(t, left, "the temp file is removed even when the editor is not found")
+	for _, path := range paths {
+		// Another run may remove its own file between the glob and this read.
+		if b, err := os.ReadFile(path); err == nil {
+			assert.NotContains(t, string(b), marker, "the temp file is removed even when the editor is not found")
+		}
+	}
 }

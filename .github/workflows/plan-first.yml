@@ -33,8 +33,19 @@ jobs:
       - name: Stage check
         run: sh "$RUNNER_TEMP/check/plan-first.sh" guard "$BASE"
 
-      # proofs/setup.sh installs what the shipped program needs to answer the cases.
+      # proofs/setup.sh installs what the shipped program needs to answer the cases. It comes from the
+      # pull request and can write any file here, so this shell holds the check while that script runs,
+      # and every committed file goes back to its commit before the check reads it. New files stay.
       - name: Proof check
         run: |
-          if [ -f proofs/setup.sh ]; then sh proofs/setup.sh; fi
-          sh "$RUNNER_TEMP/check/proofs.sh"
+          commit=$(git rev-parse HEAD)
+          stages=$(cat "$RUNNER_TEMP/check/plan-first.sh")
+          proofs=$(cat "$RUNNER_TEMP/check/proofs.sh")
+          if [ -f proofs/setup.sh ]; then
+            sh proofs/setup.sh
+            git reset -q --hard "$commit"
+          fi
+          check=$(mktemp -d "$RUNNER_TEMP/check.XXXXXX")
+          printf '%s\n' "$stages" > "$check/plan-first.sh"
+          printf '%s\n' "$proofs" > "$check/proofs.sh"
+          sh "$check/proofs.sh"

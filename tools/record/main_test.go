@@ -3,11 +3,12 @@ package main
 import (
 	"bytes"
 	"encoding/json"
-	"io"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/rojcarranza/bam/internal/provider/bamboo"
@@ -192,18 +193,29 @@ func TestWarnResidualReportsAnotherUser(t *testing.T) {
 	assert.Contains(t, out, `"IT" is short enough`)
 }
 
+// captureStdout runs f with os.Stdout replaced by a file and returns what it
+// wrote. A pipe would block f once its buffer is full, which on Windows is soon.
 func captureStdout(t *testing.T, f func()) string {
 	t.Helper()
-	old := os.Stdout
-	rd, w, err := os.Pipe()
+	path := filepath.Join(t.TempDir(), "stdout")
+	out, err := os.Create(path)
 	require.NoError(t, err)
-	os.Stdout = w
+	defer func() { _ = out.Close() }()
+	old := os.Stdout
+	os.Stdout = out
+	defer func() { os.Stdout = old }()
 	f()
-	require.NoError(t, w.Close())
-	os.Stdout = old
-	data, err := io.ReadAll(rd)
+	data, err := os.ReadFile(path)
 	require.NoError(t, err)
 	return string(data)
+}
+
+// Recording the lab plans hung on Windows when its output outgrew a pipe
+// nobody was reading yet. This much outgrows the pipe of every system.
+func TestCaptureStdoutTakesMoreThanAPipeHolds(t *testing.T) {
+	want := strings.Repeat("children_results.json 200\n", 40_000)
+	got := captureStdout(t, func() { fmt.Print(want) })
+	assert.True(t, got == want, "got %d bytes, want %d", len(got), len(want))
 }
 
 // A name right after an HTML tag, as in a build reason's link text, must be

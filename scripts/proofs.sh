@@ -27,7 +27,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 plan() { sh "$here/plan-first.sh" "$@"; }
 cd "$(git rev-parse --show-toplevel)" || stop "this is not a Git repository"
 tools=${NEW_PROJECT_TOOLS:-${XDG_CACHE_HOME:-$HOME/.cache}/new-project}
-work=$(mktemp -d)
+# macOS's mktemp ignores TMPDIR unless it is given a path, and a sandbox may allow no other temporary folder.
+work=$(mktemp -d "${TMPDIR:-/tmp}/proofs.XXXXXX") || stop "cannot make a temporary folder in ${TMPDIR:-/tmp}"
 trap 'rm -rf "$work"' EXIT
 trap 'exit 2' HUP INT TERM
 

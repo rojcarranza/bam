@@ -8,31 +8,41 @@
   exit 1
 }
 pattern='^refs/heads/(feat|fix|chore|test|refactor|docs|perf|ci|build|inf|tmp)/[a-z0-9][a-z0-9._-]*$'
-zero=0000000000000000000000000000000000000000
-
-# Commits already on origin's default branch have nothing new to check.
-on_default_branch() {
-  git merge-base --is-ancestor "$1" refs/remotes/origin/HEAD 2>/dev/null ||
-    git merge-base --is-ancestor "$1" refs/remotes/origin/main 2>/dev/null
-}
+# In full, because Git takes a local branch or tag named origin/main first. Not origin/HEAD,
+# which may name any branch.
+main=refs/remotes/origin/main
 
 status=0
 commits=
-while read -r _ local_sha remote_ref _; do
-  [ "$local_sha" = "$zero" ] && continue
-  if ! printf '%s\n' "$remote_ref" | grep -Eq "$pattern"; then
+while IFS= read -r line; do
+  # "<pushed> <its commit> <branch on origin> <its old commit>", where <pushed> may hold spaces,
+  # such as HEAD^{/fix a}. So the line is read from its end.
+  line=${line% *}
+  remote_ref=${line##* }
+  line=${line% *}
+  local_sha=${line##* }
+  # A deletion sends an all-zero id.
+  case "$local_sha" in *[!0]*) ;; *) continue ;; esac
+  # In another language [a-z] also matches letters such as é.
+  if ! printf '%s\n' "$remote_ref" | LC_ALL=C grep -Eq "$pattern"; then
     echo "pre-push: branch '$remote_ref' must be named <type>/<topic> (feat, fix, chore, test, refactor, docs, perf, ci, build, inf or tmp)" >&2
     status=1
     continue
   fi
   # A tmp/ branch is a throwaway that only asks for checks elsewhere.
   case "$remote_ref" in refs/heads/tmp/*) continue ;; esac
-  on_default_branch "$local_sha" && continue
+  # Commits already on origin's default branch have nothing new to check.
+  git merge-base --is-ancestor "$local_sha" "$main" 2>/dev/null && continue
   case " $commits " in *" $local_sha "*) continue ;; esac
   commits="$commits $local_sha"
 done
 [ "$status" = 0 ] || exit 1
 [ -n "$commits" ] || exit 0
+# Without it the pushed commit's own scripts would be the ones to judge it.
+git rev-parse -q --verify "$main^{commit}" >/dev/null || {
+  echo "pre-push: no origin/main to judge against; run git fetch origin." >&2
+  exit 1
+}
 
 # git points GIT_DIR and friends at this clone while a hook runs; left set, the git
 # commands in the checks and their tests would act on it instead of their own folder.
@@ -50,16 +60,18 @@ trap cleanup EXIT
 trap 'exit 130' INT TERM
 # The default branch's copies of the scripts judge a push, so a branch that edits
 # one gains nothing. The branch that brings them is judged by its own.
-planned() {
+# A .gitattributes file can have the checkout hold a plan other than the committed one, so the
+# proof check is told which commit to read it from.
+planned() { # commit
   rm -rf "$scratch/check"
   mkdir "$scratch/check" || return 1
   for script in plan-first.sh proofs.sh; do
-    git show "origin/main:scripts/$script" >"$scratch/check/$script" 2>/dev/null ||
+    git show "$main:scripts/$script" >"$scratch/check/$script" 2>/dev/null ||
       cp "$tree/scripts/$script" "$scratch/check/$script" 2>/dev/null ||
       rm -f "$scratch/check/$script"
   done
   [ -f "$scratch/check/plan-first.sh" ] || return 0
-  (cd "$tree" && sh "$scratch/check/plan-first.sh" guard origin/main && sh "$scratch/check/proofs.sh") >&2
+  (cd "$tree" && sh "$scratch/check/plan-first.sh" guard "$main" && NEW_PROJECT_PLAN=$1 sh "$scratch/check/proofs.sh") >&2
 }
 for commit in $commits; do
   echo "pre-push: make check on $commit" >&2
@@ -68,7 +80,7 @@ for commit in $commits; do
     echo "pre-push: push refused; 'make check' did not pass on $commit." >&2
     exit 1
   fi
-  if ! planned; then
+  if ! planned "$commit"; then
     echo "pre-push: push refused; the stage check or a proof did not pass on $commit." >&2
     exit 1
   fi

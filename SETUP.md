@@ -253,7 +253,9 @@ git push origin <branch>    # the hook runs make check first, and the stage and 
 The hook refuses a push to another remote or to a branch not named
 `<type>/<topic>`. It then runs `make check` on a clean checkout of each pushed
 commit and refuses the push if that fails. It skips the check for a deleted
-branch, a `tmp/` branch and a commit already on origin's default branch.
+branch, a `tmp/` branch and a commit already on `origin/main`. It judges each
+commit against `origin/main`, so a clone that lacks it runs `git fetch origin`
+first.
 
 `make check` runs golangci-lint, gofmt, shellcheck, the fixture guard, the
 private names check, the demo GIF check, a fresh `docs/cli`, a Linux vet and

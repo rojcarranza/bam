@@ -23,7 +23,8 @@ type clone struct {
 
 func (c clone) try(args ...string) (string, error) {
 	cmd := exec.Command("git", append([]string{"-C", c.root}, args...)...)
-	cmd.Env = append(os.Environ(),
+	// The caller's own NEW_PROJECT_PLAN would hide that the hook names no commit to judge.
+	cmd.Env = append(os.Environ(), "NEW_PROJECT_PLAN=", "GITHUB_STEP_SUMMARY=",
 		"GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1",
 		"GIT_AUTHOR_NAME=jdoe", "GIT_AUTHOR_EMAIL=jdoe@example.com",
 		"GIT_COMMITTER_NAME=jdoe", "GIT_COMMITTER_EMAIL=jdoe@example.com")
@@ -180,7 +181,7 @@ func TestSeveralRefsAndUncommittedFiles(t *testing.T) {
 // named unplanned, the proof check one that holds unproved.
 func TestStageAndProofChecks(t *testing.T) {
 	c, _, good, _ := newClone(t)
-	guard := `[ "$1 $2" = "guard origin/main" ] || exit 2
+	guard := `[ "$1 $2" = "guard refs/remotes/origin/main" ] || exit 2
 test ! -e unplanned
 `
 	proofs := "test ! -e unproved\n"
@@ -227,4 +228,161 @@ test ! -e unplanned
 	c.git("add", "-A")
 	c.git("commit", "-qm", "removed")
 	expect("a branch that removes both scripts", c.git("rev-parse", "HEAD"), false)
+}
+
+// read returns a file of this repository, named from its root.
+func read(t *testing.T, rel string) string {
+	t.Helper()
+	body, err := os.ReadFile(filepath.Join("..", "..", rel))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(body)
+}
+
+// The bug: a finished piece without its proof was pushed, because the commit's own .gitattributes
+// had the hook's checkout hold a plan that said otherwise. These run the project's own check scripts.
+//
+// The files go straight into the store: "git add" would read the plan back under the attribute.
+func TestPlanIsReadAsCommitted(t *testing.T) {
+	c, _, good, _ := newClone(t)
+	plan := read(t, "tools/prepush/testdata/plan-with-an-open-piece.md")
+	finished := strings.Replace(plan, "| [ ] | 2 |", "| [x] | 2 |", 1)
+	if finished == plan {
+		t.Fatal("the plan has no open piece 2 to finish")
+	}
+	c.git("switch", "-q", "--detach", good)
+	commit := func(parent string, files map[string]string) string {
+		t.Helper()
+		c.git("read-tree", parent)
+		for name, body := range files {
+			c.write("blob", body)
+			c.git("update-index", "--add", "--cacheinfo", "100644,"+c.git("hash-object", "-w", "--no-filters", "blob")+","+name)
+		}
+		return c.git("commit-tree", "-p", parent, "-m", "plan", c.git("write-tree"))
+	}
+	onMain := commit(good, map[string]string{
+		"VISION.md":             plan,
+		"total.sh":              "echo total\n",
+		"scripts/plan-first.sh": read(t, "scripts/plan-first.sh"),
+		"scripts/proofs.sh":     read(t, "scripts/proofs.sh"),
+	})
+	c.git("push", "-q", "--no-verify", "origin", onMain+":main")
+	c.git("fetch", "-q", "origin")
+
+	for _, attribute := range []string{"", "*.md working-tree-encoding=UTF-16\n", "*.md ident\n"} {
+		for _, proof := range []struct {
+			kind, plan string
+			accepted   bool
+		}{{"not due", plan, true}, {"missing", finished, false}} {
+			sha := commit(onMain, map[string]string{"VISION.md": proof.plan, ".gitattributes": attribute})
+			out, err := c.try("push", "--dry-run", "origin", sha+":refs/heads/feat/a")
+			if (err == nil) != proof.accepted {
+				t.Errorf("proof %s, attribute %q: accepted %v, want %v\n%s", proof.kind, attribute, err == nil, proof.accepted, out)
+			}
+			if !proof.accepted && !strings.Contains(out, "proofs/Rules/R1.lean is missing") {
+				t.Errorf("attribute %q: the refusal does not name the missing proof\n%s", attribute, out)
+			}
+		}
+	}
+}
+
+// The bug: git hands the hook a commit as it was typed, so an expression with spaces moved the
+// fields the hook read, and its words could pass for a deletion or another branch. The rule: a push is
+// judged by the commit and branch it names, whatever the expression says.
+//
+// Every search expression of up to three words that read as a field of a push line, for a good and
+// a bad commit, to a well-named, a badly named and a tmp/ branch.
+func TestExpressionWordsDecideNothing(t *testing.T) {
+	c, _, good, bad := newClone(t)
+	words := []string{strings.Repeat("0", 40), "refs/heads/tmp/x", good}
+	var expressions, longest []string
+	longest = []string{""}
+	for range 3 {
+		var longer []string
+		for _, start := range longest {
+			for _, word := range words {
+				longer = append(longer, start+" "+word)
+			}
+		}
+		expressions = append(expressions, longer...)
+		longest = longer
+	}
+	// The search has to find the pushed commit itself, so its message holds every expression.
+	says := func(parent string) string {
+		return c.git("commit-tree", "-p", parent, "-m", "from"+strings.Join(expressions, "\nfrom"), parent+"^{tree}")
+	}
+	for _, commit := range []struct {
+		sha    string
+		passes bool
+	}{{says(good), true}, {says(bad), false}} {
+		for _, words := range expressions {
+			for _, ref := range []struct {
+				name             string
+				checks, accepted bool
+			}{
+				{"refs/heads/feat/a", true, commit.passes},
+				{"refs/heads/topic", false, false},
+				{"refs/heads/tmp/a", false, true},
+			} {
+				out, err := c.try("push", "--dry-run", "origin", commit.sha+"^{/from"+words+"}:"+ref.name)
+				if (err == nil) != ref.accepted || strings.Contains(out, ran+commit.sha) != ref.checks {
+					t.Fatalf("commit passes %v, pushed as ^{/from%s} to %s: accepted %v, want %v; checked must be %v\n%s",
+						commit.passes, words, ref.name, err == nil, ref.accepted, ref.checks, out)
+				}
+			}
+		}
+	}
+}
+
+// The bug: the hook judged a push against whatever origin/HEAD, or a local branch named
+// origin/main, pointed at, and without origin/main by the pushed commit's own scripts.
+func TestOnlyOriginMainIsTheDefaultBranch(t *testing.T) {
+	c, onMain, good, bad := newClone(t)
+	refused := func(what, sha string) {
+		t.Helper()
+		if out, err := c.try("push", "--dry-run", "origin", sha+":refs/heads/feat/a"); err == nil {
+			t.Errorf("%s: accepted\n%s", what, out)
+		}
+	}
+
+	c.git("update-ref", "refs/remotes/origin/other", bad)
+	c.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/other")
+	refused("a bad commit on the branch origin/HEAD names", bad)
+
+	c.git("switch", "-q", "good")
+	c.write("scripts/plan-first.sh", "test ! -e unplanned\n")
+	c.write("scripts/proofs.sh", "exit 0\n")
+	c.git("add", "-A")
+	c.git("commit", "-qm", "strict")
+	strict := c.git("rev-parse", "HEAD")
+	c.write("scripts/plan-first.sh", "exit 0\n")
+	c.write("unplanned", "")
+	c.git("add", "-A")
+	c.git("commit", "-qm", "loose")
+	loose := c.git("rev-parse", "HEAD")
+	c.git("update-ref", "refs/remotes/origin/main", strict)
+	for _, kind := range []string{"heads", "tags"} {
+		c.git("update-ref", "refs/"+kind+"/origin/main", loose)
+		refused("a local origin/main in refs/"+kind+" with a loose stage check", loose)
+		c.git("update-ref", "-d", "refs/"+kind+"/origin/main")
+	}
+
+	c.git("symbolic-ref", "-d", "refs/remotes/origin/HEAD")
+	c.git("update-ref", "-d", "refs/remotes/origin/main")
+	refused("a clone that does not know origin/main", good)
+	c.git("update-ref", "refs/remotes/origin/main", onMain)
+	if out, err := c.try("push", "--dry-run", "origin", good+":refs/heads/feat/a"); err != nil {
+		t.Errorf("the same commit once origin/main is known: refused\n%s", out)
+	}
+}
+
+// The owner's naming rule allows a-z only. In some languages grep's [a-z] also matches é; where
+// en_US.UTF-8 is not installed this cannot fail.
+func TestBranchNameInAnotherLanguage(t *testing.T) {
+	c, _, good, _ := newClone(t)
+	t.Setenv("LC_ALL", "en_US.UTF-8")
+	if out, err := c.try("push", "--dry-run", "origin", good+":refs/heads/feat/é"); err == nil {
+		t.Errorf("a branch named feat/é was accepted\n%s", out)
+	}
 }
